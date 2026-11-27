@@ -1209,9 +1209,9 @@ class H(BaseHTTPRequestHandler):
         if tbl == "events" and not me["is_director"]:
             raise Err(403, "Lịch cá nhân chỉ dành cho Giám đốc")
         if tbl == "clients" and role == "staff" and method == "GET" and len(p) == 1:
-            # Nhân viên chỉ thấy tên khách đã chốt (để biết dự án của ai), không thấy dữ liệu pipeline.
+            # Nhân viên chỉ thấy tên khách đã chốt hoặc khách có dự án (để biết dự án của ai), không thấy dữ liệu pipeline.
             with db() as c:
-                rows = c.execute("SELECT id,name FROM clients WHERE stage='won' ORDER BY name").fetchall()
+                rows = c.execute("SELECT id,name FROM clients WHERE stage='won' OR id IN (SELECT client_id FROM projects WHERE client_id IS NOT NULL) ORDER BY name").fetchall()
             return self.send_json([dict(r) for r in rows])
         if "r" in T[tbl] and role not in T[tbl]["r"]:
             raise Err(403, "Bạn không có quyền xem mục này")

@@ -106,6 +106,9 @@ def run(B, env, tmp):
     code, imp, _ = adm("POST", "clients/import", {"csv": "Tên,Email,Giá trị dự kiến\nCông ty D,d@d.vn,20.000.000\nCông ty A,,\n,x@x.vn,\nE,e@e.vn,abc\n"})
     check("nhập CSV: thêm 1, bỏ qua 3 dòng lỗi/trùng", imp["added"] == 1 and len(imp["skipped"]) == 3, str(imp))
     check("nhân viên chỉ thấy tên khách đã chốt", st("GET", "clients")[1] == [])
+    _, pcl, _ = adm("POST", "projects", {"name": "Dự án cho khách chưa chốt", "client_id": c1["id"]})
+    check("dự án gắn được với khách chưa chốt", pcl["client_id"] == c1["id"])
+    check("nhân viên thấy tên khách có dự án nhưng không lộ dữ liệu pipeline", st("GET", "clients")[1] == [{"id": c1["id"], "name": "Công ty A"}])
 
     print("Tài chính tự động")
     rows = lambda pid: [r for r in adm("GET", "finance")[1] if r["project_id"] == pid and r["source"] == "contract"]

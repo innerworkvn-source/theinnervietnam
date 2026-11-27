@@ -516,10 +516,17 @@ async function dashboard() {
 }
 
 /* ---------- dự án ---------- */
+function clientChoices(p, preset) {
+  const keep = id => (p && p.client_id === id) || (preset && preset.client_id === id);
+  const tagOf = c => ({prospect: " (chưa chốt)", negotiating: " (chưa chốt)", lost: " (không chốt)"})[c.stage] || "";
+  return clients.filter(c => c.stage !== "lost" || keep(c.id))
+    .sort((a, b) => (a.stage === "won" || a.stage === undefined ? 0 : 1) - (b.stage === "won" || b.stage === undefined ? 0 : 1) || a.name.localeCompare(b.name, "vi"))
+    .map(c => [c.id, c.name + tagOf(c)]);
+}
 function openProject(p, preset = {}) {
   formDialog({title: p ? "Sửa dự án" : "Tạo dự án", values: p || {status: "active", pm_id: me.role === "pm" ? me.id : null, ...preset}, fields: [
     {k: "name", label: "Tên dự án", req: true, max: 160},
-    {k: "client_id", label: "Khách hàng (đã chốt)", type: "select", int: true, empty: "— Chưa chọn —", opts: optsOf(clients.filter(c => c.stage === "won" || (p && p.client_id === c.id) || c.id === preset.client_id))},
+    {k: "client_id", label: "Khách hàng", type: "select", int: true, empty: "— Chưa chọn —", opts: clientChoices(p, preset)},
     {k: "pm_id", label: "PM phụ trách", type: "select", int: true, empty: "— Chưa chọn —", opts: optsOf(activeUsers().filter(u => u.role !== "staff"))},
     {k: "status", label: "Trạng thái", type: "select", opts: Object.entries(PSTATUS)},
     {k: "budget", label: "Giá trị hợp đồng / ngân sách (đ)", type: "number"},
