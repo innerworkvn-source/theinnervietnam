@@ -577,7 +577,7 @@ def scheduler_loop():
 
 
 class H(BaseHTTPRequestHandler):
-    server_version = "Agency"
+    server_version = "InnerAgency"
 
     def log_message(self, *a):
         pass
@@ -1515,7 +1515,7 @@ def backup(dest_dir, keep=14):
     import shutil, tempfile, zipfile
     dest = Path(dest_dir)
     dest.mkdir(parents=True, exist_ok=True)
-    name = dest / f"agency-backup-{datetime.now(VN):%Y%m%d-%H%M%S}.zip"
+    name = dest / f"inner-agency-backup-{datetime.now(VN):%Y%m%d-%H%M%S}.zip"
     with tempfile.TemporaryDirectory() as tmp:
         snap = Path(tmp) / "data.db"
         src = sqlite3.connect(DB_PATH)
@@ -1528,7 +1528,7 @@ def backup(dest_dir, keep=14):
                 for f in UPLOADS.iterdir():
                     if f.is_file():
                         z.write(f, "uploads/" + f.name)
-    olds = sorted(dest.glob("agency-backup-*.zip"))[:-keep] if keep else []
+    olds = sorted(dest.glob("inner-agency-backup-*.zip"))[:-keep] if keep else []
     for f in olds:
         f.unlink()
     return name

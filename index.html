@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Agency OS</title>
+<title>Inner Agency</title>
 <style>
 :root{--bg1:#d6e4fb;--bg2:#eef2fb;--card:rgba(255,255,255,.78);--solid:#fff;--inp:#f3f6fb;--chip:#e6ebf3;--text:#1c1f24;--mute:#667085;--line:rgba(20,30,50,.11);
 --accent:#2b6a96;--accbg:#dcebf6;--red:#c4321f;--redbg:#fde8e4;--amber:#9a5a06;--amberbg:#fcefd0;--green:#157347;--greenbg:#ddf5e8;--col:#2f3033;
@@ -128,7 +128,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 </div>
 <div id="app" class="hidden">
   <header class="topbar">
-    <div class="brand"><i aria-hidden="true"></i>Agency OS</div>
+    <div class="brand"><i aria-hidden="true"></i>Inner Agency</div>
     <nav id="nav" class="pillnav" aria-label="Điều hướng chính"></nav>
     <div class="meBox"><span id="meAv"></span><div><div id="meName"></div><small id="meRole"></small><button type="button" class="link" id="pwBtn" style="font-size:12px">Đổi mật khẩu</button></div><button id="logout">Đăng xuất</button></div>
   </header>
@@ -138,7 +138,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 
 <script>
 if (location.protocol === "file:") {
-  document.body.innerHTML = '<div style="max-width:520px;margin:12vh auto;padding:24px;font:16px/1.5 system-ui;background:#fff;border-radius:20px"><h2 style="margin:0 0 8px">Chưa mở đúng cách</h2><p>Trang này cần máy chủ đi kèm. Đừng bấm đúp vào file <b>index.html</b>.</p><ol><li>Mở Terminal (hoặc Command Prompt) trong thư mục <b>agency-os</b>.</li><li>Chạy: <code>python3 server.py</code> (Windows: <code>python server.py</code> hoặc <code>py server.py</code>).</li><li>Mở trình duyệt tại <b>http://localhost:8000</b></li></ol></div>';
+  document.body.innerHTML = '<div style="max-width:520px;margin:12vh auto;padding:24px;font:16px/1.5 system-ui;background:#fff;border-radius:20px"><h2 style="margin:0 0 8px">Chưa mở đúng cách</h2><p>Trang này cần máy chủ đi kèm. Đừng bấm đúp vào file <b>index.html</b>.</p><ol><li>Mở Terminal (hoặc Command Prompt) trong thư mục chứa file <b>server.py</b>.</li><li>Chạy: <code>python3 server.py</code> (Windows: <code>python server.py</code> hoặc <code>py server.py</code>).</li><li>Mở trình duyệt tại <b>http://localhost:8000</b></li></ol></div>';
   throw new Error("Mở bằng file://");
 }
 const $ = id => document.getElementById(id);

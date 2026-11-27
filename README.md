@@ -1,4 +1,4 @@
-# Agency OS — quản lý dự án cho agency (nội bộ)
+# Inner Agency — quản lý dự án cho agency (nội bộ)
 
 Một file `server.py` (Python 3, chỉ thư viện chuẩn) + một file `index.html`. Không cần cài thêm gì.
 
