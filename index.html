@@ -271,7 +271,9 @@ function formDialog({title, fields, values = {}, onSave, onDelete, readonly, not
   const cur = () => Object.fromEntries(fields.map(f => [f.k, read(f)]));
   const setOpts = f => {
     const i = inputs[f.k], prev = i.value, opts = typeof f.opts === "function" ? f.opts(cur()) : f.opts;
-    i.replaceChildren(...(f.empty ? [el("option", {value: "", textContent: f.empty})] : []), ...opts.map(([v, l]) => el("option", {value: String(v), textContent: l})));
+    const opt = ([v, l]) => el("option", {value: String(v), textContent: l});
+    i.replaceChildren(...(f.empty ? [el("option", {value: "", textContent: f.empty})] : []),
+      ...opts.map(o => Array.isArray(o) ? opt(o) : el("optgroup", {label: o.group}, ...o.items.map(opt))));
     i.value = prev;
   };
   fields.forEach(f => {
@@ -518,10 +520,14 @@ async function dashboard() {
 /* ---------- dự án ---------- */
 function clientChoices(p, preset) {
   const keep = id => (p && p.client_id === id) || (preset && preset.client_id === id);
-  const tagOf = c => ({prospect: " (chưa chốt)", negotiating: " (chưa chốt)", lost: " (không chốt)"})[c.stage] || "";
-  return clients.filter(c => c.stage !== "lost" || keep(c.id))
-    .sort((a, b) => (a.stage === "won" || a.stage === undefined ? 0 : 1) - (b.stage === "won" || b.stage === undefined ? 0 : 1) || a.name.localeCompare(b.name, "vi"))
-    .map(c => [c.id, c.name + tagOf(c)]);
+  const byName = (a, b) => a.name.localeCompare(b.name, "vi");
+  const hint = {prospect: " · dự kiến", negotiating: " · đang chốt"};
+  const known = clients.filter(c => c.stage !== undefined);  // nhân viên chỉ nhận danh sách tên, không có giai đoạn
+  const groups = [
+    {group: "Đã chốt", items: clients.filter(c => c.stage === "won" || c.stage === undefined).sort(byName).map(c => [c.id, c.name])},
+    {group: "Chưa chốt", items: known.filter(c => c.stage === "prospect" || c.stage === "negotiating").sort(byName).map(c => [c.id, c.name + hint[c.stage]])},
+    {group: "Không chốt", items: known.filter(c => c.stage === "lost" && keep(c.id)).sort(byName).map(c => [c.id, c.name])}];
+  return groups.filter(g => g.items.length);
 }
 function openProject(p, preset = {}) {
   formDialog({title: p ? "Sửa dự án" : "Tạo dự án", values: p || {status: "active", pm_id: me.role === "pm" ? me.id : null, ...preset}, fields: [
