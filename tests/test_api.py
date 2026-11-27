@@ -200,6 +200,48 @@ def run(B, env, tmp):
     check("người dùng đổi được tên hiển thị của mình", st("POST", "me/profile", {"name": "Lan Nguyễn"})[1]["name"] == "Lan Nguyễn" and st("GET", "me")[1]["user"]["name"] == "Lan Nguyễn")
     check("tên hiển thị rỗng bị từ chối", st("POST", "me/profile", {"name": ""})[0] == 400)
 
+    print("Lọc theo kỳ (tháng, quý, năm)")
+    _, pp, _ = adm("POST", "projects", {"name": "Dự án thử kỳ"})
+    F = lambda **k: adm("POST", "finance", {"project_id": pp["id"], **k})
+    F(kind="income", amount=10_000_000, status="paid", entry_date="2026-01-15")
+    F(kind="income", amount=20_000_000, status="paid", entry_date="2026-05-20")
+    F(kind="expense", amount=5_000_000, status="paid", entry_date="2026-05-21")
+    F(kind="income", amount=1_000_000, status="paid", entry_date="2026-05-31")
+    F(kind="income", amount=2_000_000, status="paid", entry_date="2026-06-01")
+    F(kind="income", amount=7_000_000, status="planned", due_date="2026-07-10")
+    F(kind="expense", amount=3_000_000, status="planned")  # không có hạn: chỉ nằm trong "mọi thời gian"
+    st("POST", "timesheets", {"project_id": pp["id"], "work_date": "2026-05-10", "hours": 4})
+    st("POST", "timesheets", {"project_id": pp["id"], "work_date": "2026-01-12", "hours": 6})
+    row = lambda q="": [r for r in adm("GET", "finance/summary" + q)[1]["by_project"] if r["project_id"] == pp["id"]][0]
+    a = row()
+    check("mọi thời gian: đủ tất cả khoản", a["income_paid"] == 33_000_000 and a["expense_planned"] == 3_000_000 and a["income_planned"] == 7_000_000 and a["labor"] == 1_000_000, str(a))
+    may = row("?from=2026-05-01&to=2026-05-31")
+    check("tháng 5: thu/chi đã thực hiện đúng, tính cả ngày cuối kỳ (31/5)", may["income_paid"] == 21_000_000 and may["expense_paid"] == 5_000_000, str(may))
+    check("tháng 5: không lấy khoản ngày 1/6, giờ làm đúng (4 giờ × 100.000)", may["labor"] == 400_000 and may["hours"] == 4)
+    q1 = row("?from=2026-01-01&to=2026-03-31")
+    check("quý 1: chỉ khoản tháng 1 và giờ làm tháng 1", q1["income_paid"] == 10_000_000 and q1["labor"] == 600_000 and q1["expense_paid"] == 0)
+    q3 = row("?from=2026-07-01&to=2026-09-30")
+    check("quý 3: khoản dự kiến tính theo hạn thu", q3["income_planned"] == 7_000_000 and q3["income_paid"] == 0)
+    check("khoản dự kiến không có hạn không lọt vào kỳ nào", all(row(f"?from=2026-{m:02d}-01&to=2026-{m:02d}-28")["expense_planned"] == 0 for m in range(1, 13)))
+    year = row("?from=2026-01-01&to=2026-12-31")
+    check("cả năm 2026: thu đã nhận = tổng các tháng", year["income_paid"] == 33_000_000 and year["income_planned"] == 7_000_000)
+    check("kỳ sai bị từ chối (đảo ngày, thiếu một đầu, không phải ngày)", all(adm("GET", "finance/summary" + q)[0] == 400 for q in ("?from=2026-05-31&to=2026-05-01", "?from=2026-05-01", "?from=abc&to=def")))
+    check("kỳ trả về khoảng thời gian đã áp dụng", adm("GET", "finance/summary?from=2026-05-01&to=2026-05-31")[1]["period"] == {"from": "2026-05-01", "to": "2026-05-31"} and adm("GET", "finance/summary")[1]["period"] is None)
+    _, tk, _ = adm("POST", "tasks", {"project_id": pp["id"], "title": "Việc xong để đếm", "assignee_id": 4})
+    check("task mới chưa có thời điểm hoàn thành", tk["completed_at"] is None)
+    done = adm("PATCH", f"tasks/{tk['id']}", {"status": "done"})[1]
+    check("đánh dấu xong thì ghi thời điểm hoàn thành", done["completed_at"] is not None)
+    wide = f"?from={iso(today - timedelta(days=1))}&to={iso(today + timedelta(days=1))}"
+    ts = {r["user_id"]: r for r in adm("GET", "team/stats" + wide)[1]}
+    check("thống kê nhân sự: task xong trong kỳ tính cho người được giao", ts[4]["tasks_done"] == 1 and ts[1]["tasks_done"] == 0, str(ts[4]))
+    old = {r["user_id"]: r for r in adm("GET", "team/stats?from=2020-01-01&to=2020-12-31")[1]}
+    check("thống kê nhân sự: kỳ không có việc xong thì bằng 0", old[4]["tasks_done"] == 0 and old[4]["hours"] == 0)
+    allst = {r["user_id"]: r for r in adm("GET", "team/stats")[1]}
+    check("thống kê nhân sự: giờ làm và chi phí giờ công đúng", allst[4]["hours"] >= 10 and allst[4]["cost"] >= 1_000_000)
+    check("chỉ admin xem được thống kê nhân sự", st("GET", "team/stats")[0] == 403 and pm("GET", "team/stats")[0] in (200, 403))
+    check("mở lại task thì xoá thời điểm hoàn thành", adm("PATCH", f"tasks/{tk['id']}", {"status": "doing"})[1]["completed_at"] is None)
+    check("task nhân viên không xem được tài chính theo kỳ", st("GET", "finance/summary?from=2026-05-01&to=2026-05-31")[0] == 403)
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)

@@ -92,6 +92,7 @@ def init_db():
           due_date TEXT NOT NULL DEFAULT '', blocked_reason TEXT NOT NULL DEFAULT '', blocked_since REAL,
           created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
           approval TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, reject_reason TEXT NOT NULL DEFAULT '',
+          completed_at REAL,
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS comments(
           id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -165,6 +166,9 @@ def init_db():
                          ("reject_reason", "TEXT NOT NULL DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
+        if "completed_at" not in have:
+            c.execute("ALTER TABLE tasks ADD COLUMN completed_at REAL")
+            c.execute("UPDATE tasks SET completed_at=updated_at WHERE status='done'")
 
 
 def team_code():
@@ -840,6 +844,11 @@ class H(BaseHTTPRequestHandler):
                 raise Err(403, "Chỉ admin")
             return self.send_json({"code": team_code(), "max": MAX_USERS})
 
+        if p == ["team", "stats"] and method == "GET":
+            if not admin:
+                raise Err(403, "Chỉ admin được xem thống kê nhân sự")
+            return self.send_json(self.team_stats())
+
         if p == ["finance", "summary"] and method == "GET":
             if not admin:
                 raise Err(403, "Chỉ admin được xem tài chính")
@@ -1149,12 +1158,52 @@ class H(BaseHTTPRequestHandler):
             self.log(c, me, "finance", pid, "schedule", pr["name"], {"project_id": pid, "reason": "Chia đợt thanh toán", "count": len(norm), "to": round(pr["budget"])})
         return self.send_json({"ok": True, "count": len(norm)})
 
-    def finance_summary(self):
+    def period(self):
+        """Khoảng thời gian ?from=YYYY-MM-DD&to=YYYY-MM-DD (cả hai ngày đều tính); không có thì lấy mọi thời gian."""
+        f, t = self.qs("from"), self.qs("to")
+        if not f and not t:
+            return None
+        try:
+            a, b = date.fromisoformat(f), date.fromisoformat(t)
+        except ValueError:
+            raise Err(400, "Khoảng thời gian không hợp lệ")
+        if a > b or (b - a).days > 3700:
+            raise Err(400, "Khoảng thời gian không hợp lệ")
+        return a.isoformat(), b.isoformat()
+
+    def team_stats(self):
+        rng = self.period()
         with db() as c:
-            fin = c.execute("SELECT project_id,kind,status,SUM(amount) s FROM finance "
-                            "GROUP BY project_id,kind,status").fetchall()
+            where, args = (" WHERE t.work_date BETWEEN ? AND ?", rng) if rng else ("", ())
+            hours = {r["user_id"]: r for r in c.execute(
+                "SELECT t.user_id,SUM(t.hours) h,SUM(t.hours*u.hourly_cost) cost FROM timesheets t "
+                "JOIN users u ON u.id=t.user_id" + where + " GROUP BY t.user_id", args)}
+            w2, a2 = "", ()
+            if rng:
+                lo = datetime.fromisoformat(rng[0]).replace(tzinfo=VN).timestamp()
+                hi = datetime.fromisoformat(rng[1]).replace(tzinfo=VN).timestamp() + 86400
+                w2, a2 = " AND completed_at>=? AND completed_at<?", (lo, hi)
+            done = {r["assignee_id"]: r["n"] for r in c.execute(
+                "SELECT assignee_id,COUNT(*) n FROM tasks WHERE approval='approved' AND status='done' "
+                "AND assignee_id IS NOT NULL" + w2 + " GROUP BY assignee_id", a2)}
+            opened = {r["assignee_id"]: r["n"] for r in c.execute(
+                "SELECT assignee_id,COUNT(*) n FROM tasks WHERE approval='approved' AND status!='done' "
+                "AND assignee_id IS NOT NULL GROUP BY assignee_id")}
+            users = [r["id"] for r in c.execute("SELECT id FROM users")]
+        return [{"user_id": u, "hours": (hours[u]["h"] if u in hours else 0) or 0, "cost": (hours[u]["cost"] if u in hours else 0) or 0,
+                 "tasks_done": done.get(u, 0), "tasks_open": opened.get(u, 0)} for u in users]
+
+    def finance_summary(self):
+        rng = self.period()
+        with db() as c:
+            # Kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn; giờ làm theo ngày ghi giờ
+            fw, fa = ((" WHERE (status='paid' AND entry_date BETWEEN ? AND ?) OR "
+                       "(status='planned' AND due_date!='' AND due_date BETWEEN ? AND ?)"), (*rng, *rng)) if rng else ("", ())
+            lw, la = (" WHERE t.work_date BETWEEN ? AND ?", rng) if rng else ("", ())
+            fin = c.execute("SELECT project_id,kind,status,SUM(amount) s FROM finance" + fw +
+                            " GROUP BY project_id,kind,status", fa).fetchall()
             lab = c.execute("SELECT t.project_id,SUM(t.hours*u.hourly_cost) cost,SUM(t.hours) hours "
-                            "FROM timesheets t JOIN users u ON u.id=t.user_id GROUP BY t.project_id").fetchall()
+                            "FROM timesheets t JOIN users u ON u.id=t.user_id" + lw + " GROUP BY t.project_id", la).fetchall()
             mon = c.execute("SELECT substr(entry_date,1,7) m,kind,SUM(amount) s FROM finance "
                             "WHERE status='paid' AND entry_date!='' GROUP BY m,kind ORDER BY m").fetchall()
             projs = c.execute("SELECT id FROM projects").fetchall()
@@ -1176,7 +1225,8 @@ class H(BaseHTTPRequestHandler):
         for r in late:
             rows.setdefault(r["project_id"], dict(zero))["overdue_income"] = r["s"] or 0
         return {"by_project": [dict(project_id=k, **v) for k, v in rows.items()],
-                "months": [dict(r) for r in mon], "today": today, "closings": closings}
+                "months": [dict(r) for r in mon], "today": today, "closings": closings,
+                "period": {"from": rng[0], "to": rng[1]} if rng else None}
 
     LOGGED = {"clients": "client", "projects": "project", "tasks": "task", "finance": "finance"}
 
@@ -1622,6 +1672,11 @@ class H(BaseHTTPRequestHandler):
     def task_blocked(v, old, now):
         status = v.get("status", old["status"] if old else "todo")
         reason = v.get("blocked_reason", old["blocked_reason"] if old else "")
+        if status == "done":
+            if not old or old["status"] != "done":
+                v["completed_at"] = now
+        else:
+            v["completed_at"] = None
         if status == "blocked":
             if not reason:
                 raise Err(400, "Cần ghi lý do bị nghẽn")

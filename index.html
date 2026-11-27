@@ -35,6 +35,9 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
 .dot::after{content:"";position:absolute;inset:29%;border-radius:50%;background:var(--orange)}
 .dot.big{width:64px;height:64px}
 .logo-img{width:32px;height:32px;border-radius:10px;object-fit:cover;display:block;flex:none}.logo-img.big{width:64px;height:64px;border-radius:16px}
+.period{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.period select{width:auto}
+button.arrow{padding:6px 12px;font-size:16px;line-height:1}
+.caption{color:var(--mute);font-size:13px;font-weight:600;margin:4px 0 8px}
 a.brand{color:inherit;text-decoration:none;padding:4px 12px 4px 6px;border-radius:16px}
 a.brand:hover,a.brand:focus-visible{background:rgba(255,255,255,.65)}
 .brand .gear{font-size:14px;color:var(--mute);opacity:0;transition:opacity .15s}
@@ -118,7 +121,7 @@ dialog .sp{flex:1}
 main{padding:4px 14px 36px}.top h1{font-size:28px}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{padding:12px 14px}.stat b{font-size:20px}.stat b .unit{font-size:12px}
 .board{grid-auto-flow:column;grid-template-columns:none!important;grid-auto-columns:82%;scroll-snap-type:x mandatory;border-radius:24px;padding:12px}.col{scroll-snap-align:start}
-.top input,.top select{width:100%!important}.kv{grid-template-columns:100px 1fr}.week{grid-template-columns:1fr}}
+.top input,.top select{width:100%!important}.period{width:100%}.period select{width:auto!important;flex:1 1 30%}.kv{grid-template-columns:100px 1fr}.week{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -490,17 +493,60 @@ const taskRow = t => el("div", {class: "item", onclick: () => openTask(t)},
   el("div", {}, el("div", {textContent: t.title}), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`})),
   el("div", {style: "text-align:right"}, t.status === "blocked" ? tag("Nghẽn", "red") : overdue(t) ? tag("Trễ " + fdate(t.due_date), "red") : t.due_date ? el("small", {textContent: fdate(t.due_date)}) : ""));
 
+/* ---------- bộ chọn thời gian (tháng, quý, năm) dùng chung ---------- */
+const PERIOD_KEY = "inner-agency-period";
+let period = (() => { try { const v = JSON.parse(localStorage.getItem(PERIOD_KEY)); if (v && ["all", "month", "quarter", "year"].includes(v.kind)) return v; } catch (_) { /* không có localStorage */ } return {kind: "all"}; })();
+function periodRange() {
+  const {kind, y, m, q} = period, p2 = n => String(n).padStart(2, "0");
+  if (kind === "month") return {from: `${y}-${p2(m)}-01`, to: `${y}-${p2(m)}-${p2(new Date(y, m, 0).getDate())}`, label: `Tháng ${m}/${y}`};
+  if (kind === "quarter") { const m1 = (q - 1) * 3 + 1, m3 = m1 + 2; return {from: `${y}-${p2(m1)}-01`, to: `${y}-${p2(m3)}-${p2(new Date(y, m3, 0).getDate())}`, label: `Quý ${q}/${y}`}; }
+  if (kind === "year") return {from: `${y}-01-01`, to: `${y}-12-31`, label: `Năm ${y}`};
+  return null;
+}
+const periodLabel = () => (periodRange() || {label: "Tất cả thời gian"}).label;
+const periodQS = () => { const r = periodRange(); return r ? `?from=${r.from}&to=${r.to}` : ""; };
+const inPeriod = d => { const r = periodRange(); return !r || (!!d && d >= r.from && d <= r.to); };
+const tsInPeriod = ts => { const r = periodRange(); if (!r) return true; if (!ts) return false; return ts >= new Date(r.from + "T00:00:00").getTime() / 1000 && ts <= new Date(r.to + "T23:59:59").getTime() / 1000; };
+function periodPicker() {
+  const now = new Date(), cy = now.getFullYear();
+  const set = patch => { period = {...period, ...patch}; try { localStorage.setItem(PERIOD_KEY, JSON.stringify(period)); } catch (_) { /* bỏ qua */ } render(); };
+  const defaults = () => ({y: period.y || cy, m: period.m || now.getMonth() + 1, q: period.q || Math.floor(now.getMonth() / 3) + 1});
+  const sel = (label, value, opts, fn) => { const x = el("select", {"aria-label": label, onchange: () => fn(Number(x.value))}, ...opts.map(([v, l]) => el("option", {value: String(v), textContent: l}))); x.value = String(value); return x; };
+  const years = () => { const lo = Math.min(cy - 5, period.y || cy), hi = Math.max(cy + 1, period.y || cy); return [...Array(hi - lo + 1)].map((_, i) => [lo + i, "Năm " + (lo + i)]); };
+  const kind = el("select", {"aria-label": "Kiểu thời gian", onchange: () => set({kind: kind.value, ...defaults()})},
+    ...[["all", "Tất cả thời gian"], ["month", "Theo tháng"], ["quarter", "Theo quý"], ["year", "Theo năm"]].map(([v, l]) => el("option", {value: v, textContent: l})));
+  kind.value = period.kind;
+  const shift = dir => {
+    let {y, m, q} = period;
+    if (period.kind === "month") { m += dir; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } } else if (period.kind === "quarter") { q += dir; if (q < 1) { q = 4; y--; } if (q > 4) { q = 1; y++; } } else y += dir;
+    set({y, m, q});
+  };
+  const arrow = (txt, label, dir) => el("button", {type: "button", textContent: txt, "aria-label": label, class: "arrow", onclick: () => shift(dir)});
+  const box = el("div", {class: "period"}, kind);
+  if (period.kind !== "all") box.append(arrow("‹", "Kỳ trước", -1));
+  if (period.kind === "month") box.append(sel("Tháng", period.m, [...Array(12)].map((_, i) => [i + 1, "Tháng " + (i + 1)]), m => set({m})));
+  if (period.kind === "quarter") box.append(sel("Quý", period.q, [1, 2, 3, 4].map(q => [q, "Quý " + q]), q => set({q})));
+  if (period.kind !== "all") box.append(sel("Năm", period.y, years(), y => set({y})), arrow("›", "Kỳ sau", 1));
+  return box;
+}
+
 /* ---------- tổng quan ---------- */
 async function dashboard() {
   const open = tasks.filter(t => t.status !== "done"), blocked = tasks.filter(t => t.status === "blocked");
   const late = open.filter(overdue), mine = open.filter(t => t.assignee_id === me.id).sort((a, b) => (a.due_date || "9") < (b.due_date || "9") ? -1 : 1);
   const active = projects.filter(p => p.status === "active");
   const risky = active.filter(p => (p.end_date && p.end_date < today()) || tasks.some(t => t.project_id === p.id && (t.status === "blocked" || overdue(t))));
-  const v = el("div", {}, head(`Xin chào, ${me.name}`));
+  const v = el("div", {}, head(`Xin chào, ${me.name}`, periodPicker()));
   v.append(el("div", {class: "grid"}, stat("Dự án đang chạy", active.length), stat("Task đang mở", open.length), stat("Trễ hạn", late.length, late.length), stat("Bị nghẽn", blocked.length, blocked.length)));
+  const doneTasks = tasks.filter(t => t.status === "done" && tsInPeriod(t.completed_at) && (me.role !== "staff" || t.assignee_id === me.id)).length;
+  const hoursIn = sheets.filter(x => inPeriod(x.work_date)).reduce((a, x) => a + x.hours, 0), cards = [];
   if (isAdmin()) {
-    const s = await api("GET", "finance/summary"), tot = sumFin(s.by_project);
-    v.append(el("div", {class: "grid"}, stat("Đã thu", money(tot.ip)), stat("Đã chi", money(tot.ep)), stat("Chi phí nhân sự", money(tot.labor)), stat("Lãi dự tính", money(tot.profit), tot.profit < 0)));
+    const s = await api("GET", "finance/summary" + periodQS()), tot = sumFin(s.by_project);
+    cards.push(stat("Đã thu", money(tot.ip)), stat("Đã chi", money(tot.ep)), stat("Chi phí nhân sự", money(tot.labor)), stat("Lãi dự tính", money(tot.profit), tot.profit < 0));
+  }
+  cards.push(stat(me.role === "staff" ? "Task tôi hoàn thành" : "Task hoàn thành", doneTasks), stat("Giờ làm", hrs(hoursIn)));
+  v.append(el("div", {class: "caption", textContent: "Trong kỳ: " + periodLabel()}), el("div", {class: "grid"}, ...cards));
+  if (isAdmin()) {
     const lim = new Date(); lim.setDate(lim.getDate() + 7);
     const due = (await api("GET", "finance")).filter(e => e.status === "planned" && e.due_date && e.due_date <= ymd(lim)).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
     if (due.length) v.append(el("div", {class: "panels", style: "grid-template-columns:1fr"}, el("div", {class: "panel"}, el("h2", {textContent: "Khoản thu chi cần theo dõi"}), ...due.slice(0, 8).map(e => el("div", {class: "item", onclick: () => openEntry(e)},
@@ -534,7 +580,7 @@ function openProject(p, preset = {}) {
     {k: "client_stage", label: "Tình trạng khách hàng", type: "select", empty: "— Chưa chọn —",
       opts: [["won", "Đã chốt"], ["open", "Chưa chốt"], ...(clientStageOf((p || preset).client_id) === "lost" ? [["lost", "Không chốt"]] : [])]},
     {k: "client_id", label: "Khách hàng", type: "select", int: true,
-      empty: v => !clients.length ? "— Chưa có khách hàng nào. Thêm ở mục Khách hàng —" : v.client_stage ? (clientsByStage(v.client_stage).length ? "— Chọn khách hàng —" : "— Chưa có khách nào ở nhóm này —") : "— Chọn tình trạng ở trên trước —",
+      empty: v => !clients.length ? "— Chưa chọn —" : v.client_stage ? (clientsByStage(v.client_stage).length ? "— Chọn khách hàng —" : "— Chưa có khách nào ở nhóm này —") : "— Chọn tình trạng ở trên trước —",
       opts: v => clientsByStage(v.client_stage)},
     {k: "pm_id", label: "PM phụ trách", type: "select", int: true, empty: "— Chưa chọn —", opts: optsOf(activeUsers().filter(u => u.role !== "staff"))},
     {k: "status", label: "Trạng thái", type: "select", opts: Object.entries(PSTATUS)},
@@ -550,15 +596,20 @@ async function projectsView() {
   f.value = "";
   const box = el("div");
   function draw() {
-    const list = projects.filter(p => !f.value || p.status === f.value);
-    box.replaceChildren(tbl(["Dự án", "Khách hàng", "PM", "Trạng thái", "Tiến độ", "Hạn", "Ngân sách"], list.map(p => {
+    const range = periodRange(), dayOf = ts => ymd(new Date(ts * 1000));
+    // dự án thuộc kỳ nếu thời gian thực hiện (bắt đầu → kết thúc) giao với kỳ; thiếu ngày thì lấy ngày tạo / chưa kết thúc
+    const overlaps = p => !range || ((p.start_date || dayOf(p.created_at)) <= range.to && (p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31")) >= range.from);
+    const list = projects.filter(p => (!f.value || p.status === f.value) && overlaps(p));
+    box.replaceChildren(el("div", {class: "caption", textContent: range ? `Dự án có thời gian thực hiện giao với ${range.label} (${list.length})` : `Tất cả dự án (${list.length})`}),
+      tbl(["Dự án", "Khách hàng", "PM", "Trạng thái", "Tiến độ", "Xong trong kỳ", "Hạn", "Ngân sách"], list.map(p => {
       const ts = tasks.filter(t => t.project_id === p.id), done = ts.filter(t => t.status === "done").length, nb = ts.filter(t => t.status === "blocked").length;
+      const doneIn = ts.filter(t => t.status === "done" && tsInPeriod(t.completed_at)).length;
       return {click: () => location.hash = "#/project/" + p.id, cells: [el("span", {}, p.name, nb ? " " : "", nb ? tag(nb + " nghẽn", "red") : ""), cname(p.client_id), p.pm_id ? uname(p.pm_id) : "—",
-        tag(PSTATUS[p.status], PCOLOR[p.status]), progress(done, ts.length), fdate(p.end_date), money(p.budget)]};
-    }), [6]));
+        tag(PSTATUS[p.status], PCOLOR[p.status]), progress(done, ts.length), doneIn + " task", fdate(p.end_date), money(p.budget)]};
+    }), [7]));
   }
   draw();
-  return el("div", {}, head("Dự án", f, canEdit() && el("button", {class: "primary", textContent: "+ Dự án", onclick: () => openProject()})), box);
+  return el("div", {}, head("Dự án", periodPicker(), f, canEdit() && el("button", {class: "primary", textContent: "+ Dự án", onclick: () => openProject()})), box);
 }
 async function projectDetail(id) {
   const p = projects.find(x => x.id === id);
@@ -1049,8 +1100,9 @@ function openSchedule(p, entries) {
   dlg.showModal();
 }
 async function financeView() {
-  const [s, entries] = await Promise.all([api("GET", "finance/summary"), api("GET", "finance")]);
-  const tot = sumFin(s.by_project), v = el("div", {}, head("Tài chính", el("button", {class: "primary", textContent: "+ Khoản thu/chi", onclick: () => openEntry()})));
+  const [s, entries] = await Promise.all([api("GET", "finance/summary" + periodQS()), api("GET", "finance")]);
+  const range = periodRange(), inLedger = e => !range || (e.status === "paid" ? inPeriod(e.entry_date) : inPeriod(e.due_date));
+  const tot = sumFin(s.by_project), v = el("div", {}, head("Tài chính", periodPicker(), el("button", {class: "primary", textContent: "+ Khoản thu/chi", onclick: () => openEntry()})));
   const planned = s.by_project.reduce((a, r) => [a[0] + r.income_planned, a[1] + r.expense_planned], [0, 0]);
   v.append(el("div", {class: "grid"}, stat("Đã thu", money(tot.ip)), stat("Đã chi", money(tot.ep)), stat("Chi phí nhân sự (giờ × giá giờ)", money(tot.labor)),
     stat("Lãi thực tế (đã thu − đã chi − nhân sự)", money(tot.actual), tot.actual < 0), stat("Lãi dự tính (gồm khoản dự kiến)", money(tot.profit), tot.profit < 0),
@@ -1061,40 +1113,47 @@ async function financeView() {
     el("div", {}, el("div", {textContent: `${e.kind === "income" ? "Thu" : "Chi"} ${money(e.amount)} · ${e.project_id ? pname(e.project_id) : "Chung"}`}), el("small", {textContent: e.category || ""})),
     el("div", {class: "row"}, finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : el("small", {textContent: "Hạn " + fdate(e.due_date)}),
       el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }})))) : [el("div", {class: "empty", textContent: "Không có khoản nào đến hạn hoặc trễ hạn."})])));
-  const now = new Date(), keys = [...Array(6)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; });
+  let keys;
+  if (range && period.kind === "year") keys = [...Array(12)].map((_, i) => `${period.y}-${pad2(i + 1)}`);
+  else if (range && period.kind === "quarter") keys = [0, 1, 2].map(i => `${period.y}-${pad2((period.q - 1) * 3 + 1 + i)}`);
+  else { const end = range && period.kind === "month" ? new Date(period.y, period.m - 1, 1) : new Date(); keys = [...Array(6)].map((_, i) => { const d = new Date(end.getFullYear(), end.getMonth() - 5 + i, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; }); }
+  const chartTitle = range && period.kind !== "month" ? `Thu chi đã thực hiện theo tháng, ${range.label}` : range ? `Thu chi đã thực hiện, 6 tháng tính đến ${range.label}` : "Thu chi đã thực hiện, 6 tháng gần nhất";
   const mv = {}; s.months.forEach(m => { (mv[m.m] = mv[m.m] || {})[m.kind] = m.s; });
   const max = Math.max(1, ...keys.flatMap(k => [(mv[k] || {}).income || 0, (mv[k] || {}).expense || 0]));
-  v.append(el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Thu chi đã thực hiện, 6 tháng gần nhất"}),
+  v.append(el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: chartTitle}),
     el("div", {class: "bars"}, keys.map(k => el("div", {title: `${k}: thu ${money((mv[k] || {}).income)}, chi ${money((mv[k] || {}).expense)}`},
       el("div", {class: "pair"}, el("i", {style: `height:${((mv[k] || {}).income || 0) / max * 100}%;background:var(--green)`}), el("i", {style: `height:${((mv[k] || {}).expense || 0) / max * 100}%;background:var(--amber)`})), el("small", {textContent: k.slice(5) + "/" + k.slice(2, 4)})))),
     el("div", {class: "legend"}, el("i", {style: "background:var(--green);margin-left:0"}), "Thu", el("i", {style: "background:var(--amber)"}), "Chi")));
   v.append(el("h2", {textContent: "Theo dự án", style: "font-size:15px"}), tbl(["Dự án", "Hợp đồng", "Thu", "Thu trễ", "Chi", "Nhân sự", "Lãi thực tế", "Lãi dự tính", "Biên"], s.by_project.map(r => {
     const t = finTotals(r), p = projects.find(x => x.id === r.project_id);
     if (!p && !t.income && !t.expense) return null;
+    if (range && !t.income && !t.expense && !r.labor) return null;  // trong kỳ không phát sinh gì thì ẩn dự án
     const gap = p && p.budget > 0 && Math.round(p.budget) !== Math.round(r.contract_total || 0);
     return {click: p ? () => location.hash = "#/project/" + p.id : null, cells: [el("span", {}, p ? p.name : "Chi phí chung", gap ? " " : "", gap ? tag("Lệch hợp đồng", "amber") : "", p && s.closings.some(c => c.project_id === p.id) ? " " : "", p && s.closings.some(c => c.project_id === p.id) ? tag("Đã chốt", "green") : ""),
       p ? money(p.budget) : "—", money(t.income), r.overdue_income ? el("span", {style: "color:var(--red)", textContent: money(r.overdue_income)}) : "—", money(t.expense), money(r.labor),
       el("span", {style: t.actual < 0 ? "color:var(--red)" : "", textContent: money(t.actual)}), el("span", {style: t.profit < 0 ? "color:var(--red)" : "", textContent: money(t.profit)}), t.income ? Math.round(t.profit / t.income * 100) + "%" : "—"]};
   }).filter(Boolean), [1, 2, 3, 4, 5, 6, 7, 8]));
-  v.append(el("h2", {textContent: "Sổ thu chi", style: "font-size:15px;margin-top:20px"}), entriesTable(entries));
-  v.append(el("div", {class: "legend", textContent: "Lãi thực tế = đã thu − đã chi − chi phí nhân sự. Lãi dự tính = (thu + chi, gồm khoản dự kiến) − chi phí nhân sự. Chi phí nhân sự tự tính từ giờ làm × giá giờ công (đặt ở mục Nhân sự). Khoản thu theo hợp đồng tự sinh khi dự án có giá trị hợp đồng và tự điều chỉnh khi giá trị đổi."}));
+  v.append(el("h2", {textContent: "Sổ thu chi", style: "font-size:15px;margin-top:20px"}), entriesTable(entries.filter(inLedger)));
+  v.append(el("div", {class: "legend", textContent: "Lãi thực tế = đã thu − đã chi − chi phí nhân sự. Lãi dự tính = (thu + chi, gồm khoản dự kiến) − chi phí nhân sự. Chi phí nhân sự tự tính từ giờ làm × giá giờ công (đặt ở mục Nhân sự). Khoản thu theo hợp đồng tự sinh khi dự án có giá trị hợp đồng và tự điều chỉnh khi giá trị đổi. Khi chọn một kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn thu/chi (khoản chưa có hạn chỉ hiện ở \"Tất cả thời gian\"), chi phí nhân sự theo ngày ghi giờ. Ô \"Cần theo dõi\" và \"Thu đang trễ hạn\" luôn là tình trạng hiện tại."}));
   return v;
 }
 
 /* ---------- nhân sự (admin) ---------- */
 async function teamView() {
-  const info = await api("GET", "teamcode");
+  const [info, stats] = await Promise.all([api("GET", "teamcode"), api("GET", "team/stats" + periodQS())]);
+  const st = Object.fromEntries(stats.map(x => [x.user_id, x]));
   const patch = async (u, body) => { try { await api("PATCH", "users/" + u.id, body); if (body.is_director) me = (await api("GET", "me")).user; await reload(); } catch (x) { alert(x.message); await reload(); } };
   const rows = users.map(u => ({cells: [
     el("span", {style: "display:inline-flex;align-items:center;gap:8px"}, avatar(u.name, 26), el("b", {textContent: u.name + (u.id === me.id ? " (bạn)" : "")})), u.email,
     (() => { const s = el("select", {style: "width:auto", onchange: () => patch(u, {role: s.value})}, Object.entries(ROLE).map(([v, l]) => el("option", {value: v, textContent: l}))); s.value = u.role; return s; })(),
+    hrs((st[u.id] || {}).hours || 0), (st[u.id] || {}).tasks_done || 0, money((st[u.id] || {}).cost || 0),
     (() => { const i = el("input", {type: "number", min: "0", step: "any", value: u.hourly_cost, style: "width:120px", onchange: () => patch(u, {hourly_cost: i.value})}); return i; })(),
     (() => { const c = el("input", {type: "checkbox", checked: !!u.active, style: "width:auto", onchange: () => patch(u, {active: c.checked})}); return c; })(),
     u.is_director ? tag("Giám đốc", "blue") : u.role === "admin" && u.active ? el("button", {textContent: "Đặt làm Giám đốc", onclick: () => { if (confirm(`Đặt ${u.name} làm Giám đốc? Người này sẽ xem lịch riêng và nhận nhắc Telegram; lịch của Giám đốc hiện tại không chuyển sang.`)) patch(u, {is_director: true}); }}) : "",
     el("button", {textContent: "Đặt mật khẩu", onclick: () => { const pw = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`); if (pw) patch(u, {password: pw}); }})]}));
-  return el("div", {}, head("Nhân sự"), el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Mời người mới"}),
+  return el("div", {}, head("Nhân sự", periodPicker()), el("div", {class: "caption", textContent: `Số liệu theo kỳ: ${periodLabel()} (giờ làm theo ngày ghi giờ, task xong theo ngày hoàn thành)`}), el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Mời người mới"}),
     el("div", {}, "Mã công ty để đăng ký: ", el("code", {textContent: info.code}), ` · ${users.length}/${info.max} tài khoản. Người mới vào với vai trò Nhân viên, bạn đổi vai trò ở bảng dưới.`)),
-    tbl(["Tên", "Email", "Vai trò", "Giá giờ công (đ/giờ)", "Hoạt động", "Giám đốc", ""], rows));
+    tbl(["Tên", "Email", "Vai trò", "Giờ làm", "Task xong", "Chi phí giờ công", "Giá giờ công (đ/giờ)", "Hoạt động", "Giám đốc", ""], rows, [3, 4, 5]));
 }
 
 setInterval(() => { const a = document.activeElement; if (me && !$("dlg").open && !dragging && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) reload().catch(() => {}); }, 20000);
