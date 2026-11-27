@@ -250,6 +250,17 @@ def run(B, env, tmp):
     check("ngày không hợp lệ bị từ chối", adm("PATCH", f"tasks/{ts1['id']}", {"start_date": "2026-13-40"})[0] == 400)
     check("nhân viên đề xuất task được ghi ngày bắt đầu", st("POST", "tasks", {"project_id": pp["id"], "title": "Đề xuất có ngày", "start_date": "2026-06-01"})[1]["start_date"] == "2026-06-01")
 
+    print("Tasklist: loại hình công việc và đổi người thực hiện")
+    types = ["content", "design", "video_shoot", "video_edit", "photo"]
+    made = [adm("POST", "tasks", {"project_id": pp["id"], "title": f"Việc {t}", "task_type": t})[1] for t in types]
+    check("lưu được cả 5 loại hình công việc", [m["task_type"] for m in made] == types)
+    check("task không chọn loại hình thì để trống", adm("POST", "tasks", {"project_id": pp["id"], "title": "Chưa phân loại"})[1]["task_type"] == "")
+    check("loại hình không hợp lệ bị từ chối", adm("POST", "tasks", {"project_id": pp["id"], "title": "x", "task_type": "khac"})[0] == 400 and adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": "abc"})[0] == 400)
+    check("đổi loại hình và xoá loại hình (về trống)", adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": "design"})[1]["task_type"] == "design" and adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": ""})[1]["task_type"] == "")
+    check("đổi người thực hiện ngay trên task (và bỏ giao)", adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": 4})[1]["assignee_id"] == 4 and adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": None})[1]["assignee_id"] is None)
+    check("nhân viên không đổi được người thực hiện hay loại hình của task được giao", st("PATCH", f"tasks/{ts1['id']}", {"assignee_id": 1, "task_type": "photo"})[1]["assignee_id"] == 4)
+    check("nhân viên đề xuất task được chọn loại hình", st("POST", "tasks", {"project_id": pp["id"], "title": "Đề xuất quay phim", "task_type": "video_shoot"})[1]["task_type"] == "video_shoot")
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)

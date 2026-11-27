@@ -90,6 +90,7 @@ def init_db():
           assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
           status TEXT NOT NULL DEFAULT 'todo', priority TEXT NOT NULL DEFAULT 'normal',
           due_date TEXT NOT NULL DEFAULT '', start_date TEXT NOT NULL DEFAULT '',
+          task_type TEXT NOT NULL DEFAULT '',
           blocked_reason TEXT NOT NULL DEFAULT '', blocked_since REAL,
           created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
           approval TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, reject_reason TEXT NOT NULL DEFAULT '',
@@ -169,6 +170,8 @@ def init_db():
                 c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
         if "start_date" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN start_date TEXT NOT NULL DEFAULT ''")
+        if "task_type" not in have:
+            c.execute("ALTER TABLE tasks ADD COLUMN task_type TEXT NOT NULL DEFAULT ''")
         if "completed_at" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN completed_at REAL")
             c.execute("UPDATE tasks SET completed_at=updated_at WHERE status='done'")
@@ -215,7 +218,8 @@ T = {
     "tasks": {"w": ("admin", "pm"), "order": "updated_at DESC", "f": {
         "project_id": fk("projects", True), "title": txt(200, True), "description": txt(2000),
         "assignee_id": fk("users"), "status": enum(("todo", "doing", "blocked", "done")),
-        "priority": enum(("normal", "low", "high")), "due_date": dt(), "start_date": dt(), "blocked_reason": txt(500)}},
+        "priority": enum(("normal", "low", "high")), "due_date": dt(), "start_date": dt(),
+        "task_type": enum(("", "content", "design", "video_shoot", "video_edit", "photo")), "blocked_reason": txt(500)}},
     "timesheets": {"w": ("admin", "pm", "staff"), "order": "work_date DESC, id DESC", "f": {
         "project_id": fk("projects", True), "task_id": fk("tasks"), "work_date": dt(True),
         "hours": num(True), "note": txt(300)}},
@@ -1335,7 +1339,7 @@ class H(BaseHTTPRequestHandler):
                     if method == "DELETE":
                         raise Err(403, "Nhân viên không được xoá task")
                     if r["created_by"] == me["id"] and r["approval"] in ("pending", "rejected"):
-                        allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date"}, r["approval"] == "rejected"
+                        allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date", "task_type"}, r["approval"] == "rejected"
                     elif r["assignee_id"] == me["id"] and r["approval"] == "approved":
                         allowed_keys = {"status", "blocked_reason"}
                     else:

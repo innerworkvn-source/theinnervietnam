@@ -57,6 +57,12 @@ table.gridtable{border-collapse:separate;border-spacing:0;min-width:960px;width:
 .cnt{color:var(--mute);font-size:12px}
 button.chev{border:0;background:none;padding:2px 6px;font-size:14px;color:var(--mute);border-radius:6px}
 button.plus{border:0;background:none;color:var(--mute);font-size:18px;padding:0 8px;border-radius:8px}button.plus:hover{background:var(--chip);color:var(--text)}
+select.cellsel{appearance:none;-webkit-appearance:none;border:1px solid transparent;background:transparent;padding:3px 22px 3px 8px;border-radius:7px;font-size:13px;width:auto;max-width:190px;cursor:pointer;
+background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 11px) 55%,calc(100% - 7px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+select.cellsel:hover,select.cellsel:focus-visible{border-color:var(--line);background-color:var(--inp)}
+.who{display:inline-flex;align-items:center;gap:4px}
+.inline-add{width:340px;max-width:60vw;padding:6px 12px;border-radius:10px}
+tr.addrow.open td{padding:6px 12px;background:var(--accbg)}.sticky-in .primary{padding:5px 14px}
 select.pill{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;background:var(--chip);color:var(--mute);width:auto;cursor:pointer}
 select.pill.amber{background:#f8dd7e;color:#5c4400}select.pill.red{background:var(--redbg);color:var(--red)}select.pill.green{background:#bfe8c9;color:#12532d}
 select.pill:disabled{cursor:default;opacity:.85}
@@ -144,7 +150,7 @@ dialog .sp{flex:1}
 main{padding:4px 14px 36px}.top h1{font-size:28px}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{padding:12px 14px}.stat b{font-size:20px}.stat b .unit{font-size:12px}
 .board{grid-auto-flow:column;grid-template-columns:none!important;grid-auto-columns:82%;scroll-snap-type:x mandatory;border-radius:24px;padding:12px}.col{scroll-snap-align:start}
-.top input,.top select{width:100%!important}.period{width:100%}.period select{width:auto!important;flex:1 1 30%}.gridtable .sticky{min-width:210px;max-width:230px}.tcell .title{max-width:120px}.tasklist .tools input,.tasklist .tools select{width:100%!important}.kv{grid-template-columns:100px 1fr}.week{grid-template-columns:1fr}}
+.top input,.top select{width:100%!important}.period{width:100%}.period select{width:auto!important;flex:1 1 30%}.gridtable .sticky{min-width:210px;max-width:230px}.tcell .title{max-width:120px}.tasklist .tools input,.tasklist .tools select{width:100%!important}.inline-add{width:200px}.kv{grid-template-columns:100px 1fr}.week{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -349,7 +355,7 @@ function openTask(t, preset = {}) {
     {k: "status", label: "Trạng thái", type: "select", opts: TSTATUS},
     {k: "blocked_reason", label: "Lý do bị nghẽn (bắt buộc)", type: "textarea", max: 500, req: true, showIf: v => v.status === "blocked"}];
   const text = [{k: "title", label: "Tiêu đề", req: true, max: 200}, {k: "description", label: "Mô tả", type: "textarea", max: 2000}];
-  const tail = [{k: "priority", label: "Độ ưu tiên", type: "select", opts: Object.entries(PRIO)}, {k: "start_date", label: "Bắt đầu", type: "date"}, {k: "due_date", label: "Kết thúc (hạn)", type: "date"}];
+  const tail = [{k: "task_type", label: "Loại hình công việc", type: "select", empty: "— Chưa chọn —", opts: TTYPE}, {k: "priority", label: "Độ ưu tiên", type: "select", opts: Object.entries(PRIO)}, {k: "start_date", label: "Bắt đầu", type: "date"}, {k: "due_date", label: "Kết thúc (hạn)", type: "date"}];
   const proj = {k: "project_id", label: "Dự án", type: "select", int: true, req: true, opts: optsOf(projects)};
   const full = [proj, ...text, {k: "assignee_id", label: "Người phụ trách", type: "select", int: true, empty: "— Chưa giao —", opts: optsOf(activeUsers())}, ...stFields, ...tail];
   const fields = !staff ? full : !t ? [proj, ...text, ...tail] : own ? [...text, ...tail] : mine ? stFields : full;
@@ -427,7 +433,7 @@ async function filesInto(body, key, id) {
     }}) : "")) : [el("div", {class: "empty", textContent: "Chưa có file nào. Tải lên báo giá, brief, bản thiết kế…"})]),
     el("div", {style: "margin-top:8px"}, input), msg, el("div", {class: "row end", style: "margin-top:6px"}, up));
 }
-const LABEL = {title: "Tiêu đề", name: "Tên", description: "Mô tả", status: "Trạng thái", assignee_id: "Người phụ trách", project_id: "Dự án", priority: "Ưu tiên", due_date: "Hạn",
+const LABEL = {task_type: "Loại hình", title: "Tiêu đề", name: "Tên", description: "Mô tả", status: "Trạng thái", assignee_id: "Người phụ trách", project_id: "Dự án", priority: "Ưu tiên", due_date: "Hạn",
   blocked_reason: "Lý do nghẽn", approval: "Duyệt", client_id: "Khách hàng", pm_id: "PM", budget: "Ngân sách", start_date: "Bắt đầu", end_date: "Kết thúc", contact: "Người liên hệ", email: "Email",
   phone: "Điện thoại", stage: "Giai đoạn", wait_reason: "Lý do chờ chốt", lost_reason: "Lý do không chốt", source: "Nguồn", need: "Nhu cầu", expected_value: "Giá trị dự kiến",
   win_prob: "Xác suất", owner_id: "Phụ trách", next_contact: "Liên hệ tiếp", note: "Ghi chú", kind: "Loại", category: "Hạng mục", amount: "Số tiền", entry_date: "Ngày"};
@@ -438,6 +444,7 @@ function fmtField(ent, k, v) {
   if (k === "project_id") return pname(v);
   if (k === "client_id") return cname(v);
   if (k === "priority") return PRIO[v];
+  if (k === "task_type") return ttypeName(v) || v;
   if (k === "approval") return {pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Bị từ chối"}[v];
   if (k === "stage") return stageName(v);
   if (k === "kind") return v === "income" ? "Thu" : "Chi";
@@ -670,50 +677,90 @@ async function projectDetail(id) {
 }
 
 /* ---------- Tasklist (bảng ngang) trong trang dự án, dùng chung dữ liệu với bảng task ---------- */
-let tlGroup = "assignee", tlStatus = "", tlSearch = "", taskViewProject = null;
+let tlGroup = "assignee", tlStatus = "", tlSearch = "", tlWho = "", tlType = "", tlAdding = null, tlNote = "", taskViewProject = null;
 const tlCollapsed = new Set();
 const STATUS_PILL = {todo: "", doing: "amber", blocked: "red", done: "green"};
+const TTYPE = [["content", "Content"], ["design", "Design"], ["video_shoot", "Quay Phim"], ["video_edit", "Dựng video"], ["photo", "Chụp & retouch"]];
+const ttypeName = v => (TTYPE.find(x => x[0] === v) || [0, ""])[1];
 function taskListSection(pid) {
   const opt = ([v, l]) => el("option", {value: v, textContent: l});
+  const byName = (a, b) => a.name.localeCompare(b.name, "vi");
+  const bind = (sel, get, set) => { sel.value = get(); sel.onchange = () => { set(sel.value); draw(); }; return sel; };
   const q = el("input", {type: "search", placeholder: "Tìm việc hoặc người…", "aria-label": "Tìm việc", value: tlSearch, oninput: () => { tlSearch = q.value; draw(); }});
-  const grp = el("select", {"aria-label": "Nhóm theo", onchange: () => { tlGroup = grp.value; draw(); }}, ...[["assignee", "Nhóm theo nhân sự"], ["status", "Nhóm theo trạng thái"], ["none", "Không nhóm"]].map(opt));
-  const stf = el("select", {"aria-label": "Lọc trạng thái", onchange: () => { tlStatus = stf.value; draw(); }}, opt(["", "Mọi trạng thái"]), ...TSTATUS.map(opt));
-  grp.value = tlGroup; stf.value = tlStatus;
+  const who = bind(el("select", {"aria-label": "Lọc theo nhân viên"}, opt(["", "Mọi nhân viên"]), ...activeUsers().sort(byName).map(u => opt([String(u.id), u.name])), opt(["none", "Chưa giao"])), () => tlWho, v => { tlWho = v; });
+  const typ = bind(el("select", {"aria-label": "Lọc theo loại hình công việc"}, opt(["", "Mọi loại hình"]), ...TTYPE.map(opt)), () => tlType, v => { tlType = v; });
+  const stf = bind(el("select", {"aria-label": "Lọc trạng thái"}, opt(["", "Mọi trạng thái"]), ...TSTATUS.map(opt)), () => tlStatus, v => { tlStatus = v; });
+  const grp = bind(el("select", {"aria-label": "Nhóm theo"}, ...[["assignee", "Nhóm theo nhân sự"], ["type", "Nhóm theo loại hình"], ["status", "Nhóm theo trạng thái"], ["none", "Không nhóm"]].map(opt)), () => tlGroup, v => { tlGroup = v; });
   const count = el("span", {style: "color:var(--mute);font-weight:400"}), wrap = el("div", {class: "tw"});
   const box = el("div", {class: "panel tasklist", style: "margin-top:14px"},
-    el("div", {class: "tools"}, el("h2", {style: "margin:0;flex:1;min-width:140px"}, "Tasklist ", count), q, grp, stf,
+    el("div", {class: "tools"}, el("h2", {style: "margin:0;flex:1;min-width:140px"}, "Tasklist ", count), q, who, typ, stf, grp,
       el("button", {textContent: "Mở bảng task ›", title: "Xem các việc này trên bảng Kanban", onclick: () => { taskViewProject = pid; location.hash = "#/tasks"; }})), wrap);
+  const heads = ["Task", "Loại hình", "Project", "Trạng thái", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên"];
 
+  const patch = async (t, body) => { try { await api("PATCH", "tasks/" + t.id, body); await reload(); } catch (x) { alert(x.message); render(); } };
   function row(t, n) {
-    const mine = me.role !== "staff" || t.assignee_id === me.id;
+    const mine = me.role !== "staff" || t.assignee_id === me.id, edit = canEdit();
     const chk = el("input", {type: "checkbox", checked: t.status === "done", disabled: !mine, "aria-label": "Đánh dấu hoàn thành", onclick: e => e.stopPropagation(),
       onchange: async () => { await moveTask(t.id, chk.checked ? "done" : "todo"); render(); }});
     const sel = el("select", {class: "pill " + STATUS_PILL[t.status], disabled: !mine, "aria-label": "Trạng thái", onclick: e => e.stopPropagation(),
       onchange: async () => { await moveTask(t.id, sel.value); render(); }}, ...TSTATUS.map(opt));
     sel.value = t.status;
-    const tr = el("tr", {class: "click", onclick: () => openTask(t)},
+    let whoCell, typeCell;
+    if (edit) {  // admin/PM đổi người và loại hình ngay trong ô bằng danh sách thả xuống
+      const people = [...activeUsers(), ...users.filter(u => u.id === t.assignee_id && !u.active)].sort(byName);
+      const a = el("select", {class: "cellsel", "aria-label": "Người thực hiện", onclick: e => e.stopPropagation(), onchange: () => patch(t, {assignee_id: a.value ? Number(a.value) : null})},
+        opt(["", "— Chưa giao —"]), ...people.map(u => opt([String(u.id), u.name])));
+      a.value = t.assignee_id ? String(t.assignee_id) : ""; whoCell = el("div", {class: "who"}, t.assignee_id ? avatar(uname(t.assignee_id), 20) : "", a);
+      const k = el("select", {class: "cellsel", "aria-label": "Loại hình công việc", onclick: e => e.stopPropagation(), onchange: () => patch(t, {task_type: k.value})}, opt(["", "— Chưa chọn —"]), ...TTYPE.map(opt));
+      k.value = t.task_type || ""; typeCell = k;
+    } else {
+      whoCell = t.assignee_id ? el("span", {class: "chip"}, avatar(uname(t.assignee_id), 20), uname(t.assignee_id)) : el("span", {style: "color:var(--mute)", textContent: "Chưa giao"});
+      typeCell = t.task_type ? el("span", {class: "chip", textContent: ttypeName(t.task_type)}) : el("span", {style: "color:var(--mute)", textContent: "—"});
+    }
+    return el("tr", {class: "click", onclick: () => openTask(t)},
       el("td", {class: "sticky"}, el("div", {class: "tcell"}, chk, el("span", {class: "num", textContent: n}), el("span", {class: "title", textContent: t.title, title: t.title}))),
-      el("td", {}, el("span", {class: "chip", textContent: pname(t.project_id)})),
-      el("td", {}, sel),
-      el("td", {}, t.assignee_id ? el("span", {class: "chip"}, avatar(uname(t.assignee_id), 20), uname(t.assignee_id)) : el("span", {style: "color:var(--mute)", textContent: "Chưa giao"})),
-      el("td", {textContent: fdate(t.start_date)}),
-      el("td", {style: overdue(t) ? "color:var(--red);font-weight:600" : "", textContent: fdate(t.due_date)}),
+      el("td", {}, typeCell), el("td", {}, el("span", {class: "chip", textContent: pname(t.project_id)})), el("td", {}, sel), el("td", {}, whoCell),
+      el("td", {textContent: fdate(t.start_date)}), el("td", {style: overdue(t) ? "color:var(--red);font-weight:600" : "", textContent: fdate(t.due_date)}),
       el("td", {}, t.priority === "high" ? tag("Cao", "amber") : t.priority === "low" ? tag("Thấp") : "Thường"));
-    return tr;
+  }
+  // dòng thêm việc: bấm "+" thì hiện ô nhập ngay trong bảng, Enter để tạo, Esc để đóng
+  function addRow(g) {
+    const ck = pid + ":" + g.key + ":add", close = () => { tlAdding = null; tlNote = ""; draw(); };
+    if (tlAdding !== ck) return el("tr", {class: "addrow"}, el("td", {colSpan: heads.length}, el("div", {class: "sticky-in"},
+      el("button", {class: "plus", textContent: "+ Thêm việc", "aria-label": "Thêm việc" + (g.label ? " cho " + g.label : ""), onclick: () => { tlAdding = ck; tlNote = ""; draw(); }}))));
+    const inp = el("input", {type: "text", class: "inline-add", maxLength: 200, placeholder: "Nhập tên việc rồi nhấn Enter…", "aria-label": "Tên việc mới"});
+    const msg = el("span", {class: "cnt", role: "status", textContent: tlNote});
+    const add = async () => {
+      const title = inp.value.trim();
+      if (!title) { msg.style.color = "var(--red)"; msg.textContent = "Nhập tên việc."; return; }
+      inp.disabled = true;
+      try {
+        const body = {project_id: pid, title, ...g.preset}; if (tlType && !body.task_type) body.task_type = tlType;
+        const made = await api("POST", "tasks", body);
+        // giữ ô nhập mở ở nhóm nơi việc vừa rơi vào, để nhập liên tục nhiều việc
+        const landing = tlGroup === "assignee" ? "a" + (made.assignee_id || 0) : tlGroup === "type" ? "t" + (made.task_type || "") : tlGroup === "status" ? "s" + made.status : "all";
+        tlNote = me.role === "staff" ? "Đã gửi đề xuất, chờ duyệt." : `Đã thêm “${title}”.`; tlAdding = me.role === "staff" ? ck : pid + ":" + landing + ":add";
+        await reload();
+      } catch (x) { msg.style.color = "var(--red)"; msg.textContent = x.message; inp.disabled = false; inp.focus(); }
+    };
+    inp.onkeydown = e => { if (e.key === "Enter") add(); else if (e.key === "Escape") close(); };
+    // sau khi trang làm mới, bảng được dựng trước rồi mới gắn vào trang: đợi ô nhập nằm trên trang rồi mới đặt con trỏ
+    let tries = 0; const focusLater = () => { if (inp.isConnected) inp.focus(); else if (tries++ < 120) requestAnimationFrame(focusLater); }; focusLater();
+    return el("tr", {class: "addrow open"}, el("td", {colSpan: heads.length}, el("div", {class: "sticky-in"}, inp, el("button", {class: "primary", textContent: "Thêm", onclick: add}), el("button", {textContent: "Xong", onclick: close}), msg)));
   }
   function draw() {
     const all = tasks.filter(t => t.project_id === pid), s = tlSearch.trim().toLowerCase();
-    const list = all.filter(t => (!tlStatus || t.status === tlStatus) && (!s || t.title.toLowerCase().includes(s) || (t.assignee_id ? uname(t.assignee_id) : "chưa giao").toLowerCase().includes(s)));
+    const list = all.filter(t => (!tlStatus || t.status === tlStatus) && (!tlType || t.task_type === tlType) &&
+      (!tlWho || (tlWho === "none" ? !t.assignee_id : String(t.assignee_id) === tlWho)) &&
+      (!s || t.title.toLowerCase().includes(s) || (t.assignee_id ? uname(t.assignee_id) : "chưa giao").toLowerCase().includes(s)));
     count.textContent = list.length === all.length ? `(${all.length} việc)` : `(${list.length}/${all.length} việc)`;
     let groups;
     if (tlGroup === "assignee") {
       groups = [...new Set(list.map(t => t.assignee_id || 0))].map(id => ({key: "a" + id, label: id ? uname(id) : "Chưa giao", who: id ? uname(id) : null, items: list.filter(t => (t.assignee_id || 0) === id), preset: {assignee_id: id || null}}))
         .sort((a, b) => (a.key === "a0") - (b.key === "a0") || a.label.localeCompare(b.label, "vi"));
-    } else if (tlGroup === "status") groups = TSTATUS.map(([v, l]) => ({key: "s" + v, label: l, items: list.filter(t => t.status === v), preset: {status: v}})).filter(g => g.items.length);
+    } else if (tlGroup === "type") groups = [...TTYPE, ["", "Chưa phân loại"]].map(([v, l]) => ({key: "t" + v, label: l, items: list.filter(t => (t.task_type || "") === v), preset: {task_type: v}})).filter(g => g.items.length);
+    else if (tlGroup === "status") groups = TSTATUS.map(([v, l]) => ({key: "s" + v, label: l, items: list.filter(t => t.status === v), preset: {status: v}})).filter(g => g.items.length);
     else groups = [{key: "all", label: null, items: list, preset: {}}];
-    const heads = ["Task", "Project", "Trạng thái", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên"];
-    const addRow = g => el("tr", {class: "addrow"}, el("td", {colSpan: heads.length}, el("div", {class: "sticky-in"},
-      el("button", {class: "plus", textContent: "+", "aria-label": "Thêm việc" + (g.label ? " cho " + g.label : ""), title: "Thêm việc", onclick: () => openTask(null, {project_id: pid, ...g.preset})}))));
     const body = el("tbody");
     groups.forEach(g => {
       const ck = pid + ":" + g.key, shut = tlCollapsed.has(ck);
@@ -725,7 +772,11 @@ function taskListSection(pid) {
       }
       if (!shut) { g.items.forEach((t, i) => body.append(row(t, i + 1))); body.append(addRow(g)); }
     });
-    if (!groups.length) body.append(el("tr", {}, el("td", {colSpan: heads.length, class: "wrap", style: "color:var(--mute)", textContent: all.length ? "Không có việc nào khớp bộ lọc." : "Chưa có việc nào trong dự án. Bấm + để thêm việc đầu tiên."})), addRow({label: null, preset: {}}));
+    if (!groups.length) {
+      const g = {key: "all", label: null, preset: {}};
+      body.append(el("tr", {class: "click", onclick: () => { tlAdding = pid + ":all:add"; tlNote = ""; draw(); }},
+        el("td", {colSpan: heads.length, class: "wrap", style: "color:var(--mute);cursor:pointer", textContent: all.length ? "Không có việc nào khớp bộ lọc." : "Chưa có việc nào trong dự án. Bấm vào đây hoặc dấu + để thêm việc đầu tiên."})), addRow(g));
+    }
     wrap.replaceChildren(el("table", {class: "gridtable"}, el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", {class: i === 0 ? "sticky" : "", textContent: h})))), body));
   }
   draw();
