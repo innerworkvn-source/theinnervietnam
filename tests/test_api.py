@@ -242,6 +242,14 @@ def run(B, env, tmp):
     check("mở lại task thì xoá thời điểm hoàn thành", adm("PATCH", f"tasks/{tk['id']}", {"status": "doing"})[1]["completed_at"] is None)
     check("task nhân viên không xem được tài chính theo kỳ", st("GET", "finance/summary?from=2026-05-01&to=2026-05-31")[0] == 403)
 
+    print("Tasklist: ngày bắt đầu của task")
+    _, ts1, _ = adm("POST", "tasks", {"project_id": pp["id"], "title": "Có ngày bắt đầu", "assignee_id": 4, "start_date": "2026-03-01", "due_date": "2026-03-20"})
+    check("task lưu được ngày bắt đầu và ngày kết thúc", ts1["start_date"] == "2026-03-01" and ts1["due_date"] == "2026-03-20")
+    check("ngày bắt đầu sau ngày kết thúc bị từ chối (tạo mới và sửa)", adm("POST", "tasks", {"project_id": pp["id"], "title": "x", "start_date": "2026-04-01", "due_date": "2026-03-01"})[0] == 400 and adm("PATCH", f"tasks/{ts1['id']}", {"start_date": "2026-03-25"})[0] == 400)
+    check("sửa ngày bắt đầu hợp lệ", adm("PATCH", f"tasks/{ts1['id']}", {"start_date": "2026-03-05"})[1]["start_date"] == "2026-03-05")
+    check("ngày không hợp lệ bị từ chối", adm("PATCH", f"tasks/{ts1['id']}", {"start_date": "2026-13-40"})[0] == 400)
+    check("nhân viên đề xuất task được ghi ngày bắt đầu", st("POST", "tasks", {"project_id": pp["id"], "title": "Đề xuất có ngày", "start_date": "2026-06-01"})[1]["start_date"] == "2026-06-01")
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)
