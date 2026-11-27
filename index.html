@@ -62,6 +62,12 @@ background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-g
 select.cellsel:hover,select.cellsel:focus-visible{border-color:var(--line);background-color:var(--inp)}
 .who{display:inline-flex;align-items:center;gap:4px}
 .inline-add{width:340px;max-width:60vw;padding:6px 12px;border-radius:10px}
+tr.trow:hover td{background:rgba(0,90,80,.05)}tr.trow:hover td.sticky{background:var(--solid)}
+.title.editable{cursor:text;border-radius:6px;padding:2px 5px;margin:-2px -5px}.title.editable:hover{background:var(--chip)}
+.title-input{width:240px;padding:4px 8px;border-radius:8px}
+input.cellsel[type=date]{background-image:none;padding:3px 6px;width:134px;max-width:none}
+.late{color:var(--red);font-weight:600}input.cellsel.late{color:var(--red)}
+td.acts{white-space:nowrap;text-align:right}button.danger-x:hover{color:var(--red)}
 tr.addrow.open td{padding:6px 12px;background:var(--accbg)}.sticky-in .primary{padding:5px 14px}
 select.pill{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;background:var(--chip);color:var(--mute);width:auto;cursor:pointer}
 select.pill.amber{background:#f8dd7e;color:#5c4400}select.pill.red{background:var(--redbg);color:var(--red)}select.pill.green{background:#bfe8c9;color:#12532d}
@@ -469,7 +475,7 @@ function activityNode(a, showLabel) {
 async function timelineInto(body, entity, id) {
   let list;
   try { list = await api("GET", `activity?entity=${entity}&id=${id}&limit=60`); } catch (x) { return body.replaceChildren(loadErr(x)); }
-  body.replaceChildren(...(list.length ? list.map(a => activityNode(a, false)) : [el("div", {class: "empty", textContent: "Chưa có hoạt động nào."})]));
+  body.replaceChildren(...(list.length ? list.map(a => activityNode(a, entity === "project")) : [el("div", {class: "empty", textContent: "Chưa có hoạt động nào."})]));
 }
 async function auditView() {
   const f = el("select", {onchange: reset, style: "width:auto"}, el("option", {value: "", textContent: "Mọi đối tượng"}), ...Object.entries(ENT).map(([v, l]) => el("option", {value: v, textContent: l})));
@@ -694,7 +700,7 @@ function taskListSection(pid) {
   const box = el("div", {class: "panel tasklist", style: "margin-top:14px"},
     el("div", {class: "tools"}, el("h2", {style: "margin:0;flex:1;min-width:140px"}, "Tasklist ", count), q, who, typ, stf, grp,
       el("button", {textContent: "Mở bảng task ›", title: "Xem các việc này trên bảng Kanban", onclick: () => { taskViewProject = pid; location.hash = "#/tasks"; }})), wrap);
-  const heads = ["Task", "Loại hình", "Project", "Trạng thái", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên"];
+  const heads = ["Task", "Loại hình", "Project", "Trạng thái", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên", ""];
 
   const patch = async (t, body) => { try { await api("PATCH", "tasks/" + t.id, body); await reload(); } catch (x) { alert(x.message); render(); } };
   function row(t, n) {
@@ -716,11 +722,35 @@ function taskListSection(pid) {
       whoCell = t.assignee_id ? el("span", {class: "chip"}, avatar(uname(t.assignee_id), 20), uname(t.assignee_id)) : el("span", {style: "color:var(--mute)", textContent: "Chưa giao"});
       typeCell = t.task_type ? el("span", {class: "chip", textContent: ttypeName(t.task_type)}) : el("span", {style: "color:var(--mute)", textContent: "—"});
     }
-    return el("tr", {class: "click", onclick: () => openTask(t)},
-      el("td", {class: "sticky"}, el("div", {class: "tcell"}, chk, el("span", {class: "num", textContent: n}), el("span", {class: "title", textContent: t.title, title: t.title}))),
+    const stop = e => e.stopPropagation();
+    // tên việc: bấm vào tên để sửa ngay trong ô (Enter lưu, Esc huỷ)
+    const titleEl = el("span", {class: "title" + (edit ? " editable" : ""), textContent: t.title, title: edit ? "Bấm để sửa tên" : t.title, tabIndex: edit ? 0 : -1});
+    if (edit) {
+      const begin = () => {
+        const inp = el("input", {type: "text", class: "title-input", value: t.title, maxLength: 200, "aria-label": "Tên việc"});
+        let finished = false;
+        const commit = () => { if (finished) return; finished = true; const v = inp.value.trim(); if (v && v !== t.title) patch(t, {title: v}); else draw(); };
+        inp.onkeydown = e => { if (e.key === "Enter") commit(); else if (e.key === "Escape") { finished = true; draw(); } };
+        inp.onblur = commit; inp.onclick = stop;
+        titleEl.replaceWith(inp); inp.focus(); inp.select();
+      };
+      titleEl.onclick = e => { stop(e); begin(); };
+      titleEl.onkeydown = e => { if (e.key === "Enter") begin(); };
+    }
+    const dateCell = (key, label, cls = "") => edit
+      ? el("input", {type: "date", class: "cellsel " + cls, value: t[key] || "", "aria-label": label, onclick: stop, onchange: e => patch(t, {[key]: e.target.value})})
+      : el("span", {class: cls, textContent: fdate(t[key])});
+    let prio;
+    if (edit) { prio = el("select", {class: "cellsel", "aria-label": "Độ ưu tiên", onclick: stop, onchange: () => patch(t, {priority: prio.value})}, ...Object.entries(PRIO).map(opt)); prio.value = t.priority; }
+    else prio = t.priority === "high" ? tag("Cao", "amber") : t.priority === "low" ? tag("Thấp") : "Thường";
+    const detail = el("button", {class: "plus", textContent: "⤢", title: "Mở chi tiết (mô tả, bình luận, file, lịch sử)", "aria-label": "Mở chi tiết việc " + t.title, onclick: e => { stop(e); openTask(t); }});
+    const del = edit ? el("button", {class: "plus danger-x", textContent: "✕", title: "Xoá việc", "aria-label": "Xoá việc " + t.title,
+      onclick: async e => { stop(e); if (!confirm(`Xoá việc “${t.title}”? Không thể hoàn tác.`)) return; try { await api("DELETE", "tasks/" + t.id); await reload(); } catch (x) { alert(x.message); } }}) : "";
+    return el("tr", {class: "trow"},
+      el("td", {class: "sticky"}, el("div", {class: "tcell"}, chk, el("span", {class: "num", textContent: n}), titleEl)),
       el("td", {}, typeCell), el("td", {}, el("span", {class: "chip", textContent: pname(t.project_id)})), el("td", {}, sel), el("td", {}, whoCell),
-      el("td", {textContent: fdate(t.start_date)}), el("td", {style: overdue(t) ? "color:var(--red);font-weight:600" : "", textContent: fdate(t.due_date)}),
-      el("td", {}, t.priority === "high" ? tag("Cao", "amber") : t.priority === "low" ? tag("Thấp") : "Thường"));
+      el("td", {}, dateCell("start_date", "Ngày bắt đầu")), el("td", {}, dateCell("due_date", "Ngày kết thúc", overdue(t) ? "late" : "")),
+      el("td", {}, prio), el("td", {class: "acts"}, detail, del));
   }
   // dòng thêm việc: bấm "+" thì hiện ô nhập ngay trong bảng, Enter để tạo, Esc để đóng
   function addRow(g) {
