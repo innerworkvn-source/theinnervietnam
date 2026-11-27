@@ -271,10 +271,12 @@ function formDialog({title, fields, values = {}, onSave, onDelete, readonly, not
   const cur = () => Object.fromEntries(fields.map(f => [f.k, read(f)]));
   const setOpts = f => {
     const i = inputs[f.k], prev = i.value, opts = typeof f.opts === "function" ? f.opts(cur()) : f.opts;
+    const empty = typeof f.empty === "function" ? f.empty(cur()) : f.empty;
     const opt = ([v, l]) => el("option", {value: String(v), textContent: l});
-    i.replaceChildren(...(f.empty ? [el("option", {value: "", textContent: f.empty})] : []),
+    i.replaceChildren(...(empty ? [el("option", {value: "", textContent: empty})] : []),
       ...opts.map(o => Array.isArray(o) ? opt(o) : el("optgroup", {label: o.group}, ...o.items.map(opt))));
     i.value = prev;
+    if (i.selectedIndex < 0) i.selectedIndex = 0;
   };
   fields.forEach(f => {
     const i = f.type === "textarea" ? el("textarea", {rows: 3}) : f.type === "select" ? el("select") : el("input", {type: f.type || "text"});
@@ -518,21 +520,22 @@ async function dashboard() {
 }
 
 /* ---------- dự án ---------- */
-function clientChoices(p, preset) {
-  const keep = id => (p && p.client_id === id) || (preset && preset.client_id === id);
-  const byName = (a, b) => a.name.localeCompare(b.name, "vi");
-  const hint = {prospect: " · dự kiến", negotiating: " · đang chốt"};
-  const known = clients.filter(c => c.stage !== undefined);  // nhân viên chỉ nhận danh sách tên, không có giai đoạn
-  const groups = [
-    {group: "Đã chốt", items: clients.filter(c => c.stage === "won" || c.stage === undefined).sort(byName).map(c => [c.id, c.name])},
-    {group: "Chưa chốt", items: known.filter(c => c.stage === "prospect" || c.stage === "negotiating").sort(byName).map(c => [c.id, c.name + hint[c.stage]])},
-    {group: "Không chốt", items: known.filter(c => c.stage === "lost" && keep(c.id)).sort(byName).map(c => [c.id, c.name])}];
-  return groups.filter(g => g.items.length);
+const clientStageOf = id => { const c = clients.find(x => x.id === id); return !c ? "" : c.stage === "won" || c.stage === undefined ? "won" : c.stage === "lost" ? "lost" : "open"; };
+function clientsByStage(stage) {
+  const byName = (a, b) => a.name.localeCompare(b.name, "vi"), hint = {prospect: " · dự kiến", negotiating: " · đang chốt"};
+  if (stage === "won") return clients.filter(c => c.stage === "won" || c.stage === undefined).sort(byName).map(c => [c.id, c.name]);
+  if (stage === "open") return clients.filter(c => c.stage === "prospect" || c.stage === "negotiating").sort(byName).map(c => [c.id, c.name + hint[c.stage]]);
+  if (stage === "lost") return clients.filter(c => c.stage === "lost").sort(byName).map(c => [c.id, c.name]);
+  return [];
 }
 function openProject(p, preset = {}) {
-  formDialog({title: p ? "Sửa dự án" : "Tạo dự án", values: p || {status: "active", pm_id: me.role === "pm" ? me.id : null, ...preset}, fields: [
+  formDialog({title: p ? "Sửa dự án" : "Tạo dự án", values: {...(p || {status: "active", pm_id: me.role === "pm" ? me.id : null, ...preset}), client_stage: clientStageOf((p || preset).client_id)}, fields: [
     {k: "name", label: "Tên dự án", req: true, max: 160},
-    {k: "client_id", label: "Khách hàng", type: "select", int: true, empty: "— Chưa chọn —", opts: clientChoices(p, preset)},
+    {k: "client_stage", label: "Tình trạng khách hàng", type: "select", empty: "— Chưa chọn —",
+      opts: [["won", "Đã chốt"], ["open", "Chưa chốt"], ...(clientStageOf((p || preset).client_id) === "lost" ? [["lost", "Không chốt"]] : [])]},
+    {k: "client_id", label: "Khách hàng", type: "select", int: true,
+      empty: v => !clients.length ? "— Chưa có khách hàng nào. Thêm ở mục Khách hàng —" : v.client_stage ? (clientsByStage(v.client_stage).length ? "— Chọn khách hàng —" : "— Chưa có khách nào ở nhóm này —") : "— Chọn tình trạng ở trên trước —",
+      opts: v => clientsByStage(v.client_stage)},
     {k: "pm_id", label: "PM phụ trách", type: "select", int: true, empty: "— Chưa chọn —", opts: optsOf(activeUsers().filter(u => u.role !== "staff"))},
     {k: "status", label: "Trạng thái", type: "select", opts: Object.entries(PSTATUS)},
     {k: "budget", label: "Giá trị hợp đồng / ngân sách (đ)", type: "number"},
