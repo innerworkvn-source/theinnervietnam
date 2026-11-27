@@ -31,8 +31,15 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
 .row{display:flex;gap:8px;align-items:center}
 .topbar{display:flex;align-items:center;gap:14px;padding:16px 28px;flex-wrap:wrap}
 .brand{font-weight:600;font-size:17px;display:flex;align-items:center;gap:9px;white-space:nowrap}
-.brand i{width:28px;height:28px;border-radius:50%;background:var(--ink);display:inline-block;position:relative}
-.brand i::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--lime)}
+.dot{width:28px;height:28px;border-radius:50%;background:var(--ink);display:inline-block;position:relative;flex:none}
+.dot::after{content:"";position:absolute;inset:29%;border-radius:50%;background:var(--lime)}
+.dot.big{width:64px;height:64px}
+.logo-img{width:32px;height:32px;border-radius:10px;object-fit:cover;display:block;flex:none}.logo-img.big{width:64px;height:64px;border-radius:16px}
+a.brand{color:inherit;text-decoration:none;padding:4px 12px 4px 6px;border-radius:16px}
+a.brand:hover,a.brand:focus-visible{background:rgba(255,255,255,.65)}
+.brand .gear{font-size:14px;color:var(--mute);opacity:0;transition:opacity .15s}
+a.brand:hover .gear,a.brand:focus-visible .gear{opacity:1}
+.login-brand{margin-bottom:14px}
 .pillnav{display:flex;gap:4px;background:var(--ink);padding:6px;border-radius:999px;margin:0 auto 0 6px;overflow-x:auto;max-width:100%;scrollbar-width:none}
 .pillnav a{color:#d6d6d6;padding:8px 16px;border-radius:999px;text-decoration:none;white-space:nowrap;font-size:13px}
 .pillnav a:hover{color:#fff}
@@ -116,6 +123,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 </head>
 <body>
 <div id="auth" class="auth hidden">
+  <div class="brand login-brand" id="loginBrand"><i class="dot" aria-hidden="true"></i><span>Inner Agency</span></div>
   <h1 id="authTitle">Đăng nhập</h1>
   <form id="authForm">
     <div id="nameWrap" class="hidden"><label for="aName">Tên hiển thị</label><input id="aName" autocomplete="name"></div>
@@ -128,7 +136,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 </div>
 <div id="app" class="hidden">
   <header class="topbar">
-    <div class="brand"><i aria-hidden="true"></i>Inner Agency</div>
+    <a class="brand" id="brand" href="#/settings" title="Cài đặt ứng dụng" aria-label="Cài đặt ứng dụng"><i class="dot" aria-hidden="true"></i><span>Inner Agency</span><span class="gear" aria-hidden="true">⚙</span></a>
     <nav id="nav" class="pillnav" aria-label="Điều hướng chính"></nav>
     <div class="meBox"><span id="meAv"></span><div><div id="meName"></div><small id="meRole"></small><button type="button" class="link" id="pwBtn" style="font-size:12px">Đổi mật khẩu</button></div><button id="logout">Đăng xuất</button></div>
   </header>
@@ -241,7 +249,7 @@ async function render() {
     const m = h.match(/^#\/project\/(\d+)$/);
     if (m) view = await projectDetail(Number(m[1]));
     else view = await ({"#/": dashboard, "#/projects": projectsView, "#/tasks": tasksView, "#/clients": clientsView,
-      "#/timesheet": timesheetView, "#/finance": financeView, "#/team": teamView, "#/audit": auditView, "#/today": todayView, "#/calendar": calendarView}[h] || dashboard)();
+      "#/timesheet": timesheetView, "#/finance": financeView, "#/team": teamView, "#/audit": auditView, "#/today": todayView, "#/calendar": calendarView, "#/settings": settingsView}[h] || dashboard)();
   } catch (x) { view = el("div", {class: "panel"}, el("div", {class: "err", role: "alert", textContent: x.message}), el("button", {textContent: "Thử lại", onclick: () => render()})); }
   if (id === renderId) $("main").replaceChildren(view);
 }
@@ -873,6 +881,76 @@ async function todayView() {
   return el("div", {}, head("Hôm nay", el("span", {style: "color:var(--mute)"}, "Ngày"), dayIn), el("div", {class: "panels"}, mBox, eBox), tgBox);
 }
 
+/* ---------- thương hiệu, cài đặt ---------- */
+let brand = {name: "Inner Agency", logo: false, ver: "0"};
+const brandMark = (size = "") => brand.logo ? el("img", {class: "logo-img " + size, src: `/api/branding/logo?v=${brand.ver}`, alt: ""}) : el("i", {class: "dot " + size, "aria-hidden": "true"});
+function applyBrand(b) {
+  brand = b; document.title = b.name;
+  const nav = $("brand"), login = $("loginBrand");
+  if (nav) nav.replaceChildren(brandMark(), el("span", {textContent: b.name}), el("span", {class: "gear", "aria-hidden": "true", textContent: "⚙"}));
+  if (login) login.replaceChildren(brandMark(), el("span", {textContent: b.name}));
+}
+async function loadBrand() { try { applyBrand(await api("GET", "branding")); } catch (_) { /* dùng tên mặc định */ } }
+
+async function settingsView() {
+  const admin = isAdmin(), v = el("div", {}, head("Cài đặt"));
+  /* --- thông tin ứng dụng --- */
+  const nameIn = el("input", {value: brand.name, maxLength: 60, disabled: !admin, "aria-label": "Tên ứng dụng"});
+  const msg = el("div", {role: "status", style: "min-height:1.4em;margin-top:8px;font-size:13px"});
+  const say = (t, ok) => { msg.style.color = ok ? "var(--green)" : "var(--red)"; msg.textContent = t; };
+  const preview = el("div", {style: "flex:none"});
+  const draw = () => preview.replaceChildren(brandMark("big"));
+  const file = el("input", {type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", disabled: !admin, "aria-label": "Chọn ảnh logo"});
+  const upload = el("button", {class: "primary", textContent: "Tải logo lên", onclick: async () => {
+    const f = file.files[0];
+    if (!f) return say("Chọn một ảnh trước.");
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) return say("Chỉ nhận ảnh PNG, JPG, GIF hoặc WebP.");
+    if (f.size > 2 * 1024 * 1024) return say("Ảnh lớn hơn 2 MB. Hãy chọn ảnh nhỏ hơn.");
+    upload.disabled = true; say("Đang tải lên…", true);
+    try {
+      const r = await fetch("/api/branding/logo", {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: f});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Tải lên thất bại");
+      applyBrand(d); draw(); file.value = ""; say("Đã cập nhật logo.", true);
+    } catch (x) { say(x instanceof TypeError ? "Không kết nối được máy chủ. Thử lại." : x.message); }
+    upload.disabled = false;
+  }});
+  const remove = el("button", {class: "danger", textContent: "Xoá logo", onclick: async () => {
+    if (!brand.logo || !confirm("Xoá logo và dùng biểu tượng mặc định?")) return;
+    try { applyBrand(await api("DELETE", "branding/logo")); draw(); say("Đã xoá logo.", true); } catch (x) { say(x.message); }
+  }});
+  const saveName = el("button", {class: "primary", textContent: "Lưu tên", onclick: async () => {
+    if (!nameIn.value.trim()) return say("Nhập tên ứng dụng.");
+    try { applyBrand(await api("PATCH", "branding", {name: nameIn.value})); nameIn.value = brand.name; say("Đã lưu tên.", true); } catch (x) { say(x.message); }
+  }});
+  draw();
+  v.append(el("div", {class: "panels"},
+    el("div", {class: "panel"}, el("h2", {textContent: "Thông tin ứng dụng"}),
+      el("div", {class: "row", style: "align-items:center;gap:16px;margin-bottom:12px"}, preview,
+        el("div", {style: "flex:1;min-width:0"}, el("label", {textContent: "Tên ứng dụng", style: "margin-top:0"}), nameIn)),
+      admin ? el("div", {class: "row end", style: "justify-content:flex-end"}, saveName) : "",
+      el("label", {textContent: "Logo"}), file,
+      el("div", {style: "color:var(--mute);font-size:12px;margin-top:4px", textContent: "PNG, JPG, GIF hoặc WebP, tối đa 2 MB. Ảnh vuông hiển thị đẹp nhất."}),
+      admin ? el("div", {class: "row", style: "margin-top:10px"}, upload, remove) : el("div", {class: "empty", textContent: "Chỉ admin được đổi tên và logo."}), msg),
+    el("div", {class: "panel"}, el("h2", {textContent: "Tài khoản của tôi"}), accountForm())));
+  if (admin) v.append(el("div", {class: "panel"}, el("h2", {textContent: "Công ty"}), el("div", {}, "Thành viên, vai trò và mã công ty để mời người mới: ", el("a", {href: "#/team", textContent: "mở mục Nhân sự", style: "color:var(--accent)"}), ".")));
+  return v;
+}
+function accountForm() {
+  const nameIn = el("input", {value: me.name, maxLength: 60, "aria-label": "Tên hiển thị"}), msg = el("div", {role: "status", style: "min-height:1.4em;margin-top:8px;font-size:13px"});
+  const save = el("button", {class: "primary", textContent: "Lưu tên", onclick: async () => {
+    if (!nameIn.value.trim()) { msg.style.color = "var(--red)"; msg.textContent = "Nhập tên hiển thị."; return; }
+    try {
+      const r = await api("POST", "me/profile", {name: nameIn.value});
+      me.name = r.name; $("meName").textContent = r.name; $("meAv").replaceChildren(avatar(r.name, 34));
+      msg.style.color = "var(--green)"; msg.textContent = "Đã lưu."; reload();
+    } catch (x) { msg.style.color = "var(--red)"; msg.textContent = x.message; }
+  }});
+  return el("div", {}, el("label", {textContent: "Tên hiển thị", style: "margin-top:0"}), nameIn,
+    el("div", {style: "color:var(--mute);font-size:13px;margin-top:8px", textContent: `${me.email} · ${ROLE[me.role]}`}),
+    el("div", {class: "row", style: "margin-top:10px"}, save, el("button", {textContent: "Đổi mật khẩu", onclick: openPassword})), msg);
+}
+
 /* ---------- tài chính (admin) ---------- */
 const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 86400000);
 const finLate = e => e.status === "planned" && e.due_date && e.due_date < today();
@@ -1004,6 +1082,7 @@ async function teamView() {
 }
 
 setInterval(() => { const a = document.activeElement; if (me && !$("dlg").open && !dragging && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) reload().catch(() => {}); }, 20000);
+loadBrand();
 boot();
 </script>
 </body>

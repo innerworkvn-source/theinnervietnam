@@ -177,6 +177,26 @@ def run(B, env, tmp):
     check("JSON hỏng trả 400", adm("POST", "tasks", raw=b"{bad")[0] == 400)
     check("xoá dự án xoá task nhưng giữ sổ thu đã nhận", adm("DELETE", f"projects/{p1['id']}")[0] == 200 and any(r["status"] == "paid" for r in adm("GET", "finance")[1] if r["source"] == "contract"))
 
+    print("Thương hiệu (tên, logo) và hồ sơ")
+    PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    anon = client(B)
+    check("trang đăng nhập đọc được tên ứng dụng (công khai)", anon("GET", "branding")[1] == {"name": "Inner Agency", "logo": False, "ver": "0"})
+    check("nhân viên không đổi được tên/logo", st("PATCH", "branding", {"name": "X"})[0] == 403 and st("POST", "branding/logo", raw=PNG)[0] == 403)
+    check("tên rỗng bị từ chối", adm("PATCH", "branding", {"name": "  "})[0] == 400)
+    check("admin đổi tên", adm("PATCH", "branding", {"name": "Công ty ABC"})[1]["name"] == "Công ty ABC" and anon("GET", "branding")[1]["name"] == "Công ty ABC")
+    check("logo không phải ảnh bị từ chối (văn bản, SVG)", adm("POST", "branding/logo", raw=b"hello")[0] == 400 and adm("POST", "branding/logo", raw=b"<svg onload=alert(1)></svg>")[0] == 400)
+    check("logo quá 2 MB bị từ chối", adm("POST", "branding/logo", raw=PNG + b"0" * (2 * 1024 * 1024 + 10))[0] == 413)
+    up1 = adm("POST", "branding/logo", raw=PNG)
+    check("tải logo PNG hợp lệ", up1[0] == 201 and up1[1]["logo"] is True)
+    lg = anon("GET", "branding/logo")
+    check("logo xem được công khai, đúng kiểu ảnh, có nosniff", lg[0] == 200 and lg[2]["Content-Type"] == "image/png" and lg[2]["X-Content-Type-Options"] == "nosniff" and lg[1].startswith(b"\x89PNG"))
+    adm("POST", "branding/logo", raw=b"\xff\xd8\xff" + b"\x00" * 16)
+    brand_files = [f for f in os.listdir(tmp + "/up") if f.startswith("brand-")]
+    check("thay logo: chỉ giữ một file, đổi sang JPEG", len(brand_files) == 1 and brand_files[0].endswith(".jpg") and anon("GET", "branding/logo")[2]["Content-Type"] == "image/jpeg", str(brand_files))
+    check("xoá logo", adm("DELETE", "branding/logo")[1]["logo"] is False and anon("GET", "branding/logo")[0] == 404 and not [f for f in os.listdir(tmp + "/up") if f.startswith("brand-")])
+    check("người dùng đổi được tên hiển thị của mình", st("POST", "me/profile", {"name": "Lan Nguyễn"})[1]["name"] == "Lan Nguyễn" and st("GET", "me")[1]["user"]["name"] == "Lan Nguyễn")
+    check("tên hiển thị rỗng bị từ chối", st("POST", "me/profile", {"name": ""})[0] == 400)
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)

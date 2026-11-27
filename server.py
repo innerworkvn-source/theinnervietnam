@@ -576,6 +576,32 @@ def scheduler_loop():
         time.sleep(20)
 
 
+LOGO_MAX = 2 * 1024 * 1024
+BRAND_DEFAULT = "Inner Agency"
+
+
+def brand_info(c):
+    m = {r["k"]: r["v"] for r in c.execute("SELECT k,v FROM meta WHERE k IN ('brand_name','brand_logo','brand_ver')")}
+    return {"name": m.get("brand_name") or BRAND_DEFAULT, "logo": bool(m.get("brand_logo")), "ver": m.get("brand_ver", "0")}
+
+
+def sniff_image(data):
+    """Nhận diện ảnh theo nội dung (không tin đuôi file). Cố ý không nhận SVG vì có thể chứa mã chạy được."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png", "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg", "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif", "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", "image/webp"
+    return None
+
+
+def meta_set(c, k, v):
+    c.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "InnerAgency"
 
@@ -588,7 +614,15 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "same-origin")
 
     def send_json(self, data, code=200, headers=()):
-        body = json.dumps(data).encode()
+        """Chỉ ghi nhớ phản hồi; việc gửi thật diễn ra ở flush_json() sau khi mọi khối `with db()` đã commit.
+        Nhờ vậy trình duyệt không thể hỏi lại và đọc phải dữ liệu cũ, và lỗi commit vẫn trả được lỗi 500."""
+        self._pending = (code, tuple(headers), json.dumps(data).encode())
+
+    def flush_json(self):
+        pending, self._pending = getattr(self, "_pending", None), None
+        if not pending:
+            return
+        code, headers, body = pending
         self.send_response(code)
         self.sec_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -678,6 +712,7 @@ class H(BaseHTTPRequestHandler):
 
     def route(self, method):
         path = urlparse(self.path).path
+        self._pending = None
         try:
             if method != "GET":
                 self.check_origin()
@@ -703,6 +738,7 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:  # noqa
             print("Lỗi:", repr(e))
             self.send_json({"error": "Lỗi máy chủ"}, 500)
+        self.flush_json()
 
     # ---- API
     def api(self, method, p):
@@ -763,9 +799,24 @@ class H(BaseHTTPRequestHandler):
                     c.execute("DELETE FROM sessions WHERE token=?", (t,))
             return self.send_json({"ok": True}, headers=[("Set-Cookie", "sid=; Path=/; Max-Age=0")])
 
+        if p == ["branding"] and method == "GET":  # công khai: trang đăng nhập cũng cần hiện tên và logo
+            with db() as c:
+                return self.send_json(brand_info(c))
+        if p == ["branding", "logo"] and method == "GET":
+            return self.send_logo()
+
         me = self.need_user()
         if p == ["me", "password"] and method == "POST":
             return self.change_password(me, self.body())
+        if p == ["me", "profile"] and method == "POST":
+            name = str(self.body().get("name", "")).strip()[:60]
+            if not name:
+                raise Err(400, "Tên không được để trống")
+            with db() as c:
+                c.execute("UPDATE users SET name=? WHERE id=?", (name, me["id"]))
+            return self.send_json({"ok": True, "name": name})
+        if p[0] == "branding":
+            return self.branding_admin(me, method, p)
         admin = me["role"] == "admin"
 
         if p == ["users"] and method == "GET":
@@ -824,6 +875,77 @@ class H(BaseHTTPRequestHandler):
 
         if len(p) <= 2 and p[0] in T:
             return self.crud(me, method, p)
+        raise Err(404, "Không tìm thấy")
+
+    def drain(self, n):
+        left = min(n, 3 * LOGO_MAX)
+        while left > 0:
+            chunk = self.rfile.read(min(left, 1 << 20))
+            if not chunk:
+                break
+            left -= len(chunk)
+
+    def send_logo(self):
+        with db() as c:
+            r = c.execute("SELECT v FROM meta WHERE k='brand_logo'").fetchone()
+        if not r:
+            raise Err(404, "Chưa có logo")
+        try:
+            data = (UPLOADS / r["v"]).read_bytes()
+        except OSError:
+            raise Err(404, "Chưa có logo")
+        kind = sniff_image(data)
+        if not kind:
+            raise Err(404, "Chưa có logo")
+        self.send_response(200)
+        self.send_header("Content-Type", kind[1])
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "public, max-age=3600")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def branding_admin(self, me, method, p):
+        if me["role"] != "admin":
+            raise Err(403, "Chỉ admin được sửa thông tin ứng dụng")
+        if p == ["branding"] and method == "PATCH":
+            name = str(self.body().get("name", "")).strip()[:60]
+            if not name:
+                raise Err(400, "Tên ứng dụng không được để trống")
+            with db() as c:
+                meta_set(c, "brand_name", name)
+                return self.send_json(brand_info(c))
+        if p == ["branding", "logo"] and method == "POST":
+            n = self.clen()
+            if n <= 0:
+                raise Err(400, "File rỗng")
+            if n > LOGO_MAX:
+                self.drain(n)
+                raise Err(413, f"Ảnh quá lớn (tối đa {LOGO_MAX // 1048576} MB)")
+            data = self.rfile.read(n)
+            kind = sniff_image(data)
+            if not kind:
+                raise Err(400, "Chỉ nhận ảnh PNG, JPG, GIF hoặc WebP")
+            stored = f"brand-{secrets.token_hex(8)}.{kind[0]}"
+            (UPLOADS / stored).write_bytes(data)
+            with db() as c:
+                old = c.execute("SELECT v FROM meta WHERE k='brand_logo'").fetchone()
+                meta_set(c, "brand_logo", stored)
+                meta_set(c, "brand_ver", str(int(time.time() * 1000)))
+                info = brand_info(c)
+            if old:
+                (UPLOADS / old["v"]).unlink(missing_ok=True)
+            return self.send_json(info, 201)
+        if p == ["branding", "logo"] and method == "DELETE":
+            with db() as c:
+                old = c.execute("SELECT v FROM meta WHERE k='brand_logo'").fetchone()
+                c.execute("DELETE FROM meta WHERE k='brand_logo'")
+                meta_set(c, "brand_ver", str(int(time.time() * 1000)))
+                info = brand_info(c)
+            if old:
+                (UPLOADS / old["v"]).unlink(missing_ok=True)
+            return self.send_json(info)
         raise Err(404, "Không tìm thấy")
 
     def change_password(self, me, d):
