@@ -1,0 +1,1557 @@
+#!/usr/bin/env python3
+"""Phần mềm quản lý dự án cho agency (nội bộ, 7-10 người). Chỉ dùng thư viện chuẩn Python 3.
+
+Chạy:  python3 server.py
+Biến môi trường (tuỳ chọn):
+  PORT=8000  HOST=127.0.0.1 (đặt 0.0.0.0 để cả công ty trong mạng LAN truy cập)
+  TEAM_CODE=...  mã mời để đăng ký (mặc định tự sinh, in ra khi khởi động)
+  MAX_USERS=12  MAX_FILE_MB=20  UPLOAD_DIR=uploads
+  TELEGRAM_BOT_TOKEN=...  token bot từ @BotFather để gửi nhắc sáng/tối cho Giám đốc
+  MORNING_AT=08:00  EVENING_AT=18:00  (giờ Việt Nam, đổi được trong mục Hôm nay)
+
+Vai trò: admin (toàn quyền + tài chính + nhân sự), pm (khách hàng, dự án, task),
+staff (xem, cập nhật task được giao, ghi giờ làm). Người đăng ký đầu tiên là admin.
+"""
+import sys, contextlib, csv, hashlib, hmac, io, json, math, os, secrets, sqlite3, threading, time, unicodedata, urllib.error, urllib.request
+from datetime import date, datetime, timedelta, timezone, time as dtime
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, urlparse
+
+ROOT = Path(__file__).parent
+DB_PATH = Path(os.environ.get("DB_PATH", ROOT / "data.db"))
+HOST = os.environ.get("HOST", "127.0.0.1")
+PORT = int(os.environ.get("PORT", "8000"))
+MAX_USERS = int(os.environ.get("MAX_USERS", "12"))
+SESSION_DAYS = 14
+COOKIE_SECURE = bool(os.environ.get("COOKIE_SECURE"))  # đặt khi chạy sau HTTPS
+TRUST_PROXY = bool(os.environ.get("TRUST_PROXY"))      # tin X-Forwarded-For khi đứng sau reverse proxy
+FAILS = {}  # giới hạn đăng nhập sai: khoá -> danh sách thời điểm
+UPLOADS = Path(os.environ.get("UPLOAD_DIR", ROOT / "uploads"))
+MAX_FILE = int(os.environ.get("MAX_FILE_MB", "20")) * 1024 * 1024
+ALLOWED_EXT = {"pdf", "png", "jpg", "jpeg", "gif", "webp", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md",
+               "csv", "zip", "rar", "psd", "ai", "fig", "mp4", "mov", "mp3"}
+ROLES = ("admin", "pm", "staff")
+
+
+@contextlib.contextmanager
+def db():
+    c = sqlite3.connect(DB_PATH, timeout=15)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield c
+        c.commit()
+    except BaseException:
+        c.rollback()
+        raise
+    finally:
+        c.close()
+
+
+def init_db():
+    with db() as c:
+        c.execute("PRAGMA journal_mode=WAL")
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS users(
+          id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
+          salt BLOB NOT NULL, pw BLOB NOT NULL, role TEXT NOT NULL DEFAULT 'staff',
+          hourly_cost REAL NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+          is_director INTEGER NOT NULL DEFAULT 0, telegram_chat_id TEXT);
+        CREATE TABLE IF NOT EXISTS sessions(
+          token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          expires REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS clients(
+          id INTEGER PRIMARY KEY, name TEXT NOT NULL, contact TEXT NOT NULL DEFAULT '',
+          email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+          stage TEXT NOT NULL DEFAULT 'prospect', wait_reason TEXT NOT NULL DEFAULT '',
+          lost_reason TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
+          need TEXT NOT NULL DEFAULT '', expected_value REAL NOT NULL DEFAULT 0,
+          win_prob REAL NOT NULL DEFAULT 0, owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          next_contact TEXT NOT NULL DEFAULT '',
+          created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS client_contacts(
+          id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+          user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          contact_date TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'call', content TEXT NOT NULL,
+          created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS projects(
+          id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+          client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+          pm_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          status TEXT NOT NULL DEFAULT 'active', budget REAL NOT NULL DEFAULT 0,
+          start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '',
+          description TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS tasks(
+          id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+          assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          status TEXT NOT NULL DEFAULT 'todo', priority TEXT NOT NULL DEFAULT 'normal',
+          due_date TEXT NOT NULL DEFAULT '', blocked_reason TEXT NOT NULL DEFAULT '', blocked_since REAL,
+          created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          approval TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, reject_reason TEXT NOT NULL DEFAULT '',
+          created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS comments(
+          id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, body TEXT NOT NULL,
+          mentions TEXT NOT NULL DEFAULT '[]', created_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS attachments(
+          id INTEGER PRIMARY KEY, task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+          project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, filename TEXT NOT NULL,
+          stored TEXT NOT NULL, size INTEGER NOT NULL, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          created_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS activity(
+          id INTEGER PRIMARY KEY, entity TEXT NOT NULL, entity_id INTEGER NOT NULL, project_id INTEGER,
+          user_id INTEGER, action TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}',
+          created_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS events(
+          id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          title TEXT NOT NULL, start_at TEXT NOT NULL, end_at TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+          remind_min INTEGER NOT NULL DEFAULT 0, reminded INTEGER NOT NULL DEFAULT 0,
+          created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS digests(
+          id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', content TEXT NOT NULL DEFAULT '',
+          attempts INTEGER NOT NULL DEFAULT 0, last_attempt REAL, last_error TEXT NOT NULL DEFAULT '',
+          sent_at REAL, created_at REAL NOT NULL, UNIQUE(user_id, kind, day));
+        CREATE TABLE IF NOT EXISTS tg_links(
+          code TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS act_entity ON activity(entity, entity_id);
+        CREATE INDEX IF NOT EXISTS act_project ON activity(project_id);
+        CREATE TABLE IF NOT EXISTS timesheets(
+          id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+          work_date TEXT NOT NULL, hours REAL NOT NULL, note TEXT NOT NULL DEFAULT '',
+          created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS finance(
+          id INTEGER PRIMARY KEY, project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+          kind TEXT NOT NULL, category TEXT NOT NULL DEFAULT '', amount REAL NOT NULL,
+          entry_date TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned',
+          note TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'manual', due_date TEXT NOT NULL DEFAULT '',
+          seq INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS project_closings(
+          project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, closed_at REAL NOT NULL,
+          budget REAL NOT NULL, income_paid REAL NOT NULL, income_planned REAL NOT NULL,
+          expense_paid REAL NOT NULL, expense_planned REAL NOT NULL, labor REAL NOT NULL, hours REAL NOT NULL);
+        """)
+
+
+    # Nâng cấp CSDL cũ (trước khi có pipeline): khách cũ coi như "đã chốt".
+    with db() as c:
+        have = {r["name"] for r in c.execute("PRAGMA table_info(clients)")}
+        for col, ddl in (("stage", "TEXT NOT NULL DEFAULT 'won'"), ("wait_reason", "TEXT NOT NULL DEFAULT ''"),
+                         ("lost_reason", "TEXT NOT NULL DEFAULT ''"), ("source", "TEXT NOT NULL DEFAULT ''"),
+                         ("need", "TEXT NOT NULL DEFAULT ''"), ("expected_value", "REAL NOT NULL DEFAULT 0"),
+                         ("win_prob", "REAL NOT NULL DEFAULT 0"),
+                         ("owner_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),
+                         ("next_contact", "TEXT NOT NULL DEFAULT ''")):
+            if col not in have:
+                c.execute(f"ALTER TABLE clients ADD COLUMN {col} {ddl}")
+        have = {r["name"] for r in c.execute("PRAGMA table_info(users)")}
+        for col, ddl in (("is_director", "INTEGER NOT NULL DEFAULT 0"), ("telegram_chat_id", "TEXT")):
+            if col not in have:
+                c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+        ensure_director(c)
+        have = {r["name"] for r in c.execute("PRAGMA table_info(finance)")}
+        for col, ddl in (("source", "TEXT NOT NULL DEFAULT 'manual'"), ("due_date", "TEXT NOT NULL DEFAULT ''"),
+                         ("seq", "INTEGER NOT NULL DEFAULT 0")):
+            if col not in have:
+                c.execute(f"ALTER TABLE finance ADD COLUMN {col} {ddl}")
+        have = {r["name"] for r in c.execute("PRAGMA table_info(tasks)")}
+        for col, ddl in (("approval", "TEXT NOT NULL DEFAULT 'approved'"), ("approved_by", "INTEGER"),
+                         ("reject_reason", "TEXT NOT NULL DEFAULT ''")):
+            if col not in have:
+                c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
+
+
+def team_code():
+    env = os.environ.get("TEAM_CODE")
+    if env:
+        return env
+    with db() as c:
+        r = c.execute("SELECT v FROM meta WHERE k='team_code'").fetchone()
+        if r:
+            return r["v"]
+        code = secrets.token_urlsafe(6)
+        c.execute("INSERT INTO meta VALUES('team_code',?)", (code,))
+        return code
+
+
+def hash_pw(pw, salt):
+    return hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 600_000)
+
+
+# ---- khai báo bảng: (kiểu, tham số, bắt buộc, mặc định)
+def txt(n, req=False): return ("t", n, req, "")
+def fk(tbl, req=False): return ("fk", tbl, req, None)
+def enum(vals): return ("e", vals, False, vals[0])
+def num(req=False): return ("n", None, req, 0)
+def dt(req=False): return ("d", None, req, "")
+
+
+T = {
+    "clients": {"w": ("admin", "pm"), "order": "name", "f": {
+        "name": txt(120, True), "contact": txt(120), "email": txt(120), "phone": txt(40), "note": txt(2000),
+        "stage": enum(("prospect", "negotiating", "won", "lost")), "wait_reason": txt(500), "lost_reason": txt(500),
+        "source": txt(80), "need": txt(1000), "expected_value": num(), "win_prob": num(),
+        "owner_id": fk("users"), "next_contact": dt()}},
+    "client_contacts": {"w": ("admin", "pm"), "r": ("admin", "pm"), "order": "contact_date DESC, id DESC", "f": {
+        "client_id": fk("clients", True), "contact_date": dt(True),
+        "channel": enum(("call", "meeting", "email", "chat", "other")), "content": txt(1000, True)}},
+    "projects": {"w": ("admin", "pm"), "order": "name", "f": {
+        "name": txt(160, True), "client_id": fk("clients"), "pm_id": fk("users"),
+        "status": enum(("planning", "active", "paused", "done")), "budget": num(),
+        "start_date": dt(), "end_date": dt(), "description": txt(2000)}},
+    "tasks": {"w": ("admin", "pm"), "order": "updated_at DESC", "f": {
+        "project_id": fk("projects", True), "title": txt(200, True), "description": txt(2000),
+        "assignee_id": fk("users"), "status": enum(("todo", "doing", "blocked", "done")),
+        "priority": enum(("normal", "low", "high")), "due_date": dt(), "blocked_reason": txt(500)}},
+    "timesheets": {"w": ("admin", "pm", "staff"), "order": "work_date DESC, id DESC", "f": {
+        "project_id": fk("projects", True), "task_id": fk("tasks"), "work_date": dt(True),
+        "hours": num(True), "note": txt(300)}},
+    "events": {"w": ("admin",), "r": ("admin",), "order": "start_at", "f": {
+        "title": txt(200, True), "start_at": ("dtm", None, True, ""), "end_at": ("dtm", None, False, ""),
+        "note": txt(1000), "remind_min": num()}},
+    "finance": {"w": ("admin",), "order": "entry_date DESC, id DESC", "f": {
+        "project_id": fk("projects"), "kind": enum(("income", "expense")), "category": txt(80),
+        "amount": num(True), "entry_date": dt(), "status": enum(("planned", "paid")), "note": txt(300),
+        "due_date": dt()}},
+}
+
+
+class Err(Exception):
+    def __init__(self, code, msg):
+        self.code, self.msg = code, msg
+
+
+def clean(c, spec, d, create):
+    out = {}
+    for k, (kind, arg, req, dflt) in spec.items():
+        if k not in d:
+            if create:
+                if req:
+                    raise Err(400, f"Thiếu trường bắt buộc: {k}")
+                out[k] = dflt
+            continue
+        v = d[k]
+        if kind == "t":
+            v = ("" if v is None else str(v)).strip()[:arg]
+            if req and not v:
+                raise Err(400, f"Trường {k} không được để trống")
+        elif kind == "fk":
+            if v in (None, ""):
+                if req:
+                    raise Err(400, f"Thiếu trường bắt buộc: {k}")
+                v = None
+            else:
+                if isinstance(v, bool) or not isinstance(v, int) or not c.execute(
+                        f"SELECT 1 FROM {arg} WHERE id=?", (v,)).fetchone():
+                    raise Err(400, f"Giá trị {k} không hợp lệ")
+        elif kind == "e":
+            if v not in arg:
+                raise Err(400, f"Giá trị {k} không hợp lệ")
+        elif kind == "n":
+            if v in (None, ""):
+                if req:
+                    raise Err(400, f"Thiếu trường bắt buộc: {k}")
+                v = 0
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                raise Err(400, f"{k} phải là số")
+            if not math.isfinite(v) or v < 0 or v > 1e13:
+                raise Err(400, f"{k} không hợp lệ")
+        elif kind == "dtm":
+            if not v:
+                if req:
+                    raise Err(400, f"Thiếu thời gian: {k}")
+                v = ""
+            else:
+                try:
+                    datetime.fromisoformat(str(v))
+                except ValueError:
+                    raise Err(400, f"Thời gian {k} không hợp lệ")
+                v = str(v)[:16]
+        elif kind == "d":
+            if not v:
+                if req:
+                    raise Err(400, f"Thiếu ngày: {k}")
+                v = ""
+            else:
+                try:
+                    date.fromisoformat(str(v))
+                except ValueError:
+                    raise Err(400, f"Ngày {k} không hợp lệ")
+                v = str(v)
+        out[k] = v
+    return out
+
+
+CSV_ALIASES = {
+    "name": "name", "tên": "name", "tên khách hàng": "name", "khách hàng": "name", "công ty": "name",
+    "contact": "contact", "người liên hệ": "contact", "liên hệ": "contact",
+    "email": "email", "phone": "phone", "điện thoại": "phone", "sđt": "phone", "số điện thoại": "phone",
+    "source": "source", "nguồn": "source", "nguồn khách": "source",
+    "need": "need", "nhu cầu": "need",
+    "expected_value": "expected_value", "giá trị dự kiến": "expected_value", "giá trị": "expected_value",
+    "next_contact": "next_contact", "ngày liên hệ tiếp theo": "next_contact",
+    "note": "note", "ghi chú": "note"}
+
+
+def find_dup(c, m, exclude):
+    digits = lambda s: "".join(ch for ch in (s or "") if ch.isdigit())
+    name, email, phone = m["name"].strip().lower(), (m.get("email") or "").lower(), digits(m.get("phone"))
+    for r in c.execute("SELECT id,name,email,phone FROM clients"):
+        if r["id"] == exclude:
+            continue
+        if (name and name == r["name"].strip().lower()) or (email and email == r["email"].lower()) \
+                or (len(phone) >= 8 and phone == digits(r["phone"])):
+            return r["name"]
+    return None
+
+
+# ---- Giám đốc: lịch riêng, bản nhắc sáng/tối, Telegram ----
+VN = timezone(timedelta(hours=float(os.environ.get("TZ_HOURS", "7"))))
+TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/")
+RETRY_SECS = float(os.environ.get("RETRY_SECS", "60"))
+TG_USER = None  # username của bot, lấy bằng getMe khi khởi động
+WEEKDAY = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
+
+
+class TgError(Exception):
+    pass
+
+
+def tg_call(method, params, timeout=10):
+    """Gọi Telegram Bot API. Không bao giờ để lộ token trong thông báo lỗi."""
+    req = urllib.request.Request(f"{TG_API}/bot{TG_TOKEN}/{method}", data=json.dumps(params).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            res = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise TgError(f"HTTP {e.code}") from None
+    except Exception as e:  # noqa
+        raise TgError(type(e).__name__) from None
+    if not res.get("ok"):
+        raise TgError(str(res.get("description", "lỗi không rõ"))[:120])
+    return res["result"]
+
+
+def tg_send(chat_id, text):
+    tg_call("sendMessage", {"chat_id": chat_id, "text": text[:3900], "disable_web_page_preview": True})
+
+
+def vn_now():
+    return datetime.now(VN).replace(tzinfo=None)
+
+
+def fmt_day(d):
+    return f"{WEEKDAY[d.weekday()]} {d.day:02d}/{d.month:02d}/{d.year}"
+
+
+def money_vn(n):
+    return f"{int(round(n)):,}".replace(",", ".") + " đ"
+
+
+def short_date(s):
+    return f"{s[8:10]}/{s[5:7]}" if s else ""
+
+
+def get_cfg(c):
+    m = {r["k"]: r["v"] for r in c.execute("SELECT k,v FROM meta WHERE k IN ('morning_at','evening_at')")}
+    return {"morning_at": m.get("morning_at") or os.environ.get("MORNING_AT", "08:00"),
+            "evening_at": m.get("evening_at") or os.environ.get("EVENING_AT", "18:00")}
+
+
+def director_row(c):
+    return c.execute("SELECT * FROM users WHERE is_director=1 AND active=1 AND role='admin' LIMIT 1").fetchone()
+
+
+def ensure_director(c):
+    if director_row(c):
+        return
+    r = c.execute("SELECT id FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1").fetchone()
+    if r:
+        c.execute("UPDATE users SET is_director=0")
+        c.execute("UPDATE users SET is_director=1 WHERE id=?", (r["id"],))
+
+
+def brief_data(c, uid, day):
+    d0 = date.fromisoformat(day)
+    nxt = (d0 + timedelta(days=1)).isoformat()
+    lo = datetime(d0.year, d0.month, d0.day, tzinfo=VN).timestamp()
+    hi = lo + 86400
+
+    def q(sql, *a):
+        return [dict(r) for r in c.execute(sql, a)]
+    ev = "SELECT title,start_at,end_at FROM events WHERE owner_id=? AND substr(start_at,1,10)=? ORDER BY start_at"
+    base = ("SELECT t.id,t.title,t.due_date,t.status,t.blocked_reason,t.blocked_since,p.name project,u.name assignee "
+            "FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id "
+            "WHERE t.approval='approved' AND t.status!='done'")
+    done, seen = [], set()
+    for r in c.execute("SELECT a.entity_id,a.label,a.detail,u.name who FROM activity a LEFT JOIN users u ON u.id=a.user_id "
+                       "WHERE a.entity='task' AND a.action='update' AND a.created_at>=? AND a.created_at<? ORDER BY a.id", (lo, hi)):
+        st = json.loads(r["detail"]).get("status")
+        if st and st[1] == "done" and r["entity_id"] not in seen:
+            cur = c.execute("SELECT status FROM tasks WHERE id=?", (r["entity_id"],)).fetchone()
+            if cur and cur["status"] == "done":
+                seen.add(r["entity_id"])
+                done.append({"title": r["label"], "by": r["who"] or ""})
+    return {
+        "events": q(ev, uid, day), "events_next": q(ev, uid, nxt),
+        "due_today": q(base + " AND t.due_date=? ORDER BY t.title", day),
+        "overdue": q(base + " AND t.due_date!='' AND t.due_date<? ORDER BY t.due_date", day),
+        "blocked": q(base + " AND t.status='blocked' ORDER BY t.blocked_since"),
+        "pending": c.execute("SELECT COUNT(*) n FROM tasks WHERE approval='pending'").fetchone()["n"],
+        "follow": q("SELECT name,stage,next_contact FROM clients WHERE stage IN ('prospect','negotiating') "
+                    "AND next_contact!='' AND next_contact<=? ORDER BY next_contact", day),
+        "done": done,
+        "fin_due": q("SELECT f.kind,f.amount,f.category,f.due_date,p.name project FROM finance f LEFT JOIN projects p ON p.id=f.project_id "
+                     "WHERE f.status='planned' AND f.due_date!='' AND f.due_date<=? ORDER BY f.due_date", day),
+        "hours": q("SELECT u.name,SUM(t.hours) h FROM timesheets t JOIN users u ON u.id=t.user_id "
+                   "WHERE t.work_date=? GROUP BY u.id ORDER BY h DESC", day),
+        "fin": {r["kind"]: r["s"] for r in c.execute(
+            "SELECT kind,SUM(amount) s FROM finance WHERE entry_date=? AND status='paid' GROUP BY kind", (day,))}}
+
+
+def brief_sections(kind, data, day, now=None):
+    d0 = date.fromisoformat(day)
+    now = now or vn_now()
+
+    def sec(title, items, empty, cap=6):
+        n = len(items)
+        return {"title": title, "items": items[:cap] + ([f"…và {n - cap} mục khác"] if n > cap else []), "empty": empty}
+    ev = lambda rows: [f"{e['start_at'][11:16]} {e['title']}" for e in rows]
+    due = [f"{t['title']} · {t['project'] or '—'} · {t['assignee'] or 'chưa giao'}" for t in data["due_today"]]
+    late = [f"{t['title']} · hạn {short_date(t['due_date'])} · {t['assignee'] or 'chưa giao'}" for t in data["overdue"]]
+    blocked = []
+    for t in data["blocked"]:
+        days = int((time.time() - t["blocked_since"]) // 86400) if t["blocked_since"] else 0
+        blocked.append(f"{t['title']} — {t['blocked_reason']}" + (f" ({days} ngày)" if days else ""))
+    if kind == "morning":
+        title = f"Chào buổi sáng — {fmt_day(d0)}"
+        secs = [sec("Lịch hôm nay", ev(data["events"]), "Không có lịch."),
+                sec("Việc đến hạn hôm nay", due, "Không có việc đến hạn hôm nay."),
+                sec("Việc trễ hạn", late, "Không có việc trễ hạn."),
+                sec("Việc đang bị nghẽn", blocked, "Không có việc nào bị nghẽn."),
+                sec("Chờ bạn duyệt", [f"{data['pending']} task nhân viên đề xuất"] if data["pending"] else [], "Không có task chờ duyệt."),
+                sec("Khoản thu chi đến hạn", [f"{'Thu' if x['kind'] == 'income' else 'Chi'} {money_vn(x['amount'])} · {x['project'] or 'chung'}"
+                                              + (f" · {x['category']}" if x["category"] else "")
+                                              + (f" · trễ {(d0 - date.fromisoformat(x['due_date'])).days} ngày" if x["due_date"] < day else " · hôm nay") for x in data["fin_due"]],
+                    "Không có khoản thu chi nào đến hạn."),
+                sec("Khách cần liên hệ", [f"{x['name']} · {'đang chốt' if x['stage'] == 'negotiating' else 'dự kiến'} · hẹn {short_date(x['next_contact'])}" for x in data["follow"]], "Không có khách đến hạn liên hệ.")]
+    else:
+        total = sum(h["h"] for h in data["hours"])
+        fin = [f"Thu: {money_vn(data['fin']['income'])}" if "income" in data["fin"] else "",
+               f"Chi: {money_vn(data['fin']['expense'])}" if "expense" in data["fin"] else ""]
+        title = f"Tổng kết ngày — {fmt_day(d0)}"
+        secs = [sec("Việc hoàn thành hôm nay", [f"{t['title']}" + (f" · {t['by']}" if t["by"] else "") for t in data["done"]], "Hôm nay chưa có việc nào hoàn thành."),
+                sec("Việc hạn hôm nay còn dở", due, "Không còn việc nào dở trong hạn hôm nay."),
+                sec("Việc trễ hạn", late, "Không có việc trễ hạn."),
+                sec("Việc đang bị nghẽn", blocked, "Không có việc nào bị nghẽn."),
+                sec("Giờ làm", [f"{h['name']}: {round(h['h'], 2)} giờ" for h in data["hours"]] + ([f"Tổng: {round(total, 2)} giờ"] if len(data["hours"]) > 1 else []), "Chưa ghi giờ làm nào."),
+                sec("Thu chi đã thực hiện", [x for x in fin if x], "Không có khoản thu chi nào."),
+                sec("Lịch ngày mai", ev(data["events_next"]), "Ngày mai chưa có lịch.")]
+    return {"title": title, "sections": secs, "partial": kind == "evening" and now.date() == d0 and now.hour < 18}
+
+
+def brief_text(brief):
+    out = [brief["title"], ""]
+    for s in brief["sections"]:
+        out.append("▸ " + s["title"])
+        out += ["• " + i for i in s["items"]] if s["items"] else ["  " + s["empty"]]
+        out.append("")
+    return "\n".join(out).strip()[:3900]
+
+
+def handle_update(u):
+    msg = u.get("message") or {}
+    chat = msg.get("chat") or {}
+    if chat.get("type") != "private":
+        return
+    text = (msg.get("text") or "").strip()
+    parts = text.split()
+    cid = str(chat.get("id"))
+    if len(parts) == 2 and parts[0] == "/start":
+        reply = "Mã liên kết không hợp lệ hoặc đã hết hạn. Hãy tạo mã mới trong ứng dụng (mục Hôm nay)."
+        with db() as c:
+            r = c.execute("SELECT l.user_id,u.name FROM tg_links l JOIN users u ON u.id=l.user_id "
+                          "WHERE l.code=? AND l.expires>? AND u.is_director=1 AND u.active=1", (parts[1], time.time())).fetchone()
+            if r:
+                c.execute("UPDATE users SET telegram_chat_id=NULL WHERE telegram_chat_id=?", (cid,))
+                c.execute("UPDATE users SET telegram_chat_id=? WHERE id=?", (cid, r["user_id"]))
+                c.execute("DELETE FROM tg_links WHERE user_id=?", (r["user_id"],))
+                reply = f"Đã liên kết với tài khoản {r['name']}. Bạn sẽ nhận nhắc lịch buổi sáng và tổng kết buổi tối ở đây."
+        return tg_send(cid, reply)
+    tg_send(cid, "Đây là bot nội bộ. Để liên kết, mở mục Hôm nay trong ứng dụng và bấm Liên kết Telegram.")
+
+
+def tg_poll_loop():
+    global TG_USER
+    offset = 0
+    while True:
+        try:
+            if TG_USER is None:
+                TG_USER = tg_call("getMe", {}).get("username")
+            for u in tg_call("getUpdates", {"offset": offset, "timeout": 25, "allowed_updates": ["message"]}, timeout=35):
+                offset = u["update_id"] + 1
+                try:
+                    handle_update(u)
+                except TgError as e:
+                    print("Telegram (trả lời):", e)
+        except TgError as e:
+            print("Telegram:", e)
+            time.sleep(10)
+        except Exception as e:  # noqa
+            print("Lỗi poll Telegram:", type(e).__name__)
+            time.sleep(10)
+
+
+def tick(now=None):
+    """Chạy định kỳ: tạo/gửi bản nhắc sáng và tối, nhắc sự kiện. Không gửi trùng (UNIQUE theo ngày)."""
+    now = now or vn_now()
+    day = now.date().isoformat()
+    with db() as c:
+        d = director_row(c)
+        if not d:
+            return
+        uid, chat, cfg = d["id"], d["telegram_chat_id"], get_cfg(c)
+        can_send = bool(TG_TOKEN and chat)
+        for kind in ("morning", "evening"):
+            at = dtime.fromisoformat(cfg[kind + "_at"])
+            sched = datetime.combine(now.date(), at)
+            if now < sched:
+                continue
+            row = c.execute("SELECT * FROM digests WHERE user_id=? AND kind=? AND day=?", (uid, kind, day)).fetchone()
+            if row is None:
+                if now > sched + timedelta(hours=6):
+                    c.execute("INSERT OR IGNORE INTO digests(user_id,kind,day,status,created_at) VALUES(?,?,?,?,?)", (uid, kind, day, "skipped", time.time()))
+                    continue
+                text = brief_text(brief_sections(kind, brief_data(c, uid, day), day, now))
+                c.execute("INSERT OR IGNORE INTO digests(user_id,kind,day,status,content,created_at) VALUES(?,?,?,?,?,?)",
+                          (uid, kind, day, "pending", text, time.time()))
+                row = c.execute("SELECT * FROM digests WHERE user_id=? AND kind=? AND day=?", (uid, kind, day)).fetchone()
+            if row["status"] not in ("pending", "failed"):
+                continue
+            if not can_send:
+                c.execute("UPDATE digests SET status='in_app' WHERE id=?", (row["id"],))
+                continue
+            if row["attempts"] >= 5 or time.time() - (row["last_attempt"] or 0) < RETRY_SECS:
+                continue
+            c.commit()  # nhả khoá ghi trước khi gọi mạng, để thao tác của người dùng không bị treo
+            try:
+                tg_send(chat, row["content"])
+                c.execute("UPDATE digests SET status='sent',sent_at=?,last_attempt=?,attempts=attempts+1,last_error='' WHERE id=?",
+                          (time.time(), time.time(), row["id"]))
+            except TgError as e:
+                c.execute("UPDATE digests SET status='failed',last_attempt=?,attempts=attempts+1,last_error=? WHERE id=?",
+                          (time.time(), str(e), row["id"]))
+        for e in c.execute("SELECT * FROM events WHERE owner_id=? AND remind_min>0 AND reminded=0", (uid,)).fetchall():
+            start = datetime.fromisoformat(e["start_at"])
+            if now < start - timedelta(minutes=e["remind_min"]):
+                continue
+            if now > start + timedelta(minutes=5) or not can_send:
+                c.execute("UPDATE events SET reminded=2 WHERE id=?", (e["id"],))
+                continue
+            c.commit()
+            try:
+                mins = max(int((start - now).total_seconds() // 60), 0)
+                tg_send(chat, f"Sắp diễn ra ({'còn ' + str(mins) + ' phút' if mins else 'bây giờ'}): {e['start_at'][11:16]} {e['title']}")
+                c.execute("UPDATE events SET reminded=1 WHERE id=?", (e["id"],))
+            except TgError:
+                pass
+
+
+def scheduler_loop():
+    while True:
+        try:
+            tick()
+        except Exception as e:  # noqa
+            print("Lỗi bộ lập lịch:", type(e).__name__, e)
+        time.sleep(20)
+
+
+class H(BaseHTTPRequestHandler):
+    server_version = "Agency"
+
+    def log_message(self, *a):
+        pass
+
+    def sec_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+
+    def send_json(self, data, code=200, headers=()):
+        body = json.dumps(data).encode()
+        self.send_response(code)
+        self.sec_headers()
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in headers:
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def clen(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise Err(400, "Content-Length không hợp lệ")
+        if n < 0:
+            raise Err(400, "Content-Length không hợp lệ")
+        return n
+
+    def body(self, limit=100_000):
+        n = self.clen()
+        if n > limit:
+            raise Err(413, "Dữ liệu quá lớn")
+        try:
+            d = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            raise Err(400, "JSON không hợp lệ")
+        if not isinstance(d, dict):
+            raise Err(400, "JSON không hợp lệ")
+        return d
+
+    def token(self):
+        c = SimpleCookie(self.headers.get("Cookie", ""))
+        return c["sid"].value if "sid" in c else None
+
+    def user(self):
+        t = self.token()
+        if not t:
+            return None
+        with db() as c:
+            return c.execute(
+                "SELECT u.id,u.name,u.email,u.role,u.is_director FROM sessions s JOIN users u ON u.id=s.user_id "
+                "WHERE s.token=? AND s.expires>? AND u.active=1", (t, time.time())).fetchone()
+
+    def need_user(self):
+        u = self.user()
+        if not u:
+            raise Err(401, "Chưa đăng nhập")
+        return u
+
+    def check_origin(self):
+        o = self.headers.get("Origin")
+        if o and urlparse(o).netloc != self.headers.get("Host"):
+            raise Err(403, "Origin không hợp lệ")
+
+    def client_ip(self):
+        if TRUST_PROXY and self.headers.get("X-Forwarded-For"):
+            return self.headers["X-Forwarded-For"].split(",")[0].strip()
+        return self.client_address[0]
+
+    def throttle_check(self, key, limit=8, window=600):
+        now = time.time()
+        hits = [t for t in FAILS.get(key, []) if now - t < window]
+        FAILS[key] = hits
+        if len(hits) >= limit:
+            raise Err(429, f"Thử sai quá nhiều lần. Hãy thử lại sau {int((window - (now - hits[0])) // 60) + 1} phút.")
+        if len(FAILS) > 5000:
+            for k in [k for k, v in FAILS.items() if not v or now - v[-1] > window]:
+                FAILS.pop(k, None)
+
+    def throttle_fail(self, key):
+        FAILS.setdefault(key, []).append(time.time())
+
+    def start_session(self, uid):
+        t = secrets.token_urlsafe(32)
+        with db() as c:
+            c.execute("DELETE FROM sessions WHERE expires<?", (time.time(),))
+            c.execute("INSERT INTO sessions VALUES(?,?,?)",
+                      (t, uid, time.time() + SESSION_DAYS * 86400))
+        return [("Set-Cookie",
+                 f"sid={t}; HttpOnly; SameSite=Lax; Path=/; Max-Age={SESSION_DAYS*86400}" + ("; Secure" if COOKIE_SECURE else ""))]
+
+    def do_GET(self): self.route("GET")
+    def do_POST(self): self.route("POST")
+    def do_PATCH(self): self.route("PATCH")
+    def do_DELETE(self): self.route("DELETE")
+
+    def route(self, method):
+        path = urlparse(self.path).path
+        try:
+            if method != "GET":
+                self.check_origin()
+            if not path.startswith("/api/"):
+                if method != "GET" or path not in ("/", ""):
+                    raise Err(404, "Không tìm thấy")
+                b = (ROOT / "index.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(b)))
+                self.sec_headers()
+                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                 "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+                                 "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+                self.end_headers()
+                return self.wfile.write(b)
+            if any(seg.isdigit() and len(seg) > 15 for seg in path.split("/")):
+                raise Err(404, "Không tìm thấy")
+            self.query = parse_qs(urlparse(self.path).query)
+            self.api(method, path[5:].strip("/").split("/"))
+        except Err as e:
+            self.send_json({"error": e.msg}, e.code)
+        except Exception as e:  # noqa
+            print("Lỗi:", repr(e))
+            self.send_json({"error": "Lỗi máy chủ"}, 500)
+
+    # ---- API
+    def api(self, method, p):
+        if p == ["me"] and method == "GET":
+            u = self.user()
+            with db() as c:
+                n = c.execute("SELECT COUNT(*) n FROM users").fetchone()["n"]
+            return self.send_json({"user": dict(u) if u else None, "full": n >= MAX_USERS})
+
+        if p == ["signup"] and method == "POST":
+            d = self.body()
+            name = str(d.get("name", "")).strip()[:60]
+            email = str(d.get("email", "")).strip().lower()[:120]
+            pw = str(d.get("password", ""))
+            if not name or "@" not in email or len(pw) < 8:
+                raise Err(400, "Cần tên, email hợp lệ và mật khẩu ≥ 8 ký tự")
+            tk = ("signup", self.client_ip())
+            self.throttle_check(tk)
+            if not hmac.compare_digest(str(d.get("code", "")), team_code()):
+                self.throttle_fail(tk)
+                raise Err(403, "Mã công ty không đúng")
+            salt = os.urandom(16)
+            with db() as c:
+                n = c.execute("SELECT COUNT(*) n FROM users").fetchone()["n"]
+                if n >= MAX_USERS:
+                    raise Err(403, f"Đã đủ {MAX_USERS} tài khoản")
+                try:
+                    cur = c.execute("INSERT INTO users(name,email,salt,pw,role) VALUES(?,?,?,?,?)",
+                                    (name, email, salt, hash_pw(pw, salt), "admin" if n == 0 else "staff"))
+                except sqlite3.IntegrityError:
+                    raise Err(409, "Email đã được đăng ký")
+                uid = cur.lastrowid
+                if n == 0:
+                    c.execute("UPDATE users SET is_director=1 WHERE id=?", (uid,))
+            return self.send_json({"ok": True}, headers=self.start_session(uid))
+
+        if p == ["login"] and method == "POST":
+            d = self.body()
+            email = str(d.get("email", "")).strip().lower()
+            tk, tk_ip = ("login", self.client_ip(), email), ("login-ip", self.client_ip())
+            self.throttle_check(tk); self.throttle_check(tk_ip, limit=30)
+            with db() as c:
+                r = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+            salt = r["salt"] if r else b"\0" * 16
+            h = hash_pw(str(d.get("password", "")), salt)
+            if not (r and hmac.compare_digest(h, r["pw"])):
+                self.throttle_fail(tk); self.throttle_fail(tk_ip)
+                raise Err(401, "Sai email hoặc mật khẩu")
+            FAILS.pop(tk, None)
+            if not r["active"]:
+                raise Err(403, "Tài khoản đã bị khoá")
+            return self.send_json({"ok": True}, headers=self.start_session(r["id"]))
+
+        if p == ["logout"] and method == "POST":
+            t = self.token()
+            if t:
+                with db() as c:
+                    c.execute("DELETE FROM sessions WHERE token=?", (t,))
+            return self.send_json({"ok": True}, headers=[("Set-Cookie", "sid=; Path=/; Max-Age=0")])
+
+        me = self.need_user()
+        if p == ["me", "password"] and method == "POST":
+            return self.change_password(me, self.body())
+        admin = me["role"] == "admin"
+
+        if p == ["users"] and method == "GET":
+            with db() as c:
+                rows = c.execute("SELECT id,name,email,role,hourly_cost,active,is_director FROM users ORDER BY name").fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                if not admin:
+                    d.pop("hourly_cost"); d.pop("email"); d.pop("is_director")
+                out.append(d)
+            return self.send_json(out)
+
+        if len(p) == 2 and p[0] == "users" and p[1].isdigit() and method == "PATCH":
+            if not admin:
+                raise Err(403, "Chỉ admin được sửa nhân sự")
+            return self.patch_user(me, int(p[1]), self.body())
+
+        if p == ["teamcode"] and method == "GET":
+            if not admin:
+                raise Err(403, "Chỉ admin")
+            return self.send_json({"code": team_code(), "max": MAX_USERS})
+
+        if p == ["finance", "summary"] and method == "GET":
+            if not admin:
+                raise Err(403, "Chỉ admin được xem tài chính")
+            return self.send_json(self.finance_summary())
+
+        if p[0] == "director":
+            return self.director(me, method, p)
+        if len(p) == 3 and p[0] == "projects" and p[1].isdigit() and p[2] == "schedule" and method == "POST":
+            if me["role"] != "admin":
+                raise Err(403, "Chỉ admin được chia đợt thanh toán")
+            return self.set_schedule(me, int(p[1]), self.body())
+        if len(p) == 3 and p[0] == "tasks" and p[1].isdigit() and p[2] in ("approve", "reject") and method == "POST":
+            return self.review_task(me, int(p[1]), p[2] == "approve", self.body())
+        if p == ["comments"] and method == "GET":
+            return self.list_comments(me)
+        if p == ["comments"] and method == "POST":
+            return self.add_comment(me, self.body())
+        if len(p) == 2 and p[0] == "comments" and p[1].isdigit() and method == "DELETE":
+            return self.delete_comment(me, int(p[1]))
+        if p == ["files"] and method == "GET":
+            return self.list_files(me)
+        if p == ["files"] and method == "POST":
+            return self.upload(me)
+        if len(p) == 2 and p[0] == "files" and p[1].isdigit() and method in ("GET", "DELETE"):
+            return self.download(me, int(p[1])) if method == "GET" else self.delete_file(me, int(p[1]))
+        if p == ["activity"] and method == "GET":
+            return self.activity(me)
+
+        if p == ["clients", "import"] and method == "POST":
+            if me["role"] not in T["clients"]["w"]:
+                raise Err(403, "Bạn không có quyền nhập khách hàng")
+            return self.send_json(self.import_clients(me, str(self.body(1_000_000).get("csv", ""))))
+
+        if len(p) <= 2 and p[0] in T:
+            return self.crud(me, method, p)
+        raise Err(404, "Không tìm thấy")
+
+    def change_password(self, me, d):
+        old, new = str(d.get("old", "")), str(d.get("new", ""))
+        if len(new) < 8:
+            raise Err(400, "Mật khẩu mới phải từ 8 ký tự")
+        tk = ("pw", me["id"])
+        self.throttle_check(tk, limit=6)
+        with db() as c:
+            r = c.execute("SELECT salt,pw FROM users WHERE id=?", (me["id"],)).fetchone()
+            if not hmac.compare_digest(hash_pw(old, r["salt"]), r["pw"]):
+                self.throttle_fail(tk)
+                raise Err(403, "Mật khẩu hiện tại không đúng")
+            salt = os.urandom(16)
+            c.execute("UPDATE users SET salt=?,pw=? WHERE id=?", (salt, hash_pw(new, salt), me["id"]))
+            c.execute("DELETE FROM sessions WHERE user_id=? AND token!=?", (me["id"], self.token()))
+        return self.send_json({"ok": True})
+
+    def patch_user(self, me, uid, d):
+        with db() as c:
+            r = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+            if not r:
+                raise Err(404, "Không có người dùng này")
+            role = d.get("role", r["role"])
+            active = int(bool(d.get("active", r["active"])))
+            if role not in ROLES:
+                raise Err(400, "Vai trò không hợp lệ")
+            if r["role"] == "admin" and (role != "admin" or not active):
+                others = c.execute("SELECT COUNT(*) n FROM users WHERE role='admin' AND active=1 AND id!=?",
+                                   (uid,)).fetchone()["n"]
+                if not others:
+                    raise Err(400, "Phải còn ít nhất một admin đang hoạt động")
+            name = str(d.get("name", r["name"])).strip()[:60]
+            if not name:
+                raise Err(400, "Tên không được để trống")
+            cost = clean(c, {"hourly_cost": num()}, d, False).get("hourly_cost", r["hourly_cost"])
+            c.execute("UPDATE users SET name=?,role=?,active=?,hourly_cost=? WHERE id=?",
+                      (name, role, active, cost, uid))
+            make_dir = bool(d.get("is_director"))
+            if make_dir and (role != "admin" or not active):
+                raise Err(400, "Giám đốc phải là admin đang hoạt động")
+            if make_dir:
+                c.execute("UPDATE users SET is_director=0,telegram_chat_id=NULL WHERE id!=?", (uid,))
+                c.execute("UPDATE users SET is_director=1 WHERE id=?", (uid,))
+            elif r["is_director"] and (role != "admin" or not active):
+                c.execute("UPDATE users SET is_director=0,telegram_chat_id=NULL WHERE id=?", (uid,))
+                ensure_director(c)
+            pw = d.get("password")
+            if pw:
+                if len(str(pw)) < 8:
+                    raise Err(400, "Mật khẩu ≥ 8 ký tự")
+                salt = os.urandom(16)
+                c.execute("UPDATE users SET salt=?,pw=? WHERE id=?", (salt, hash_pw(str(pw), salt), uid))
+            if pw or not active or role != r["role"]:
+                c.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+        return self.send_json({"ok": True})
+
+    def director(self, me, method, p):
+        if not me["is_director"]:
+            raise Err(403, "Chỉ Giám đốc được dùng mục này")
+        sub = "/".join(p[1:])
+        with db() as c:
+            if sub == "info" and method == "GET":
+                u = c.execute("SELECT telegram_chat_id FROM users WHERE id=?", (me["id"],)).fetchone()
+                rows = c.execute("SELECT kind,day,status,last_error FROM digests WHERE user_id=? ORDER BY id DESC LIMIT 14", (me["id"],)).fetchall()
+                return self.send_json({**get_cfg(c), "tg_configured": bool(TG_TOKEN), "bot": TG_USER,
+                                       "linked": bool(u["telegram_chat_id"]), "digests": [dict(r) for r in rows]})
+            if sub == "settings" and method == "PATCH":
+                d = self.body()
+                for k in ("morning_at", "evening_at"):
+                    if k in d:
+                        v = str(d[k])
+                        try:
+                            dtime.fromisoformat(v)
+                            ok = len(v) == 5
+                        except ValueError:
+                            ok = False
+                        if not ok:
+                            raise Err(400, "Giờ phải có dạng HH:MM, ví dụ 08:00")
+                        c.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))
+                return self.send_json(get_cfg(c))
+            if sub == "telegram/link" and method == "POST":
+                if not TG_TOKEN:
+                    raise Err(400, "Máy chủ chưa cấu hình TELEGRAM_BOT_TOKEN")
+                code = secrets.token_hex(6)
+                c.execute("DELETE FROM tg_links WHERE user_id=? OR expires<?", (me["id"], time.time()))
+                c.execute("INSERT INTO tg_links VALUES(?,?,?)", (code, me["id"], time.time() + 900))
+                return self.send_json({"code": code, "bot": TG_USER, "expires_in": 900,
+                                       "url": f"https://t.me/{TG_USER}?start={code}" if TG_USER else None})
+            if sub == "telegram" and method == "DELETE":
+                c.execute("UPDATE users SET telegram_chat_id=NULL WHERE id=?", (me["id"],))
+                return self.send_json({"ok": True})
+            if sub == "telegram/test" and method == "POST":
+                chat = c.execute("SELECT telegram_chat_id FROM users WHERE id=?", (me["id"],)).fetchone()["telegram_chat_id"]
+                if not TG_TOKEN or not chat:
+                    raise Err(400, "Chưa liên kết Telegram")
+                try:
+                    tg_send(chat, "Kết nối Telegram hoạt động bình thường.")
+                except TgError as e:
+                    raise Err(502, f"Gửi Telegram thất bại: {e}")
+                return self.send_json({"ok": True})
+            if sub == "brief" and method == "GET":
+                kind, day = self.qs("kind"), self.qs("day") or vn_now().date().isoformat()
+                try:
+                    date.fromisoformat(day)
+                except ValueError:
+                    raise Err(400, "Ngày không hợp lệ")
+                if kind not in ("morning", "evening"):
+                    raise Err(400, "kind phải là morning hoặc evening")
+                return self.send_json(brief_sections(kind, brief_data(c, me["id"], day), day))
+        raise Err(404, "Không tìm thấy")
+
+    # ---- thu chi tự động: đợt thanh toán từ hợp đồng, điều chỉnh khi đổi giá trị, chốt số liệu
+    @staticmethod
+    def _contract_rows(c, pid):
+        return c.execute("SELECT * FROM finance WHERE project_id=? AND source='contract' ORDER BY seq,id", (pid,)).fetchall()
+
+    def _add_installment(self, c, me, pid, label, amount, due, seq):
+        now = time.time()
+        c.execute("INSERT INTO finance(project_id,kind,category,amount,entry_date,status,note,source,due_date,seq,created_at,updated_at) "
+                  "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (pid, "income", label, amount, "", "planned", "Tự sinh từ giá trị hợp đồng", "contract", due, seq, now, now))
+
+    def sync_contract(self, c, me, new, old):
+        """Giữ các khoản thu theo hợp đồng khớp với giá trị hợp đồng; chốt/mở lại số liệu khi đổi trạng thái dự án."""
+        pid, budget = new["id"], round(new["budget"])
+        if old is None or round(old["budget"]) != budget:
+            cur = self._contract_rows(c, pid)
+            total = round(sum(r["amount"] for r in cur))
+            if not cur:
+                if budget > 0:
+                    self._add_installment(c, me, pid, "Thanh toán 100%", budget, new["end_date"], 1)
+                    self.log(c, me, "finance", pid, "schedule", new["name"], {"project_id": pid, "reason": "Tự sinh khoản thu từ giá trị hợp đồng", "to": budget})
+            else:
+                diff, planned = budget - total, [r for r in cur if r["status"] == "planned"]
+                if diff > 0:
+                    if planned:
+                        c.execute("UPDATE finance SET amount=amount+?,updated_at=? WHERE id=?", (diff, time.time(), planned[-1]["id"]))
+                    else:
+                        self._add_installment(c, me, pid, "Phát sinh", diff, "", max(r["seq"] for r in cur) + 1)
+                elif diff < 0:
+                    need = -diff
+                    for r in reversed(planned):
+                        take = min(need, r["amount"])
+                        if take >= r["amount"]:
+                            c.execute("DELETE FROM finance WHERE id=?", (r["id"],))
+                        else:
+                            c.execute("UPDATE finance SET amount=amount-?,updated_at=? WHERE id=?", (take, time.time(), r["id"]))
+                        need -= take
+                        if need <= 0:
+                            break
+                if diff:
+                    self.log(c, me, "finance", pid, "schedule", new["name"], {"project_id": pid, "reason": "Đổi giá trị hợp đồng", "from": total, "to": budget})
+        was_done = old is not None and old["status"] == "done"
+        if new["status"] == "done" and not was_done:
+            self.snapshot(c, me, new)
+        elif new["status"] != "done" and was_done:
+            c.execute("DELETE FROM project_closings WHERE project_id=?", (pid,))
+            self.log(c, me, "finance", pid, "reopen", new["name"], {"project_id": pid})
+
+    def snapshot(self, c, me, pr):
+        pid = pr["id"]
+        f = {(r["kind"], r["status"]): r["s"] for r in c.execute(
+            "SELECT kind,status,SUM(amount) s FROM finance WHERE project_id=? GROUP BY kind,status", (pid,))}
+        lab = c.execute("SELECT COALESCE(SUM(t.hours*u.hourly_cost),0) cost,COALESCE(SUM(t.hours),0) h FROM timesheets t "
+                        "JOIN users u ON u.id=t.user_id WHERE t.project_id=?", (pid,)).fetchone()
+        vals = (pid, time.time(), pr["budget"], f.get(("income", "paid"), 0), f.get(("income", "planned"), 0),
+                f.get(("expense", "paid"), 0), f.get(("expense", "planned"), 0), lab["cost"], lab["h"])
+        c.execute("INSERT OR REPLACE INTO project_closings(project_id,closed_at,budget,income_paid,income_planned,"
+                  "expense_paid,expense_planned,labor,hours) VALUES(?,?,?,?,?,?,?,?,?)", vals)
+        self.log(c, me, "finance", pid, "close", pr["name"], {"project_id": pid, "income_paid": vals[3], "income_planned": vals[4]})
+
+    def set_schedule(self, me, pid, d):
+        items = d.get("installments")
+        if not isinstance(items, list) or not 1 <= len(items) <= 24:
+            raise Err(400, "Cần từ 1 đến 24 đợt thanh toán")
+        with db() as c:
+            pr = c.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
+            if not pr:
+                raise Err(404, "Không tìm thấy dự án")
+            if pr["budget"] <= 0:
+                raise Err(400, "Dự án chưa có giá trị hợp đồng. Nhập giá trị hợp đồng trước.")
+            cur = self._contract_rows(c, pid)
+            paid = sum(r["amount"] for r in cur if r["status"] == "paid")
+            norm = []
+            for i, it in enumerate(items, 1):
+                if not isinstance(it, dict):
+                    raise Err(400, "Đợt thanh toán không hợp lệ")
+                spec = {"label": txt(80), "amount": num(True), "due_date": dt()}
+                v = clean(c, spec, it, True)
+                v["amount"] = round(v["amount"])
+                if v["amount"] <= 0:
+                    raise Err(400, f"Đợt {i}: số tiền phải lớn hơn 0")
+                norm.append(v)
+            remain, total = round(pr["budget"] - paid), sum(v["amount"] for v in norm)
+            if total != remain:
+                raise Err(400, f"Tổng các đợt ({money_vn(total)}) khác phần hợp đồng còn lại ({money_vn(remain)})")
+            c.execute("DELETE FROM finance WHERE project_id=? AND source='contract' AND status='planned'", (pid,))
+            base = max([r["seq"] for r in cur if r["status"] == "paid"] or [0])
+            for i, v in enumerate(norm, 1):
+                self._add_installment(c, me, pid, v["label"] or f"Đợt {i}", v["amount"], v["due_date"], base + i)
+            self.log(c, me, "finance", pid, "schedule", pr["name"], {"project_id": pid, "reason": "Chia đợt thanh toán", "count": len(norm), "to": round(pr["budget"])})
+        return self.send_json({"ok": True, "count": len(norm)})
+
+    def finance_summary(self):
+        with db() as c:
+            fin = c.execute("SELECT project_id,kind,status,SUM(amount) s FROM finance "
+                            "GROUP BY project_id,kind,status").fetchall()
+            lab = c.execute("SELECT t.project_id,SUM(t.hours*u.hourly_cost) cost,SUM(t.hours) hours "
+                            "FROM timesheets t JOIN users u ON u.id=t.user_id GROUP BY t.project_id").fetchall()
+            mon = c.execute("SELECT substr(entry_date,1,7) m,kind,SUM(amount) s FROM finance "
+                            "WHERE status='paid' AND entry_date!='' GROUP BY m,kind ORDER BY m").fetchall()
+            projs = c.execute("SELECT id FROM projects").fetchall()
+            today = vn_now().date().isoformat()
+            con = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE source='contract' AND project_id IS NOT NULL GROUP BY project_id").fetchall()
+            late = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE kind='income' AND status='planned' "
+                             "AND due_date!='' AND due_date<? GROUP BY project_id", (today,)).fetchall()
+            closings = [dict(r) for r in c.execute("SELECT * FROM project_closings")]
+        zero = dict(income_paid=0, income_planned=0, expense_paid=0, expense_planned=0, labor=0, hours=0, contract_total=0, overdue_income=0)
+        rows = {r["id"]: dict(zero) for r in projs}
+        rows[None] = dict(zero)
+        for r in fin:
+            rows.setdefault(r["project_id"], rows[None].copy())[f"{r['kind']}_{r['status']}"] = r["s"]
+        for r in lab:
+            rows[r["project_id"]]["labor"] = r["cost"] or 0
+            rows[r["project_id"]]["hours"] = r["hours"] or 0
+        for r in con:
+            rows.setdefault(r["project_id"], dict(zero))["contract_total"] = r["s"] or 0
+        for r in late:
+            rows.setdefault(r["project_id"], dict(zero))["overdue_income"] = r["s"] or 0
+        return {"by_project": [dict(project_id=k, **v) for k, v in rows.items()],
+                "months": [dict(r) for r in mon], "today": today, "closings": closings}
+
+    LOGGED = {"clients": "client", "projects": "project", "tasks": "task", "finance": "finance"}
+
+    @staticmethod
+    def log(c, me, entity, eid, action, label="", detail=None, project_id=None):
+        """Nhật ký chỉ-thêm (timeline + lịch sử thay đổi). Không có API sửa/xoá."""
+        c.execute("INSERT INTO activity(entity,entity_id,project_id,user_id,action,label,detail,created_at) "
+                  "VALUES(?,?,?,?,?,?,?,?)", (entity, eid, project_id, me["id"], action, (label or "")[:200],
+                                              json.dumps(detail or {}, ensure_ascii=False), time.time()))
+
+    def log_change(self, c, me, tbl, new, old, action):
+        label = {"clients": lambda r: r["name"], "projects": lambda r: r["name"], "tasks": lambda r: r["title"],
+                 "finance": lambda r: f"{'Thu' if r['kind'] == 'income' else 'Chi'} {int(r['amount']):,}"}[tbl](new)
+        pid = new["id"] if tbl == "projects" else new["project_id"] if tbl == "tasks" else None
+        detail = None
+        if action == "update":
+            keys = list(T[tbl]["f"]) + (["approval"] if tbl == "tasks" else [])
+            detail = {k: [old[k], new[k]] for k in keys if old[k] != new[k]}
+            if not detail:
+                return
+        elif action == "create" and tbl == "finance":
+            detail = {"project_id": new["project_id"], "amount": new["amount"], "kind": new["kind"]}
+        self.log(c, me, self.LOGGED[tbl], new["id"], action, label, detail, pid)
+
+    def crud(self, me, method, p):
+        tbl, spec = p[0], T[p[0]]["f"]
+        role = me["role"]
+        if tbl == "finance" and role != "admin":
+            raise Err(403, "Chỉ admin được xem tài chính")
+        if tbl == "events" and not me["is_director"]:
+            raise Err(403, "Lịch cá nhân chỉ dành cho Giám đốc")
+        if tbl == "clients" and role == "staff" and method == "GET" and len(p) == 1:
+            # Nhân viên chỉ thấy tên khách đã chốt (để biết dự án của ai), không thấy dữ liệu pipeline.
+            with db() as c:
+                rows = c.execute("SELECT id,name FROM clients WHERE stage='won' ORDER BY name").fetchall()
+            return self.send_json([dict(r) for r in rows])
+        if "r" in T[tbl] and role not in T[tbl]["r"]:
+            raise Err(403, "Bạn không có quyền xem mục này")
+        if method == "GET" and len(p) == 1:
+            q, args = f"SELECT * FROM {tbl}", ()
+            if tbl == "timesheets" and role == "staff":
+                q, args = q + " WHERE user_id=?", (me["id"],)
+            if tbl == "tasks" and role == "staff":
+                q, args = q + " WHERE approval='approved' OR created_by=?", (me["id"],)
+            if tbl == "events":
+                q, args = q + " WHERE owner_id=?", (me["id"],)
+            with db() as c:
+                rows = c.execute(f"{q} ORDER BY {T[tbl]['order']}", args).fetchall()
+            return self.send_json([dict(r) for r in rows])
+
+        now = time.time()
+        if method == "POST" and len(p) == 1:
+            # Nhân viên được tạo task (chờ duyệt); các bảng khác theo quyền ghi.
+            if role not in T[tbl]["w"] and tbl != "tasks":
+                raise Err(403, "Bạn không có quyền thực hiện")
+            d = self.body()
+            with db() as c:
+                v = clean(c, spec, d, True)
+                if tbl == "timesheets":
+                    v["user_id"] = me["id"]
+                    if not 0 < v["hours"] <= 24:
+                        raise Err(400, "Số giờ phải trong khoảng 0–24")
+                    self.check_task_project(c, v)
+                if tbl == "client_contacts":
+                    v["user_id"] = me["id"]
+                if tbl == "events":
+                    self.event_rules(v, None)
+                    v["owner_id"] = me["id"]
+                if tbl == "clients":
+                    if not v.get("owner_id"):
+                        v["owner_id"] = me["id"]
+                    self.client_rules(c, v, None, None)
+                if tbl == "tasks":
+                    if role == "staff":
+                        v.update(assignee_id=None, status="todo", blocked_reason="", approval="pending")
+                    else:
+                        v.update(approval="approved", approved_by=me["id"])
+                    self.task_blocked(v, None, now)
+                    v["created_by"] = me["id"]
+                v["created_at"] = v["updated_at"] = now
+                cols = ",".join(v)
+                cur = c.execute(f"INSERT INTO {tbl}({cols}) VALUES({','.join('?'*len(v))})", tuple(v.values()))
+                r = c.execute(f"SELECT * FROM {tbl} WHERE id=?", (cur.lastrowid,)).fetchone()
+                if tbl in self.LOGGED:
+                    self.log_change(c, me, tbl, r, None, "create")
+                if tbl == "projects":
+                    self.sync_contract(c, me, r, None)
+            return self.send_json(dict(r), 201)
+
+        if len(p) == 2 and p[1].isdigit() and method in ("PATCH", "DELETE"):
+            rid = int(p[1])
+            with db() as c:
+                r = c.execute(f"SELECT * FROM {tbl} WHERE id=?", (rid,)).fetchone()
+                if not r:
+                    raise Err(404, "Không tìm thấy bản ghi")
+                allowed_keys, resubmit = None, False
+                if tbl == "events" and r["owner_id"] != me["id"]:
+                    raise Err(404, "Không tìm thấy bản ghi")
+                if tbl == "timesheets":
+                    if r["user_id"] != me["id"] and role != "admin":
+                        raise Err(403, "Chỉ sửa được giờ làm của chính bạn")
+                elif tbl == "tasks" and role == "staff":
+                    if method == "DELETE":
+                        raise Err(403, "Nhân viên không được xoá task")
+                    if r["created_by"] == me["id"] and r["approval"] in ("pending", "rejected"):
+                        allowed_keys, resubmit = {"title", "description", "priority", "due_date"}, r["approval"] == "rejected"
+                    elif r["assignee_id"] == me["id"] and r["approval"] == "approved":
+                        allowed_keys = {"status", "blocked_reason"}
+                    else:
+                        raise Err(403, "Bạn chỉ cập nhật được task được giao cho mình hoặc task bạn đề xuất")
+                elif role not in T[tbl]["w"]:
+                    raise Err(403, "Bạn không có quyền thực hiện")
+                if tbl in ("projects", "clients") and method == "DELETE" and role != "admin":
+                    raise Err(403, "Chỉ admin được xoá")
+                if method == "DELETE":
+                    files = []
+                    if tbl == "tasks":
+                        files = c.execute("SELECT stored FROM attachments WHERE task_id=?", (rid,)).fetchall()
+                    elif tbl == "projects":
+                        files = c.execute("SELECT stored FROM attachments WHERE project_id=? OR task_id IN "
+                                          "(SELECT id FROM tasks WHERE project_id=?)", (rid, rid)).fetchall()
+                    if tbl == "projects":  # khoản thu hợp đồng chưa thu thì bỏ; khoản đã thu giữ lại trong sổ
+                        c.execute("DELETE FROM finance WHERE project_id=? AND source='contract' AND status='planned'", (rid,))
+                    c.execute(f"DELETE FROM {tbl} WHERE id=?", (rid,))
+                    if tbl in self.LOGGED:
+                        self.log_change(c, me, tbl, r, None, "delete")
+                    for f in files:
+                        with contextlib.suppress(OSError):
+                            (UPLOADS / f["stored"]).unlink()
+                    return self.send_json({"ok": True})
+                d = self.body()
+                ver = d.pop("_ver", None)
+                try:
+                    stale = ver is not None and "updated_at" in r.keys() and abs(float(ver) - r["updated_at"]) > 1e-6
+                except (TypeError, ValueError):
+                    raise Err(400, "_ver không hợp lệ")
+                if stale:
+                    raise Err(409, "Mục này vừa được người khác sửa. Đóng hộp thoại, mở lại để xem bản mới nhất rồi sửa tiếp.")
+                if allowed_keys is not None:
+                    d = {k: v for k, v in d.items() if k in allowed_keys}
+                v = clean(c, spec, d, False)
+                if tbl == "timesheets":
+                    merged = {**dict(r), **v}
+                    if not 0 < merged["hours"] <= 24:
+                        raise Err(400, "Số giờ phải trong khoảng 0–24")
+                    self.check_task_project(c, merged)
+                if tbl == "clients":
+                    self.client_rules(c, v, dict(r), rid)
+                if tbl == "events":
+                    self.event_rules(v, dict(r))
+                if tbl == "tasks":
+                    self.task_blocked(v, dict(r), now)
+                    if resubmit:
+                        v.update(approval="pending", reject_reason="", approved_by=None)
+                if not v:
+                    return self.send_json(dict(r))
+                v["updated_at"] = now
+                sets = ",".join(f"{k}=?" for k in v)
+                c.execute(f"UPDATE {tbl} SET {sets} WHERE id=?", (*v.values(), rid))
+                new = c.execute(f"SELECT * FROM {tbl} WHERE id=?", (rid,)).fetchone()
+                if tbl in self.LOGGED:
+                    self.log_change(c, me, tbl, new, r, "update")
+                if tbl == "projects":
+                    self.sync_contract(c, me, new, r)
+            return self.send_json(dict(new))
+        raise Err(404, "Không tìm thấy")
+
+    # ---- duyệt task, bình luận, file, nhật ký
+    def qs(self, k):
+        return (self.query.get(k) or [""])[0]
+
+    @staticmethod
+    def task_visible(c, me, tid):
+        t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        if not t or (me["role"] == "staff" and t["approval"] != "approved" and t["created_by"] != me["id"]):
+            raise Err(404, "Không tìm thấy task")
+        return t
+
+    def review_task(self, me, tid, approve, d):
+        reason = str(d.get("reason", "")).strip()[:500]
+        if not approve and not reason:
+            raise Err(400, "Cần ghi lý do từ chối")
+        with db() as c:
+            t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+            if not t:
+                raise Err(404, "Không tìm thấy task")
+            if t["approval"] != "pending":
+                raise Err(400, "Task này không ở trạng thái chờ duyệt")
+            pr = c.execute("SELECT pm_id FROM projects WHERE id=?", (t["project_id"],)).fetchone()
+            ok = me["role"] == "admin" or (me["role"] == "pm" and pr and pr["pm_id"] == me["id"])
+            if not ok:
+                raise Err(403, "Chỉ Giám đốc hoặc PM của dự án này được duyệt")
+            if t["created_by"] == me["id"]:
+                raise Err(403, "Không được tự duyệt task của mình")
+            c.execute("UPDATE tasks SET approval=?,approved_by=?,reject_reason=?,updated_at=? WHERE id=?",
+                      ("approved" if approve else "rejected", me["id"], "" if approve else reason, time.time(), tid))
+            self.log(c, me, "task", tid, "approve" if approve else "reject", t["title"],
+                     {} if approve else {"reason": reason}, t["project_id"])
+            r = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        return self.send_json(dict(r))
+
+    def list_comments(self, me):
+        tid = self.qs("task_id")
+        if not tid.isdigit():
+            raise Err(400, "Thiếu task_id")
+        with db() as c:
+            self.task_visible(c, me, int(tid))
+            rows = c.execute("SELECT * FROM comments WHERE task_id=? ORDER BY id", (int(tid),)).fetchall()
+        return self.send_json([dict(r, mentions=json.loads(r["mentions"])) for r in rows])
+
+    def add_comment(self, me, d):
+        body = str(d.get("body", "")).strip()[:2000]
+        tid = d.get("task_id")
+        if not body:
+            raise Err(400, "Bình luận không được để trống")
+        if isinstance(tid, bool) or not isinstance(tid, int):
+            raise Err(400, "Thiếu task_id")
+        with db() as c:
+            t = self.task_visible(c, me, tid)
+            low = body.lower()
+            ments = [u["id"] for u in c.execute("SELECT id,name FROM users WHERE active=1 ORDER BY LENGTH(name) DESC")
+                     if "@" + u["name"].lower() in low]
+            now = time.time()
+            cur = c.execute("INSERT INTO comments(task_id,user_id,body,mentions,created_at) VALUES(?,?,?,?,?)",
+                            (tid, me["id"], body, json.dumps(ments), now))
+            self.log(c, me, "task", tid, "comment", t["title"], {"snippet": body[:120], "mentions": ments}, t["project_id"])
+            r = c.execute("SELECT * FROM comments WHERE id=?", (cur.lastrowid,)).fetchone()
+        return self.send_json(dict(r, mentions=ments), 201)
+
+    def delete_comment(self, me, cid):
+        with db() as c:
+            r = c.execute("SELECT * FROM comments WHERE id=?", (cid,)).fetchone()
+            if not r:
+                raise Err(404, "Không tìm thấy bình luận")
+            if r["user_id"] != me["id"] and me["role"] != "admin":
+                raise Err(403, "Chỉ xoá được bình luận của chính bạn")
+            t = c.execute("SELECT title,project_id FROM tasks WHERE id=?", (r["task_id"],)).fetchone()
+            c.execute("DELETE FROM comments WHERE id=?", (cid,))
+            self.log(c, me, "task", r["task_id"], "uncomment", t["title"], {"snippet": r["body"][:120]}, t["project_id"])
+        return self.send_json({"ok": True})
+
+    def list_files(self, me):
+        tid, pid = self.qs("task_id"), self.qs("project_id")
+        with db() as c:
+            if tid.isdigit():
+                self.task_visible(c, me, int(tid))
+                rows = c.execute("SELECT * FROM attachments WHERE task_id=? ORDER BY id DESC", (int(tid),)).fetchall()
+            elif pid.isdigit():
+                rows = c.execute("SELECT * FROM attachments WHERE project_id=? ORDER BY id DESC", (int(pid),)).fetchall()
+            else:
+                raise Err(400, "Thiếu task_id hoặc project_id")
+        return self.send_json([{k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at")} for r in rows])
+
+    def upload(self, me):
+        tid, pid = self.qs("task_id"), self.qs("project_id")
+        n = self.clen()
+        if n > MAX_FILE:
+            left = min(n, 3 * MAX_FILE)  # đọc bỏ bớt để client nhận được thông báo lỗi
+            while left > 0:
+                left -= len(self.rfile.read(min(left, 1 << 20)) or b"\0" * left)
+            raise Err(413, f"File quá lớn (tối đa {MAX_FILE // 1048576} MB)")
+        name = "".join(ch for ch in os.path.basename(self.qs("name").replace("\\", "/")) if ch.isprintable()).strip()[:150]
+        ext = Path(name).suffix.lower().lstrip(".")
+        if bool(tid) == bool(pid) or not (tid or pid).isdigit():
+            raise Err(400, "Chỉ định đúng một: task_id hoặc project_id")
+        if not name or ext not in ALLOWED_EXT:
+            raise Err(400, f"Loại file không được phép (.{ext or '?'}). Cho phép: {', '.join(sorted(ALLOWED_EXT))}")
+        if n <= 0:
+            raise Err(400, "File rỗng")
+        data = self.rfile.read(n)
+        stored = secrets.token_hex(16) + "." + ext
+        with db() as c:
+            if tid:
+                t = self.task_visible(c, me, int(tid))
+                label, project_id, entity, eid = t["title"], t["project_id"], "task", int(tid)
+            else:
+                pr = c.execute("SELECT name FROM projects WHERE id=?", (int(pid),)).fetchone()
+                if not pr:
+                    raise Err(404, "Không tìm thấy dự án")
+                label, project_id, entity, eid = pr["name"], int(pid), "project", int(pid)
+            (UPLOADS / stored).write_bytes(data)
+            try:
+                cur = c.execute("INSERT INTO attachments(task_id,project_id,filename,stored,size,user_id,created_at) "
+                                "VALUES(?,?,?,?,?,?,?)", (int(tid) if tid else None, int(pid) if pid else None,
+                                                          name, stored, n, me["id"], time.time()))
+                self.log(c, me, entity, eid, "attach", label, {"filename": name, "size": n}, project_id)
+            except BaseException:
+                (UPLOADS / stored).unlink(missing_ok=True)
+                raise
+            r = c.execute("SELECT * FROM attachments WHERE id=?", (cur.lastrowid,)).fetchone()
+        return self.send_json({k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at")}, 201)
+
+    def file_row(self, c, me, fid):
+        r = c.execute("SELECT * FROM attachments WHERE id=?", (fid,)).fetchone()
+        if not r:
+            raise Err(404, "Không tìm thấy file")
+        if r["task_id"]:
+            self.task_visible(c, me, r["task_id"])
+        return r
+
+    def download(self, me, fid):
+        with db() as c:
+            r = self.file_row(c, me, fid)
+        try:
+            data = (UPLOADS / r["stored"]).read_bytes()
+        except OSError:
+            raise Err(404, "File không còn trên máy chủ")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(r["filename"]))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def delete_file(self, me, fid):
+        with db() as c:
+            r = self.file_row(c, me, fid)
+            if r["user_id"] != me["id"] and me["role"] not in ("admin", "pm"):
+                raise Err(403, "Chỉ xoá được file do chính bạn tải lên")
+            if r["task_id"]:
+                t = c.execute("SELECT title,project_id FROM tasks WHERE id=?", (r["task_id"],)).fetchone()
+                ent, eid, label, pid = "task", r["task_id"], t["title"], t["project_id"]
+            else:
+                pr = c.execute("SELECT name FROM projects WHERE id=?", (r["project_id"],)).fetchone()
+                ent, eid, label, pid = "project", r["project_id"], pr["name"], r["project_id"]
+            c.execute("DELETE FROM attachments WHERE id=?", (fid,))
+            self.log(c, me, ent, eid, "detach", label, {"filename": r["filename"]}, pid)
+            (UPLOADS / r["stored"]).unlink(missing_ok=True)
+        return self.send_json({"ok": True})
+
+    def activity(self, me):
+        ent, eid = self.qs("entity"), self.qs("id")
+        limit = min(int(self.qs("limit") or 100) if self.qs("limit").isdigit() else 100, 300)
+        with db() as c:
+            if ent == "task" and eid.isdigit():
+                self.task_visible(c, me, int(eid))
+                rows = c.execute("SELECT * FROM activity WHERE entity='task' AND entity_id=? ORDER BY id DESC LIMIT ?",
+                                 (int(eid), limit)).fetchall()
+            elif ent == "project" and eid.isdigit():
+                # timeline dự án: chỉ sự kiện task/dự án (không gồm khách hàng, tài chính)
+                rows = c.execute("SELECT * FROM activity WHERE project_id=? ORDER BY id DESC LIMIT ?", (int(eid), limit)).fetchall()
+            else:
+                if me["role"] != "admin":
+                    raise Err(403, "Chỉ admin được xem toàn bộ lịch sử thay đổi")
+                q, args = "SELECT * FROM activity WHERE 1=1", []
+                if ent in ("task", "project", "client", "finance"):
+                    q += " AND entity=?"; args.append(ent)
+                if self.qs("before").isdigit():
+                    q += " AND id<?"; args.append(int(self.qs("before")))
+                rows = c.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
+        return self.send_json([dict(r, detail=json.loads(r["detail"])) for r in rows])
+
+    @staticmethod
+    def event_rules(v, old):
+        m = {**(old or {}), **v}
+        if m.get("end_at") and m["end_at"] < m["start_at"]:
+            raise Err(400, "Giờ kết thúc phải sau giờ bắt đầu")
+        rm = m.get("remind_min", 0)
+        if rm != int(rm) or not 0 <= rm <= 10080:
+            raise Err(400, "Số phút nhắc phải từ 0 đến 10080")
+        v["remind_min"] = int(rm)
+        if old is None or "start_at" in v or "remind_min" in v:
+            v["reminded"] = 0
+
+    @staticmethod
+    def client_rules(c, v, old, rid):
+        """Quy tắc pipeline: lý do bắt buộc, xác suất 0-100, email hợp lệ, chống trùng."""
+        m = {**(old or {}), **v}
+        stage = m.get("stage", "prospect")
+        if stage == "negotiating" and not m.get("wait_reason"):
+            raise Err(400, "Cần ghi lý do đang chờ chốt")
+        if stage == "lost" and not m.get("lost_reason"):
+            raise Err(400, "Cần ghi lý do không chốt")
+        if not 0 <= m.get("win_prob", 0) <= 100:
+            raise Err(400, "Xác suất chốt phải từ 0 đến 100")
+        if m.get("email") and "@" not in m["email"]:
+            raise Err(400, "Email không hợp lệ")
+        if stage != "negotiating":
+            v["wait_reason"] = ""
+        if stage != "lost":
+            v["lost_reason"] = ""
+        if old is None or any(k in v for k in ("name", "email", "phone")):
+            dup = find_dup(c, m, rid)
+            if dup:
+                raise Err(409, f"Trùng với khách hàng đã có: {dup}")
+
+    def import_clients(self, me, text):
+        text = text.lstrip("﻿")
+        if not text.strip():
+            raise Err(400, "File trống")
+        first = text.splitlines()[0]
+        delim = max(",;\t", key=first.count)
+        rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+        if len(rows) > 501:
+            raise Err(400, "Tối đa 500 khách mỗi lần nhập")
+        cols = [CSV_ALIASES.get(unicodedata.normalize("NFC", h).strip().lower()) for h in rows[0]]
+        if "name" not in cols:
+            raise Err(400, "File cần có cột Tên (Tên, Tên khách hàng hoặc Công ty)")
+        added, skipped = 0, []
+        spec = {k: T["clients"]["f"][k] for k in ("name", "contact", "email", "phone", "source", "need", "note",
+                                                   "expected_value", "next_contact")}
+        for line, row in enumerate(rows[1:], start=2):
+            if not any(x.strip() for x in row):
+                continue
+            d = {}
+            for k, val in zip(cols, row):
+                if k and val.strip():
+                    d[k] = val.strip()
+            label = d.get("name", "(không tên)")
+            try:
+                if "expected_value" in d:
+                    digits_only = "".join(ch for ch in d["expected_value"] if ch.isdigit())
+                    if not digits_only:
+                        raise Err(400, "Giá trị dự kiến phải là số")
+                    d["expected_value"] = digits_only
+                if "next_contact" in d and "/" in d["next_contact"]:
+                    parts = d["next_contact"].split("/")
+                    if len(parts) != 3:
+                        raise Err(400, "Ngày liên hệ sai định dạng")
+                    d["next_contact"] = f"{parts[2]}-{parts[1].zfill(2)}-{parts[0].zfill(2)}"
+                with db() as c:
+                    v = clean(c, spec, d, True)
+                    v.update(stage="prospect", owner_id=me["id"], wait_reason="", lost_reason="", win_prob=0)
+                    self.client_rules(c, v, None, None)
+                    now = time.time()
+                    v["created_at"] = v["updated_at"] = now
+                    c.execute(f"INSERT INTO clients({','.join(v)}) VALUES({','.join('?'*len(v))})", tuple(v.values()))
+                added += 1
+            except Err as e:
+                skipped.append({"line": line, "name": label, "reason": e.msg})
+        return {"added": added, "skipped": skipped}
+
+    @staticmethod
+    def check_task_project(c, v):
+        if v.get("task_id"):
+            t = c.execute("SELECT project_id FROM tasks WHERE id=?", (v["task_id"],)).fetchone()
+            if t["project_id"] != v["project_id"]:
+                raise Err(400, "Task không thuộc dự án đã chọn")
+
+    @staticmethod
+    def task_blocked(v, old, now):
+        status = v.get("status", old["status"] if old else "todo")
+        reason = v.get("blocked_reason", old["blocked_reason"] if old else "")
+        if status == "blocked":
+            if not reason:
+                raise Err(400, "Cần ghi lý do bị nghẽn")
+            v["blocked_reason"] = reason
+            if not old or old["status"] != "blocked":
+                v["blocked_since"] = now
+        else:
+            v["blocked_reason"], v["blocked_since"] = "", None
+
+
+def backup(dest_dir, keep=14):
+    """Sao lưu an toàn khi server đang chạy: ảnh chụp CSDL + thư mục uploads -> một file .zip."""
+    import shutil, tempfile, zipfile
+    dest = Path(dest_dir)
+    dest.mkdir(parents=True, exist_ok=True)
+    name = dest / f"agency-backup-{datetime.now(VN):%Y%m%d-%H%M%S}.zip"
+    with tempfile.TemporaryDirectory() as tmp:
+        snap = Path(tmp) / "data.db"
+        src = sqlite3.connect(DB_PATH)
+        out = sqlite3.connect(snap)
+        src.backup(out)
+        out.close(); src.close()
+        with zipfile.ZipFile(name, "w", zipfile.ZIP_DEFLATED) as z:
+            z.write(snap, "data.db")
+            if UPLOADS.exists():
+                for f in UPLOADS.iterdir():
+                    if f.is_file():
+                        z.write(f, "uploads/" + f.name)
+    olds = sorted(dest.glob("agency-backup-*.zip"))[:-keep] if keep else []
+    for f in olds:
+        f.unlink()
+    return name
+
+
+if __name__ == "__main__":
+    if "--backup" in sys.argv:
+        i = sys.argv.index("--backup")
+        print("Đã sao lưu:", backup(sys.argv[i + 1] if len(sys.argv) > i + 1 else ROOT / "backups"))
+        sys.exit(0)
+    init_db()
+    UPLOADS.mkdir(parents=True, exist_ok=True)
+    if not os.environ.get("NO_SCHEDULER"):
+        threading.Thread(target=scheduler_loop, daemon=True).start()
+    if TG_TOKEN:
+        threading.Thread(target=tg_poll_loop, daemon=True).start()
+    else:
+        print("Chưa đặt TELEGRAM_BOT_TOKEN: bản nhắc chỉ hiện trong ứng dụng (mục Hôm nay).", flush=True)
+    print("Dừng server: nhấn Ctrl+C trong cửa sổ này.", flush=True)
+    print(f"Mở trình duyệt tại  http://{'localhost' if HOST in ('127.0.0.1','0.0.0.0') else HOST}:{PORT}  (đừng bấm đúp file index.html)", flush=True)
+    print(f"MÃ CÔNG TY để đăng ký (tối đa {MAX_USERS} người, người đầu tiên là admin): {team_code()}", flush=True)
+    try:
+        srv = ThreadingHTTPServer((HOST, PORT), H)
+    except OSError as e:
+        sys.exit(f"Không mở được cổng {PORT}: {e.strerror}. Cổng đang được dùng? Thử PORT=8001 python3 server.py")
+    srv.serve_forever()

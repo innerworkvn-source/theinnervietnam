@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agency OS</title>
+<style>
+:root{--bg1:#d6e4fb;--bg2:#eef2fb;--card:rgba(255,255,255,.78);--solid:#fff;--inp:#f3f6fb;--chip:#e6ebf3;--text:#1c1f24;--mute:#667085;--line:rgba(20,30,50,.11);
+--accent:#2b6a96;--accbg:#dcebf6;--red:#c4321f;--redbg:#fde8e4;--amber:#9a5a06;--amberbg:#fcefd0;--green:#157347;--greenbg:#ddf5e8;--col:#2f3033;
+--lime:#dcff3b;--ink:#262626;--r:26px}
+@media(prefers-color-scheme:dark){:root{--bg1:#0f1622;--bg2:#151c29;--card:rgba(32,40,54,.85);--solid:#1c2430;--inp:#161d29;--chip:#2a3342;--text:#eceff4;--mute:#9aa4b2;--line:rgba(255,255,255,.11);
+--accent:#9ec5e6;--accbg:#26384a;--red:#ff8f86;--redbg:#43251f;--amber:#f6c36d;--amberbg:#40331a;--green:#7ee2ae;--greenbg:#1b3a2b}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--text);background:linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 55%) fixed;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:9px 13px;border:1px solid var(--line);border-radius:14px;background:var(--inp)}
+textarea{border-radius:16px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px}
+button:hover{border-color:rgba(20,30,50,.28)}
+button.primary{background:var(--lime);border-color:var(--lime);color:#1a1a1a;font-weight:600}
+button.primary:hover{filter:brightness(.96);border-color:var(--lime)}
+button.danger{color:var(--red)}
+button.link{background:none;border:0;color:var(--accent);padding:0;border-radius:6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+.card-s,.panel,.stat,.tw,.day,.auth{background:var(--card);border:1px solid rgba(255,255,255,.55);border-radius:var(--r);backdrop-filter:blur(8px)}
+.auth{max-width:380px;margin:9vh auto;padding:30px}
+.auth h1{margin:0 0 14px;font-size:30px;font-weight:500;letter-spacing:-.02em}
+label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
+.err{color:var(--red);margin-top:10px;min-height:1.4em;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.topbar{display:flex;align-items:center;gap:14px;padding:16px 28px;flex-wrap:wrap}
+.brand{font-weight:600;font-size:17px;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.brand i{width:28px;height:28px;border-radius:50%;background:var(--ink);display:inline-block;position:relative}
+.brand i::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--lime)}
+.pillnav{display:flex;gap:4px;background:var(--ink);padding:6px;border-radius:999px;margin:0 auto 0 6px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.pillnav a{color:#d6d6d6;padding:8px 16px;border-radius:999px;text-decoration:none;white-space:nowrap;font-size:13px}
+.pillnav a:hover{color:#fff}
+.pillnav a.on{background:var(--lime);color:#1a1a1a;font-weight:600}
+.meBox{display:flex;align-items:center;gap:10px}.meBox small{display:block;color:var(--mute);line-height:1.1}
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#1a1a1a;flex:none}
+main{padding:6px 28px 48px;max-width:1440px;margin:0 auto;min-width:0}
+.top{display:flex;align-items:center;gap:10px;margin:8px 0 18px;flex-wrap:wrap}
+.top h1{font-size:38px;font-weight:500;letter-spacing:-.03em;margin:0;flex:1;line-height:1.1}
+.top select,.top input{width:auto;border-radius:999px;padding:8px 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+.stat{padding:16px 22px}
+.stat small{color:var(--mute);display:block}
+.stat b{display:block;font-size:28px;font-weight:500;letter-spacing:-.02em;margin-top:6px;line-height:1.15}
+.stat b .unit{font-size:15px;color:var(--mute);margin-left:3px}
+.stat.bad b{color:var(--red)}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px}
+.panel{padding:16px 20px;min-width:0}
+.panel h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.item:first-of-type{border-top:0}
+.item small{color:var(--mute);display:block}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.wrap{white-space:normal}
+th{color:var(--mute);font-weight:500;font-size:12px}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}tr.click:hover{background:rgba(120,150,190,.10)}
+td.num,th.num{text-align:right}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:var(--chip);color:var(--mute)}
+.tag.red{background:var(--redbg);color:var(--red)}.tag.green{background:var(--greenbg);color:var(--green)}
+.tag.amber{background:var(--amberbg);color:var(--amber)}.tag.blue{background:var(--accbg);color:var(--accent)}
+.bar{height:8px;background:var(--chip);border-radius:99px;min-width:70px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:repeating-linear-gradient(135deg,#d9f23a 0 5px,#b4cc1c 5px 7px)}
+.banner{margin-bottom:14px;padding:11px 18px;border-radius:20px;background:var(--redbg);color:var(--red);border:1px solid var(--red);cursor:pointer}
+.board{display:grid;grid-template-columns:repeat(4,minmax(215px,1fr));gap:12px;align-items:start;overflow-x:auto;background:#2a2b2e;border-radius:30px;padding:16px;
+--card:#3b3d41;--col:#313336;--text:#f1f2f4;--mute:#a4a8b0;--line:rgba(255,255,255,.10);--accent:#a9d0ee;--accbg:#2f4658;--red:#ff9288;--redbg:#4d2b28;--amber:#f6c36d;--amberbg:#4a3b1d;--green:#7ee2ae;--greenbg:#1f3d2f;--chip:#46494f;color:var(--text)}
+.col{background:var(--col);border-radius:22px;padding:12px;min-height:150px}
+.col.over{outline:2px dashed var(--lime)}
+.col h3{font-size:12px;margin:2px 4px 12px;display:flex;justify-content:space-between;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.col[data-s=blocked] h3{color:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:11px 13px;margin-bottom:9px;cursor:grab;color:var(--text)}
+.card:hover{border-color:var(--lime)}
+.card.blocked{border-color:var(--red)}
+.card .t{font-weight:600;word-break:break-word}
+.card .m{color:var(--mute);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:5px}
+.card .why{margin-top:6px;color:var(--red);font-size:12px;word-break:break-word}
+.card .av{width:20px;height:20px;font-size:9px}
+.empty{color:var(--mute);padding:6px 4px;font-size:13px}
+.loading{display:flex;gap:10px;align-items:center;color:var(--mute);padding:48px 6px}
+.spin{width:18px;height:18px;border:3px solid var(--chip);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.bars{display:flex;gap:14px;align-items:flex-end;height:130px;padding-top:6px}
+.bars>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bars .pair{display:flex;gap:3px;align-items:flex-end;flex:1;width:100%;justify-content:center}
+.bars .pair i{width:40%;max-width:22px;border-radius:6px 6px 0 0;min-height:1px}
+.bars small{color:var(--mute)}
+.legend{font-size:12px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px;vertical-align:-1px}
+dialog{border:0;border-radius:30px;background:var(--solid);color:var(--text);width:min(500px,94vw);padding:22px 26px;box-shadow:0 24px 70px rgba(10,20,40,.35);max-height:92vh;overflow:auto}
+dialog::backdrop{background:rgba(15,25,45,.5);backdrop-filter:blur(3px)}
+dialog h3{margin:0 0 2px;font-size:20px;font-weight:500}
+dialog .row.end{justify-content:flex-end;margin-top:16px}
+dialog .sp{flex:1}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:12px 0;font-size:13px}.kv dt{color:var(--mute)}.kv dd{margin:0;word-break:break-word}
+.week{display:grid;grid-template-columns:repeat(7,minmax(140px,1fr));gap:10px;overflow-x:auto}
+.day{padding:10px;min-height:140px}
+.day.today{border:2px solid var(--lime);box-shadow:0 0 0 2px rgba(220,255,59,.35)}
+.ev{border-radius:12px;padding:6px 9px;margin-bottom:5px;font-size:12px;cursor:pointer;word-break:break-word}
+.ev small{display:block;color:inherit;opacity:.8}
+.ev.me{background:var(--accbg);color:var(--accent)}.ev.task{background:var(--amberbg);color:var(--amber)}
+.ev.proj{background:var(--redbg);color:var(--red)}.ev.fin{background:var(--chip);color:var(--text)}.ev.cli{background:var(--greenbg);color:var(--green)}
+@media(max-width:800px){
+.topbar{padding:12px 14px;gap:10px}.pillnav{order:3;width:100%;margin:0}.meBox{margin-left:auto}.meBox small,.meBox #meName,.meBox #pwBtn{display:none}
+main{padding:4px 14px 36px}.top h1{font-size:28px}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{padding:12px 14px}.stat b{font-size:20px}.stat b .unit{font-size:12px}
+.board{grid-auto-flow:column;grid-template-columns:none!important;grid-auto-columns:82%;scroll-snap-type:x mandatory;border-radius:24px;padding:12px}.col{scroll-snap-align:start}
+.top input,.top select{width:100%!important}.kv{grid-template-columns:100px 1fr}.week{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="auth" class="auth hidden">
+  <h1 id="authTitle">Đăng nhập</h1>
+  <form id="authForm">
+    <div id="nameWrap" class="hidden"><label for="aName">Tên hiển thị</label><input id="aName" autocomplete="name"></div>
+    <label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required>
+    <label for="aPw">Mật khẩu</label><input id="aPw" type="password" autocomplete="current-password" required>
+    <div id="codeWrap" class="hidden"><label for="aCode">Mã công ty</label><input id="aCode" autocomplete="off"><small style="color:var(--mute)">Mã nằm trong cửa sổ Terminal đang chạy server (dòng "MÃ CÔNG TY").</small></div>
+    <div class="err" id="authErr" role="alert"></div>
+    <div class="row"><button class="primary">Đăng nhập</button><button type="button" class="link" id="authSwitch">Tạo tài khoản</button></div>
+  </form>
+</div>
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand"><i aria-hidden="true"></i>Agency OS</div>
+    <nav id="nav" class="pillnav" aria-label="Điều hướng chính"></nav>
+    <div class="meBox"><span id="meAv"></span><div><div id="meName"></div><small id="meRole"></small><button type="button" class="link" id="pwBtn" style="font-size:12px">Đổi mật khẩu</button></div><button id="logout">Đăng xuất</button></div>
+  </header>
+  <main id="main"></main>
+</div>
+<dialog id="dlg"></dialog>
+
+<script>
+if (location.protocol === "file:") {
+  document.body.innerHTML = '<div style="max-width:520px;margin:12vh auto;padding:24px;font:16px/1.5 system-ui;background:#fff;border-radius:20px"><h2 style="margin:0 0 8px">Chưa mở đúng cách</h2><p>Trang này cần máy chủ đi kèm. Đừng bấm đúp vào file <b>index.html</b>.</p><ol><li>Mở Terminal (hoặc Command Prompt) trong thư mục <b>agency-os</b>.</li><li>Chạy: <code>python3 server.py</code> (Windows: <code>python server.py</code> hoặc <code>py server.py</code>).</li><li>Mở trình duyệt tại <b>http://localhost:8000</b></li></ol></div>';
+  throw new Error("Mở bằng file://");
+}
+const $ = id => document.getElementById(id);
+const el = (t, p = {}, ...k) => {
+  const e = document.createElement(t);
+  for (const [a, v] of Object.entries(p)) { if (a === "class") e.className = v; else if (a === "style") e.style.cssText = v; else e[a] = v; }
+  k.flat().forEach(x => { if (x != null && x !== false) e.append(x); });
+  return e;
+};
+const PSTATUS = {planning: "Chuẩn bị", active: "Đang chạy", paused: "Tạm dừng", done: "Hoàn thành"};
+const PCOLOR = {planning: "", active: "blue", paused: "amber", done: "green"};
+const TSTATUS = [["todo", "Cần làm"], ["doing", "Đang làm"], ["blocked", "Bị nghẽn"], ["done", "Xong"]];
+const PRIO = {low: "Thấp", normal: "Thường", high: "Cao"};
+const ROLE = {admin: "Admin / Giám đốc", pm: "PM / Account", staff: "Nhân viên"};
+let lastRoute = null, me, users = [], clients = [], contacts = [], projects = [], allTasks = [], tasks = [], pendingTasks = [], sheets = [], signup = false, dragging = null, renderId = 0;
+const canEdit = () => me && (me.role === "admin" || me.role === "pm");
+const isAdmin = () => me && me.role === "admin";
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const money = n => new Intl.NumberFormat("vi-VN", {maximumFractionDigits: 0}).format(Math.round(n || 0)) + " đ";
+const fdate = s => s ? s.split("-").reverse().join("/") : "—";
+const hrs = n => (Math.round(n * 100) / 100) + " giờ";
+const uname = id => (users.find(u => u.id === id) || {name: "Chưa giao"}).name;
+const pname = id => (projects.find(p => p.id === id) || {name: "—"}).name;
+const cname = id => (clients.find(c => c.id === id) || {name: "—"}).name;
+const overdue = t => t.status !== "done" && t.due_date && t.due_date < today();
+const AVC = ["#f7c59f", "#b8d8ba", "#c9b6e4", "#9fd3e6", "#f2b5c4", "#e9d985", "#a8c4f0"];
+const avatar = (name, size = 28) => {
+  const w = (name || "?").trim().split(/\s+/), ini = ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();
+  let h = 0; for (const ch of name || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return el("span", {class: "av", title: name, "aria-hidden": "true", textContent: ini, style: `background:${AVC[h % AVC.length]};width:${size}px;height:${size}px;font-size:${Math.round(size * .38)}px`});
+};
+const tag = (text, color = "") => el("span", {class: "tag " + color, textContent: text});
+
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch("/api/" + path, {method, headers: {"Content-Type": "application/json"}, body: body === undefined ? undefined : JSON.stringify(body)}); }
+  catch (_) { throw new Error("Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { if (r.status === 401 && me) { me = null; showShell(); $("authErr").textContent = "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."; } throw new Error(d.error || "Có lỗi xảy ra"); }
+  return d;
+}
+
+/* ---------- đăng nhập ---------- */
+function setMode(s) {
+  signup = s;
+  $("authTitle").textContent = s ? "Tạo tài khoản" : "Đăng nhập";
+  $("authForm").querySelector(".primary").textContent = s ? "Tạo tài khoản" : "Đăng nhập";
+  $("authSwitch").textContent = s ? "Đã có tài khoản" : "Tạo tài khoản";
+  $("nameWrap").classList.toggle("hidden", !s); $("codeWrap").classList.toggle("hidden", !s);
+  $("aPw").autocomplete = s ? "new-password" : "current-password"; $("authErr").textContent = "";
+}
+$("authSwitch").onclick = () => setMode(!signup);
+$("authForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api("POST", signup ? "signup" : "login", {name: $("aName").value, email: $("aEmail").value, password: $("aPw").value, code: $("aCode").value});
+    $("aPw").value = ""; await boot();
+  } catch (x) { $("authErr").textContent = x.message; }
+};
+function openPassword() {
+  formDialog({title: "Đổi mật khẩu", values: {}, note: "Các thiết bị khác đang đăng nhập sẽ bị đăng xuất.", fields: [
+    {k: "old", label: "Mật khẩu hiện tại", type: "password", req: true}, {k: "new", label: "Mật khẩu mới (từ 8 ký tự)", type: "password", req: true},
+    {k: "again", label: "Nhập lại mật khẩu mới", type: "password", req: true}],
+    onSave: async b => { if (b.new !== b.again) throw new Error("Hai lần nhập mật khẩu mới chưa khớp."); if (b.new.length < 8) throw new Error("Mật khẩu mới phải từ 8 ký tự."); await api("POST", "me/password", {old: b.old, new: b.new}); alert("Đã đổi mật khẩu."); }});
+}
+$("pwBtn").onclick = openPassword;
+$("logout").onclick = async () => { await api("POST", "logout"); me = null; showShell(); };
+function showShell() {
+  $("auth").classList.toggle("hidden", !!me); $("app").classList.toggle("hidden", !me);
+  if (!me) setMode(false);
+}
+async function boot() {
+  lastRoute = null;
+  me = (await api("GET", "me")).user; showShell();
+  if (!me) return;
+  $("meName").textContent = me.name; $("meRole").textContent = ROLE[me.role]; $("meAv").replaceChildren(avatar(me.name, 34)); $("meAv").style.cursor = "pointer"; $("meAv").title = "Đổi mật khẩu"; $("meAv").onclick = openPassword;
+  if (!location.hash) location.hash = "#/";
+  try { await reload(); } catch (x) { $("main").replaceChildren(el("div", {class: "err", textContent: x.message}), el("button", {textContent: "Thử lại", onclick: boot})); }
+}
+async function reload() {
+  [users, clients, projects, allTasks, sheets, contacts] = await Promise.all(["users", "clients", "projects", "tasks", "timesheets"].map(x => api("GET", x)).concat([canEdit() ? api("GET", "client_contacts") : []]));
+  tasks = allTasks.filter(t => t.approval === "approved"); pendingTasks = allTasks.filter(t => t.approval !== "approved");
+  render();
+}
+
+/* ---------- định tuyến ---------- */
+const NAV = [["#/", "Tổng quan", "admin pm staff"], ["#/projects", "Dự án", "admin pm staff"], ["#/tasks", "Bảng task", "admin pm staff"],
+  ["#/clients", "Khách hàng", "admin pm"], ["#/timesheet", "Giờ làm", "admin pm staff"], ["#/finance", "Tài chính", "admin"], ["#/team", "Nhân sự", "admin"], ["#/audit", "Lịch sử", "admin"], ["#/today", "Hôm nay", "director"], ["#/calendar", "Lịch", "director"]];
+window.onhashchange = () => me && render();
+async function render() {
+  const id = ++renderId, h = location.hash || "#/";
+  $("nav").replaceChildren(...NAV.filter(n => n[2].includes(me.role) || (n[2].includes("director") && me.is_director)).map(n =>
+    el("a", {href: n[0], textContent: n[1], class: (h === n[0] || (n[0] !== "#/" && h.startsWith(n[0]))) ? "on" : ""})));
+  if (h !== lastRoute) {  // trạng thái loading khi đổi trang (không nhấp nháy khi tự làm mới)
+    lastRoute = h;
+    $("main").replaceChildren(el("div", {class: "loading", role: "status"}, el("span", {class: "spin"}), "Đang tải…"));
+  }
+  let view;
+  try {
+    const m = h.match(/^#\/project\/(\d+)$/);
+    if (m) view = await projectDetail(Number(m[1]));
+    else view = await ({"#/": dashboard, "#/projects": projectsView, "#/tasks": tasksView, "#/clients": clientsView,
+      "#/timesheet": timesheetView, "#/finance": financeView, "#/team": teamView, "#/audit": auditView, "#/today": todayView, "#/calendar": calendarView}[h] || dashboard)();
+  } catch (x) { view = el("div", {class: "panel"}, el("div", {class: "err", role: "alert", textContent: x.message}), el("button", {textContent: "Thử lại", onclick: () => render()})); }
+  if (id === renderId) $("main").replaceChildren(view);
+}
+const head = (title, ...actions) => el("div", {class: "top"}, el("h1", {textContent: title}), ...actions);
+const stat = (label, value, bad) => el("div", {class: "stat" + (bad ? " bad" : "")}, el("small", {textContent: label}), el("b", {}, ...String(value).split(/( đ)/).map(x => x === " đ" ? el("span", {class: "unit", textContent: "đ"}) : x)));
+const tbl = (heads, rows, numCols = []) => el("div", {class: "tw"}, el("table", {},
+  el("thead", {}, el("tr", {}, heads.map((h, i) => el("th", {textContent: h, class: numCols.includes(i) ? "num" : ""})))),
+  el("tbody", {}, rows.length ? rows.map(r => {
+    const tr = el("tr", {class: r.click ? "click" : ""}, r.cells.map((c, i) => el("td", {class: numCols.includes(i) ? "num" : ""}, c)));
+    if (r.click) tr.onclick = r.click; return tr;
+  }) : [el("tr", {}, el("td", {colSpan: heads.length, class: "wrap", textContent: "Chưa có dữ liệu."}))])));
+const progress = (done, total) => el("div", {style: "display:flex;gap:8px;align-items:center"},
+  el("div", {class: "bar", style: "flex:1"}, el("i", {style: `width:${total ? done / total * 100 : 0}%`})), el("small", {textContent: `${done}/${total}`}));
+
+/* ---------- hộp thoại biểu mẫu ---------- */
+function formDialog({title, fields, values = {}, onSave, onDelete, readonly, note, onDone, extra}) {
+  const dlg = $("dlg"), form = el("form", {method: "dialog"}), inputs = {}, wraps = {};
+  const read = f => { const v = inputs[f.k].value; if (f.type === "number") return v === "" ? "" : Number(v); if (f.type === "select" && f.int) return v === "" ? null : Number(v); return v; };
+  const cur = () => Object.fromEntries(fields.map(f => [f.k, read(f)]));
+  const setOpts = f => {
+    const i = inputs[f.k], prev = i.value, opts = typeof f.opts === "function" ? f.opts(cur()) : f.opts;
+    i.replaceChildren(...(f.empty ? [el("option", {value: "", textContent: f.empty})] : []), ...opts.map(([v, l]) => el("option", {value: String(v), textContent: l})));
+    i.value = prev;
+  };
+  fields.forEach(f => {
+    const i = f.type === "textarea" ? el("textarea", {rows: 3}) : f.type === "select" ? el("select") : el("input", {type: f.type || "text"});
+    if (f.type === "number") { i.step = "any"; i.min = "0"; }
+    if (f.max) i.maxLength = f.max;
+    i.disabled = !!readonly; inputs[f.k] = i;
+    wraps[f.k] = el("div", {}, el("label", {textContent: f.label}), i); form.append(wraps[f.k]);
+  });
+  fields.forEach(f => {
+    const v = values[f.k];
+    if (f.type === "select") { setOpts(f); inputs[f.k].value = v == null ? "" : String(v); } else inputs[f.k].value = v == null ? "" : v;
+  });
+  const refresh = () => fields.forEach(f => {
+    if (typeof f.opts === "function") setOpts(f);
+    const show = !f.showIf || f.showIf(cur());
+    wraps[f.k].classList.toggle("hidden", !show); inputs[f.k].required = !!f.req && show;
+  });
+  form.onchange = refresh; refresh();
+  const err = el("div", {class: "err", role: "alert"});
+  const cancel = el("button", {type: "button", textContent: readonly ? "Đóng" : "Huỷ", onclick: () => dlg.close()});
+  const del = onDelete && el("button", {type: "button", class: "danger", textContent: "Xoá", onclick: async () => {
+    if (!confirm("Xoá mục này? Không thể hoàn tác.")) return;
+    try { await onDelete(); dlg.close(); await reload(); } catch (x) { err.textContent = x.message; }
+  }});
+  form.append(err, el("div", {class: "row end"}, del, el("span", {class: "sp"}), cancel, !readonly && el("button", {class: "primary", textContent: "Lưu"})), extra || "");
+  form.onsubmit = async e => {
+    e.preventDefault(); err.textContent = "";
+    try { await onSave(cur()); try { await reload(); } catch (_) { /* đã lưu; danh sách sẽ tự làm mới */ } dlg.close(); if (onDone) onDone(); } catch (x) { err.textContent = x.message; }
+  };
+  dlg.replaceChildren(el("h3", {textContent: title}), note ? el("div", {style: "color:var(--mute);margin-top:4px", textContent: note}) : "", form);
+  if (dlg.open) dlg.close();
+  dlg.showModal();
+  const first = form.querySelector("input:not(:disabled),select:not(:disabled),textarea:not(:disabled)"); if (first) first.focus();
+}
+const optsOf = (list, label = x => x.name) => list.map(x => [x.id, label(x)]);
+const activeUsers = () => users.filter(u => u.active);
+
+/* ---------- task ---------- */
+function openTask(t, preset = {}) {
+  const staff = me.role === "staff";
+  const mine = t && staff && t.assignee_id === me.id && t.approval === "approved";
+  const own = t && staff && t.created_by === me.id && t.approval !== "approved";
+  const stFields = [
+    {k: "status", label: "Trạng thái", type: "select", opts: TSTATUS},
+    {k: "blocked_reason", label: "Lý do bị nghẽn (bắt buộc)", type: "textarea", max: 500, req: true, showIf: v => v.status === "blocked"}];
+  const text = [{k: "title", label: "Tiêu đề", req: true, max: 200}, {k: "description", label: "Mô tả", type: "textarea", max: 2000}];
+  const tail = [{k: "priority", label: "Độ ưu tiên", type: "select", opts: Object.entries(PRIO)}, {k: "due_date", label: "Hạn", type: "date"}];
+  const proj = {k: "project_id", label: "Dự án", type: "select", int: true, req: true, opts: optsOf(projects)};
+  const full = [proj, ...text, {k: "assignee_id", label: "Người phụ trách", type: "select", int: true, empty: "— Chưa giao —", opts: optsOf(activeUsers())}, ...stFields, ...tail];
+  const fields = !staff ? full : !t ? [proj, ...text, ...tail] : own ? [...text, ...tail] : mine ? stFields : full;
+  const readonly = staff && !!t && !mine && !own;
+  let note = "";
+  if (!t && staff) note = "Task sẽ chờ Giám đốc hoặc PM của dự án duyệt trước khi lên bảng.";
+  else if (t && own) note = `${pname(t.project_id)} · ` + (t.approval === "rejected" ? `Bị từ chối: ${t.reject_reason}. Sửa rồi lưu để gửi duyệt lại.` : "Đang chờ duyệt");
+  else if (t && staff) note = `${pname(t.project_id)} · ${uname(t.assignee_id)}` + (mine ? "" : " · chỉ người được giao mới cập nhật được");
+  else if (t && t.approval !== "approved") note = `Task đang chờ duyệt (đề xuất bởi ${uname(t.created_by)}). Duyệt ở mục "Task chờ duyệt".`;
+  formDialog({
+    title: !t ? (staff ? "Đề xuất việc" : "Tạo việc") : mine ? t.title : canEdit() ? "Sửa việc" : own ? "Việc bạn đề xuất" : "Chi tiết việc",
+    note, fields, values: t || {status: "todo", priority: "normal", assignee_id: canEdit() ? null : me.id, ...preset}, readonly,
+    extra: t ? taskExtras(t) : null,
+    onSave: b => api(t ? "PATCH" : "POST", t ? "tasks/" + t.id : "tasks", t ? {...b, _ver: t.updated_at} : b),
+    onDelete: t && canEdit() ? () => api("DELETE", "tasks/" + t.id) : null});
+}
+
+/* ---------- bình luận, file, timeline ---------- */
+const when = ts => new Date(ts * 1000).toLocaleString("vi-VN", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const fsize = n => n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (Math.round(n / 104857.6) / 10) + " MB";
+const loadErr = x => el("div", {class: "err", textContent: x.message});
+function mentionNodes(text) {
+  const names = users.map(u => u.name).sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!names.length) return [text];
+  return text.split(new RegExp("(@(?:" + names.join("|") + "))", "gi")).map((part, i) => i % 2 ? el("b", {style: "color:var(--accent)", textContent: part}) : part);
+}
+function taskExtras(t) {
+  const tabs = el("div", {class: "row", style: "margin-bottom:8px"}), body = el("div");
+  const names = ["Bình luận", "File", "Timeline"];
+  const load = [commentsInto, (b, x) => filesInto(b, "task_id", x.id), (b, x) => timelineInto(b, "task", x.id)];
+  function show(i) {
+    tabs.replaceChildren(...names.map((n, j) => el("button", {type: "button", class: j === i ? "primary" : "", textContent: n, onclick: () => show(j)})));
+    body.replaceChildren(el("div", {class: "empty", textContent: "Đang tải…"})); load[i](body, t);
+  }
+  show(0);
+  return el("div", {style: "margin-top:14px;border-top:1px solid var(--line);padding-top:10px"}, tabs, body);
+}
+async function commentsInto(body, t) {
+  let list;
+  try { list = await api("GET", "comments?task_id=" + t.id); } catch (x) { return body.replaceChildren(loadErr(x)); }
+  const ta = el("textarea", {rows: 2, maxLength: 2000, placeholder: "Viết bình luận… gõ @Tên để nhắc đồng nghiệp"}), err = el("div", {class: "err", role: "alert"});
+  const send = el("button", {type: "button", class: "primary", textContent: "Gửi", onclick: async () => {
+    if (!ta.value.trim()) { err.textContent = "Nhập nội dung bình luận."; return; }
+    send.disabled = true;
+    try { await api("POST", "comments", {task_id: t.id, body: ta.value}); await commentsInto(body, t); } catch (x) { err.textContent = x.message; send.disabled = false; }
+  }});
+  body.replaceChildren(...(list.length ? list.map(c => el("div", {class: "item", style: "cursor:default"},
+    el("div", {style: "min-width:0;white-space:pre-wrap;word-break:break-word"}, el("b", {textContent: c.user_id ? uname(c.user_id) : "—"}), el("span", {style: "color:var(--mute);font-size:12px", textContent: " · " + when(c.created_at)}), el("br"), ...mentionNodes(c.body)),
+    c.user_id === me.id || isAdmin() ? el("button", {type: "button", class: "link", textContent: "Xoá", onclick: async () => {
+      if (!confirm("Xoá bình luận này?")) return;
+      try { await api("DELETE", "comments/" + c.id); await commentsInto(body, t); } catch (x) { alert(x.message); }
+    }}) : "")) : [el("div", {class: "empty", textContent: "Chưa có bình luận nào. Hãy viết bình luận đầu tiên."})]),
+    ta, err, el("div", {class: "row end", style: "margin-top:6px"}, send));
+}
+async function filesInto(body, key, id) {
+  let list;
+  try { list = await api("GET", `files?${key}=${id}`); } catch (x) { return body.replaceChildren(loadErr(x)); }
+  const input = el("input", {type: "file"}), msg = el("div", {class: "err", role: "alert"});
+  const up = el("button", {type: "button", class: "primary", textContent: "Tải lên", onclick: async () => {
+    const f = input.files[0];
+    if (!f) { msg.textContent = "Chọn một file trước."; return; }
+    up.disabled = true; msg.style.color = "var(--mute)"; msg.textContent = "Đang tải lên…";
+    try {
+      const r = await fetch(`/api/files?${key}=${id}&name=${encodeURIComponent(f.name)}`, {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: f});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Tải lên thất bại");
+      await filesInto(body, key, id);
+    } catch (x) { msg.style.color = ""; msg.textContent = x instanceof TypeError ? "Không kết nối được máy chủ. Thử lại." : x.message; up.disabled = false; }
+  }});
+  body.replaceChildren(...(list.length ? list.map(f => el("div", {class: "item", style: "cursor:default"},
+    el("div", {style: "min-width:0"}, el("a", {href: "/api/files/" + f.id, textContent: f.filename, style: "color:var(--accent);word-break:break-all"}), el("small", {textContent: `${fsize(f.size)} · ${uname(f.user_id)} · ${when(f.created_at)}`})),
+    f.user_id === me.id || canEdit() ? el("button", {type: "button", class: "link", textContent: "Xoá", onclick: async () => {
+      if (!confirm("Xoá file này?")) return;
+      try { await api("DELETE", "files/" + f.id); await filesInto(body, key, id); } catch (x) { alert(x.message); }
+    }}) : "")) : [el("div", {class: "empty", textContent: "Chưa có file nào. Tải lên báo giá, brief, bản thiết kế…"})]),
+    el("div", {style: "margin-top:8px"}, input), msg, el("div", {class: "row end", style: "margin-top:6px"}, up));
+}
+const LABEL = {title: "Tiêu đề", name: "Tên", description: "Mô tả", status: "Trạng thái", assignee_id: "Người phụ trách", project_id: "Dự án", priority: "Ưu tiên", due_date: "Hạn",
+  blocked_reason: "Lý do nghẽn", approval: "Duyệt", client_id: "Khách hàng", pm_id: "PM", budget: "Ngân sách", start_date: "Bắt đầu", end_date: "Kết thúc", contact: "Người liên hệ", email: "Email",
+  phone: "Điện thoại", stage: "Giai đoạn", wait_reason: "Lý do chờ chốt", lost_reason: "Lý do không chốt", source: "Nguồn", need: "Nhu cầu", expected_value: "Giá trị dự kiến",
+  win_prob: "Xác suất", owner_id: "Phụ trách", next_contact: "Liên hệ tiếp", note: "Ghi chú", kind: "Loại", category: "Hạng mục", amount: "Số tiền", entry_date: "Ngày"};
+function fmtField(ent, k, v) {
+  if (v === "" || v == null) return "—";
+  if (k === "status") return ent === "task" ? (TSTATUS.find(s => s[0] === v) || [0, v])[1] : ent === "project" ? PSTATUS[v] : v === "paid" ? "Đã xong" : "Dự kiến";
+  if (["assignee_id", "pm_id", "owner_id"].includes(k)) return uname(v);
+  if (k === "project_id") return pname(v);
+  if (k === "client_id") return cname(v);
+  if (k === "priority") return PRIO[v];
+  if (k === "approval") return {pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Bị từ chối"}[v];
+  if (k === "stage") return stageName(v);
+  if (k === "kind") return v === "income" ? "Thu" : "Chi";
+  if (["budget", "expected_value", "amount"].includes(k)) return money(v);
+  if (k === "win_prob") return Math.round(v) + "%";
+  if (/date$|next_contact/.test(k)) return fdate(v);
+  return String(v);
+}
+const ENT = {task: "task", project: "dự án", client: "khách hàng", finance: "thu/chi"};
+function activityNode(a, showLabel) {
+  const d = a.detail || {}, who = a.user_id ? uname(a.user_id) : "—", lines = [];
+  let verb = {create: "đã tạo", update: "đã sửa", delete: "đã xoá", comment: "đã bình luận", uncomment: "đã xoá bình luận", attach: "đã đính kèm", detach: "đã xoá file", approve: "đã duyệt", reject: "đã từ chối", schedule: "đã điều chỉnh đợt thanh toán", close: "đã chốt số liệu", reopen: "đã mở lại, bỏ số liệu chốt"}[a.action] || a.action;
+  if (a.action === "update") Object.entries(d).forEach(([k, [o, n]]) => lines.push(`${LABEL[k] || k}: ${fmtField(a.entity, k, o)} → ${fmtField(a.entity, k, n)}`));
+  if (a.action === "comment" || a.action === "uncomment") lines.push("“" + d.snippet + "”");
+  if (a.action === "attach" || a.action === "detach") lines.push(d.filename);
+  if (a.action === "reject") lines.push("Lý do: " + d.reason);
+  if (a.action === "schedule") lines.push(d.reason + (d.from != null ? `: ${money(d.from)} → ${money(d.to)}` : d.to ? ` (${money(d.to)})` : ""));
+  if (a.action === "close") lines.push(`Đã thu ${money(d.income_paid)}, còn dự kiến thu ${money(d.income_planned)}`);
+  const sub = showLabel || a.entity !== "task" ? ` ${ENT[a.entity]}${a.label ? " “" + a.label + "”" : ""}` : "";
+  return el("div", {class: "item", style: "cursor:default"}, el("div", {style: "min-width:0;word-break:break-word"}, el("div", {}, el("b", {textContent: who}), ` ${verb}${sub}`), ...lines.map(l => el("small", {textContent: l}))), el("small", {style: "white-space:nowrap", textContent: when(a.created_at)}));
+}
+async function timelineInto(body, entity, id) {
+  let list;
+  try { list = await api("GET", `activity?entity=${entity}&id=${id}&limit=60`); } catch (x) { return body.replaceChildren(loadErr(x)); }
+  body.replaceChildren(...(list.length ? list.map(a => activityNode(a, false)) : [el("div", {class: "empty", textContent: "Chưa có hoạt động nào."})]));
+}
+async function auditView() {
+  const f = el("select", {onchange: reset, style: "width:auto"}, el("option", {value: "", textContent: "Mọi đối tượng"}), ...Object.entries(ENT).map(([v, l]) => el("option", {value: v, textContent: l})));
+  const list = el("div", {class: "panel"}), more = el("button", {class: "hidden", textContent: "Tải thêm", style: "margin-top:10px"}); let last = 0;
+  async function page(append) {
+    try {
+      const rows = await api("GET", `activity?limit=50${f.value ? "&entity=" + f.value : ""}${append && last ? "&before=" + last : ""}`);
+      if (!append) list.replaceChildren();
+      if (!rows.length && !append) list.append(el("div", {class: "empty", textContent: "Chưa có thay đổi nào được ghi lại."}));
+      rows.forEach(a => list.append(activityNode(a, true))); if (rows.length) last = rows[rows.length - 1].id;
+      more.classList.toggle("hidden", rows.length < 50);
+    } catch (x) { list.replaceChildren(loadErr(x)); }
+  }
+  function reset() { last = 0; page(false); }
+  more.onclick = () => page(true);
+  reset();
+  return el("div", {}, head("Lịch sử thay đổi", f), list, more);
+}
+
+/* ---------- task chờ duyệt ---------- */
+function rejectDialog(t) {
+  formDialog({title: "Từ chối task", note: t.title, values: {}, fields: [{k: "reason", label: "Lý do từ chối (bắt buộc)", type: "textarea", req: true, max: 500}],
+    onSave: b => api("POST", `tasks/${t.id}/reject`, b)});
+}
+function approvalPanel() {
+  const canReview = t => isAdmin() || (me.role === "pm" && (projects.find(p => p.id === t.project_id) || {}).pm_id === me.id);
+  const review = pendingTasks.filter(t => t.approval === "pending" && canReview(t) && t.created_by !== me.id);
+  const mineP = pendingTasks.filter(t => t.created_by === me.id);
+  if (!review.length && !mineP.length) return null;
+  const row = (t, actions) => el("div", {class: "item", onclick: () => openTask(t)},
+    el("div", {}, el("div", {textContent: t.title}), el("small", {textContent: `${pname(t.project_id)} · đề xuất bởi ${uname(t.created_by)}`}),
+      t.approval === "rejected" ? el("small", {style: "color:var(--red)", textContent: "Bị từ chối: " + t.reject_reason}) : ""),
+    el("div", {class: "row"}, actions));
+  const act = (label, cls, fn) => el("button", {class: cls, textContent: label, onclick: async e => { e.stopPropagation(); try { await fn(); } catch (x) { alert(x.message); } }});
+  const wrap = el("div", {class: "panels", style: "grid-template-columns:1fr"});
+  if (review.length) wrap.append(el("div", {class: "panel"}, el("h2", {textContent: `Task chờ duyệt (${review.length})`}),
+    ...review.map(t => row(t, [act("Duyệt", "primary", async () => { await api("POST", `tasks/${t.id}/approve`, {}); await reload(); }), act("Từ chối", "danger", async () => rejectDialog(t))]))));
+  if (mineP.length) wrap.append(el("div", {class: "panel"}, el("h2", {textContent: "Việc tôi đề xuất"}),
+    ...mineP.map(t => row(t, [tag(t.approval === "rejected" ? "Bị từ chối" : "Chờ duyệt", t.approval === "rejected" ? "red" : "amber")]))));
+  return wrap;
+}
+
+async function moveTask(id, status) {
+  const t = tasks.find(x => x.id === id);
+  if (!t || t.status === status) return;
+  if (me.role === "staff" && t.assignee_id !== me.id) return alert("Bạn chỉ chuyển được task được giao cho mình.");
+  if (status === "blocked") return openTask({...t, status: "blocked"});
+  try { await api("PATCH", "tasks/" + id, {status}); await reload(); } catch (x) { alert(x.message); }
+}
+const taskRow = t => el("div", {class: "item", onclick: () => openTask(t)},
+  el("div", {}, el("div", {textContent: t.title}), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`})),
+  el("div", {style: "text-align:right"}, t.status === "blocked" ? tag("Nghẽn", "red") : overdue(t) ? tag("Trễ " + fdate(t.due_date), "red") : t.due_date ? el("small", {textContent: fdate(t.due_date)}) : ""));
+
+/* ---------- tổng quan ---------- */
+async function dashboard() {
+  const open = tasks.filter(t => t.status !== "done"), blocked = tasks.filter(t => t.status === "blocked");
+  const late = open.filter(overdue), mine = open.filter(t => t.assignee_id === me.id).sort((a, b) => (a.due_date || "9") < (b.due_date || "9") ? -1 : 1);
+  const active = projects.filter(p => p.status === "active");
+  const risky = active.filter(p => (p.end_date && p.end_date < today()) || tasks.some(t => t.project_id === p.id && (t.status === "blocked" || overdue(t))));
+  const v = el("div", {}, head(`Xin chào, ${me.name}`));
+  v.append(el("div", {class: "grid"}, stat("Dự án đang chạy", active.length), stat("Task đang mở", open.length), stat("Trễ hạn", late.length, late.length), stat("Bị nghẽn", blocked.length, blocked.length)));
+  if (isAdmin()) {
+    const s = await api("GET", "finance/summary"), tot = sumFin(s.by_project);
+    v.append(el("div", {class: "grid"}, stat("Đã thu", money(tot.ip)), stat("Đã chi", money(tot.ep)), stat("Chi phí nhân sự", money(tot.labor)), stat("Lãi dự tính", money(tot.profit), tot.profit < 0)));
+    const lim = new Date(); lim.setDate(lim.getDate() + 7);
+    const due = (await api("GET", "finance")).filter(e => e.status === "planned" && e.due_date && e.due_date <= ymd(lim)).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
+    if (due.length) v.append(el("div", {class: "panels", style: "grid-template-columns:1fr"}, el("div", {class: "panel"}, el("h2", {textContent: "Khoản thu chi cần theo dõi"}), ...due.slice(0, 8).map(e => el("div", {class: "item", onclick: () => openEntry(e)},
+      el("div", {}, el("div", {textContent: `${e.kind === "income" ? "Thu" : "Chi"} ${money(e.amount)}`}), el("small", {textContent: `${e.project_id ? pname(e.project_id) : "Chung"} · ${e.category || ""}`})),
+      finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : el("small", {textContent: "Hạn " + fdate(e.due_date)}))))));
+  }
+  const ap = approvalPanel(); if (ap) v.append(ap);
+  const list = (arr, empty) => arr.length ? arr : [el("div", {class: "empty", textContent: empty})];
+  v.append(el("div", {class: "panels"},
+    el("div", {class: "panel"}, el("h2", {textContent: "Việc đang bị nghẽn"}), ...list(blocked.map(t => el("div", {class: "item", onclick: () => openTask(t)},
+      el("div", {}, el("div", {textContent: t.title}), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`}), el("small", {style: "color:var(--red)", textContent: "Lý do: " + t.blocked_reason})),
+      el("small", {textContent: "từ " + new Date(t.blocked_since * 1000).toLocaleDateString("vi-VN")}))), "Không có việc nào bị nghẽn.")),
+    el("div", {class: "panel"}, el("h2", {textContent: "Việc của tôi"}), ...list(mine.slice(0, 8).map(taskRow), "Bạn chưa có việc nào đang mở.")),
+    el("div", {class: "panel"}, el("h2", {textContent: "Dự án cần chú ý"}), ...list(risky.map(p => el("div", {class: "item", onclick: () => location.hash = "#/project/" + p.id},
+      el("div", {}, el("div", {textContent: p.name}), el("small", {textContent: cname(p.client_id)})), tag(p.end_date && p.end_date < today() ? "Quá hạn dự án" : "Có việc trễ/nghẽn", "red"))), "Mọi dự án đang ổn.")), canEdit() && followUps()));
+  return v;
+}
+
+/* ---------- dự án ---------- */
+function openProject(p, preset = {}) {
+  formDialog({title: p ? "Sửa dự án" : "Tạo dự án", values: p || {status: "active", pm_id: me.role === "pm" ? me.id : null, ...preset}, fields: [
+    {k: "name", label: "Tên dự án", req: true, max: 160},
+    {k: "client_id", label: "Khách hàng (đã chốt)", type: "select", int: true, empty: "— Chưa chọn —", opts: optsOf(clients.filter(c => c.stage === "won" || (p && p.client_id === c.id) || c.id === preset.client_id))},
+    {k: "pm_id", label: "PM phụ trách", type: "select", int: true, empty: "— Chưa chọn —", opts: optsOf(activeUsers().filter(u => u.role !== "staff"))},
+    {k: "status", label: "Trạng thái", type: "select", opts: Object.entries(PSTATUS)},
+    {k: "budget", label: "Giá trị hợp đồng / ngân sách (đ)", type: "number"},
+    {k: "start_date", label: "Bắt đầu", type: "date"}, {k: "end_date", label: "Hạn kết thúc", type: "date"},
+    {k: "description", label: "Mô tả", type: "textarea", max: 2000}],
+    onSave: b => api(p ? "PATCH" : "POST", p ? "projects/" + p.id : "projects", p ? {...b, _ver: p.updated_at} : b),
+    onDelete: p && isAdmin() ? () => api("DELETE", "projects/" + p.id).then(() => { location.hash = "#/projects"; }) : null,
+    note: (p ? "Đổi giá trị hợp đồng sẽ tự điều chỉnh các đợt thanh toán chưa thu. " : "Có giá trị hợp đồng thì hệ thống tự tạo khoản thu dự kiến để theo dõi. ") + (p && isAdmin() ? "Xoá dự án sẽ xoá cả task và giờ làm của dự án." : "")});
+}
+async function projectsView() {
+  const f = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi trạng thái"}), ...Object.entries(PSTATUS).map(([v, l]) => el("option", {value: v, textContent: l})));
+  f.value = "";
+  const box = el("div");
+  function draw() {
+    const list = projects.filter(p => !f.value || p.status === f.value);
+    box.replaceChildren(tbl(["Dự án", "Khách hàng", "PM", "Trạng thái", "Tiến độ", "Hạn", "Ngân sách"], list.map(p => {
+      const ts = tasks.filter(t => t.project_id === p.id), done = ts.filter(t => t.status === "done").length, nb = ts.filter(t => t.status === "blocked").length;
+      return {click: () => location.hash = "#/project/" + p.id, cells: [el("span", {}, p.name, nb ? " " : "", nb ? tag(nb + " nghẽn", "red") : ""), cname(p.client_id), p.pm_id ? uname(p.pm_id) : "—",
+        tag(PSTATUS[p.status], PCOLOR[p.status]), progress(done, ts.length), fdate(p.end_date), money(p.budget)]};
+    }), [6]));
+  }
+  draw();
+  return el("div", {}, head("Dự án", f, canEdit() && el("button", {class: "primary", textContent: "+ Dự án", onclick: () => openProject()})), box);
+}
+async function projectDetail(id) {
+  const p = projects.find(x => x.id === id);
+  if (!p) return el("div", {}, head("Không tìm thấy dự án"), el("a", {href: "#/projects", textContent: "← Về danh sách dự án"}));
+  const ts = tasks.filter(t => t.project_id === id), done = ts.filter(t => t.status === "done").length;
+  const v = el("div", {}, head(p.name, tag(PSTATUS[p.status], PCOLOR[p.status]), canEdit() && el("button", {textContent: "Sửa", onclick: () => openProject(p)}),
+    canEdit() && el("button", {class: "primary", textContent: "+ Việc", onclick: () => openTask(null, {project_id: id})})));
+  v.append(el("div", {style: "color:var(--mute);margin:-6px 0 12px"}, `${cname(p.client_id)} · PM: ${p.pm_id ? uname(p.pm_id) : "—"} · ${fdate(p.start_date)} → ${fdate(p.end_date)}`),
+    p.description ? el("p", {textContent: p.description}) : "");
+  const hours = sheets.filter(s => s.project_id === id).reduce((a, s) => a + s.hours, 0);
+  v.append(el("div", {class: "grid"}, stat("Ngân sách", money(p.budget)), stat("Tiến độ", `${done}/${ts.length} việc`), stat("Bị nghẽn", ts.filter(t => t.status === "blocked").length, ts.some(t => t.status === "blocked")), stat(me.role === "staff" ? "Giờ của tôi" : "Giờ đã ghi", hrs(hours))));
+  v.append(el("h2", {textContent: "Việc trong dự án", style: "font-size:15px"}), tbl(["Việc", "Phụ trách", "Trạng thái", "Ưu tiên", "Hạn"], ts.map(t => ({click: () => openTask(t), cells: [t.title,
+    uname(t.assignee_id), tag(TSTATUS.find(s => s[0] === t.status)[1], t.status === "blocked" ? "red" : t.status === "done" ? "green" : t.status === "doing" ? "blue" : ""),
+    PRIO[t.priority], overdue(t) ? tag(fdate(t.due_date), "red") : fdate(t.due_date)]}))));
+  const fb = el("div"), tb = el("div");
+  filesInto(fb, "project_id", id); timelineInto(tb, "project", id);
+  v.append(el("div", {class: "panels", style: "margin-top:14px"}, el("div", {class: "panel"}, el("h2", {textContent: "Tệp của dự án"}), fb), el("div", {class: "panel"}, el("h2", {textContent: "Dòng thời gian dự án"}), tb)));
+  if (isAdmin()) {
+    const [s, entries] = await Promise.all([api("GET", "finance/summary"), api("GET", "finance")]);
+    const r = s.by_project.find(x => x.project_id === id) || {}, t = finTotals(r), closing = s.closings.find(x => x.project_id === id);
+    const gap = Math.round(p.budget) - Math.round(r.contract_total || 0);
+    v.append(el("h2", {textContent: "Tài chính dự án", style: "font-size:15px;margin-top:20px"}),
+      (p.budget > 0 || r.contract_total) && gap ? el("div", {class: "banner", style: "background:var(--amberbg);color:var(--amber);border-color:var(--amber)", onclick: () => openSchedule(p, entries),
+        textContent: `Các đợt thanh toán (${money(r.contract_total)}) chưa khớp giá trị hợp đồng (${money(p.budget)}), lệch ${money(Math.abs(gap))}. Bấm để chia lại đợt.`}) : "",
+      el("div", {class: "grid"}, stat("Đã thu", money(r.income_paid || 0)), stat("Còn phải thu (dự kiến)", money(r.income_planned || 0), r.overdue_income > 0), stat("Chi (gồm dự kiến)", money(t.expense)), stat("Chi phí nhân sự", money(r.labor || 0)),
+        stat("Lãi thực tế", money(t.actual), t.actual < 0), stat("Lãi dự tính", money(t.profit) + (t.income ? ` (${Math.round(t.profit / t.income * 100)}%)` : ""), t.profit < 0)));
+    if (closing) {
+      const act = closing.income_paid - closing.expense_paid - closing.labor, est = closing.income_paid + closing.income_planned - closing.expense_paid - closing.expense_planned - closing.labor;
+      v.append(el("div", {class: "panel", style: "margin:10px 0"}, el("h2", {textContent: "Số liệu đã chốt ngày " + new Date(closing.closed_at * 1000).toLocaleDateString("vi-VN")}),
+        el("div", {class: "grid", style: "margin:0"}, stat("Lãi thực tế lúc chốt", money(act), act < 0), stat("Lãi dự tính lúc chốt", money(est), est < 0), stat("Còn dự kiến thu lúc chốt", money(closing.income_planned)), stat("Giờ làm", hrs(closing.hours))),
+        Math.round(t.actual) !== Math.round(act) ? el("div", {class: "legend", textContent: `Lãi thực tế hiện tại ${money(t.actual)} khác lúc chốt (đã có thu chi phát sinh sau khi chốt).`}) : ""));
+    }
+    v.append(entriesTable(entries.filter(e => e.project_id === id)), el("div", {class: "row", style: "margin-top:8px"},
+      el("button", {textContent: "+ Khoản thu/chi", onclick: () => openEntry(null, {project_id: id})}), el("button", {textContent: "Chia đợt thanh toán", onclick: () => openSchedule(p, entries)})));
+  }
+  return v;
+}
+
+/* ---------- bảng task ---------- */
+async function tasksView() {
+  const fp = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi dự án"}), ...optsOf(projects).map(([v, l]) => el("option", {value: v, textContent: l})));
+  const fu = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi người"}), el("option", {value: "me", textContent: "Việc của tôi"}), ...optsOf(activeUsers()).map(([v, l]) => el("option", {value: v, textContent: l})));
+  const box = el("div"); let only = false;
+  function draw() {
+    const list = tasks.filter(t => (!fp.value || String(t.project_id) === fp.value) && (!fu.value || (fu.value === "me" ? t.assignee_id === me.id : String(t.assignee_id) === fu.value)));
+    const nb = list.filter(t => t.status === "blocked").length;
+    const board = el("div", {class: "board", style: only ? "grid-template-columns:1fr" : ""}, TSTATUS.filter(([s]) => !only || s === "blocked").map(([s, label]) => {
+      const items = list.filter(t => t.status === s);
+      if (s === "blocked") items.sort((a, b) => a.blocked_since - b.blocked_since);
+      const col = el("section", {class: "col"}, el("h3", {}, el("span", {textContent: label}), el("span", {textContent: items.length})));
+      col.dataset.s = s;
+      col.ondragover = e => { e.preventDefault(); col.classList.add("over"); };
+      col.ondragleave = () => col.classList.remove("over");
+      col.ondrop = e => { e.preventDefault(); col.classList.remove("over"); if (dragging) moveTask(dragging, s); };
+      if (!items.length) col.append(el("div", {class: "empty", textContent: "Trống"}));
+      items.forEach(t => {
+        const c = el("div", {class: "card" + (s === "blocked" ? " blocked" : ""), draggable: true, tabIndex: 0, onclick: () => openTask(t), onkeydown: e => { if (e.key === "Enter") openTask(t); }},
+          el("div", {class: "t", textContent: t.title}), el("div", {class: "m", style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
+          el("div", {class: "m"}, el("span", {style: "display:inline-flex;align-items:center;gap:6px"}, t.assignee_id ? avatar(uname(t.assignee_id), 20) : "", uname(t.assignee_id)), el("span", {style: overdue(t) ? "color:var(--red)" : "", textContent: t.due_date ? fdate(t.due_date) : ""})),
+          s === "blocked" ? el("div", {class: "why", textContent: "Lý do: " + t.blocked_reason}) : "");
+        c.ondragstart = () => { dragging = t.id; }; c.ondragend = () => { dragging = null; };
+        col.append(c);
+      });
+      return col;
+    }));
+    const b = nb ? el("div", {class: "banner", textContent: `⚠ ${nb} việc đang bị nghẽn — bấm để ${only ? "xem tất cả" : "chỉ xem việc nghẽn"}`, onclick: () => { only = !only; draw(); }}) : "";
+    box.replaceChildren(b, board);
+  }
+  draw();
+  return el("div", {}, head("Bảng task", fp, fu, el("button", {class: "primary", textContent: canEdit() ? "+ Tạo việc" : "+ Đề xuất việc", onclick: () => openTask(null, fp.value ? {project_id: Number(fp.value)} : {})})), approvalPanel() || "", box);
+}
+
+/* ---------- khách hàng: pipeline ---------- */
+const STAGES = [["prospect", "Dự kiến"], ["negotiating", "Đang chốt"], ["won", "Đã chốt"], ["lost", "Không chốt"]];
+const STAGE_COLOR = {prospect: "", negotiating: "amber", won: "green", lost: "red"};
+const CHANNEL = {call: "Gọi điện", meeting: "Gặp mặt", email: "Email", chat: "Nhắn tin", other: "Khác"};
+let pipeMode = "board";
+const stageName = s => STAGES.find(x => x[0] === s)[1];
+const lateContact = c => (c.stage === "prospect" || c.stage === "negotiating") && c.next_contact && c.next_contact <= today();
+
+function openClient(c, opts = {}) {
+  let saved = null;
+  formDialog({title: c && c.id ? "Sửa khách hàng" : "Thêm khách hàng", values: c || {stage: "prospect", owner_id: me.id, win_prob: 0}, fields: [
+    {k: "name", label: "Tên công ty / khách hàng", req: true, max: 120},
+    {k: "contact", label: "Người liên hệ", max: 120}, {k: "email", label: "Email", type: "email", max: 120}, {k: "phone", label: "Điện thoại", max: 40},
+    {k: "source", label: "Nguồn khách (giới thiệu, website, sự kiện…)", max: 80},
+    {k: "need", label: "Nhu cầu", type: "textarea", max: 1000},
+    {k: "expected_value", label: "Giá trị dự kiến (đ)", type: "number"}, {k: "win_prob", label: "Xác suất chốt (0–100%)", type: "number"},
+    {k: "owner_id", label: "Người phụ trách", type: "select", int: true, empty: "— Chưa giao —", opts: optsOf(activeUsers().filter(u => u.role !== "staff"))},
+    {k: "next_contact", label: "Ngày liên hệ tiếp theo", type: "date"},
+    {k: "stage", label: "Giai đoạn", type: "select", opts: STAGES},
+    {k: "wait_reason", label: "Lý do đang chờ chốt (bắt buộc)", type: "textarea", max: 500, req: true, showIf: v => v.stage === "negotiating"},
+    {k: "lost_reason", label: "Lý do không chốt (bắt buộc)", type: "textarea", max: 500, req: true, showIf: v => v.stage === "lost"},
+    {k: "note", label: "Ghi chú", type: "textarea", max: 2000}],
+    onSave: b => { saved = b; return api(c && c.id ? "PATCH" : "POST", c && c.id ? "clients/" + c.id : "clients", c && c.id ? {...b, _ver: c.updated_at} : b); },
+    onDelete: c && c.id && isAdmin() ? () => api("DELETE", "clients/" + c.id) : null,
+    note: c && c.id && isAdmin() ? "Xoá khách hàng sẽ xoá cả nhật ký liên hệ; dự án của khách được giữ lại." : "",
+    onDone: () => {
+      if (saved && saved.stage === "won" && !(c && c.stage === "won")) offerProject(saved);
+      else if (opts.back) opts.back();
+    }});
+}
+function offerProject(c) {
+  const real = clients.find(x => x.name === c.name);
+  if (real && confirm(`Đã chốt ${c.name}. Tạo dự án cho khách này luôn?`)) openProject(null, {client_id: real.id, name: "Dự án " + c.name, budget: c.expected_value || 0});
+}
+async function moveClient(id, stage) {
+  const c = clients.find(x => x.id === id);
+  if (!c || c.stage === stage) return;
+  if (stage === "negotiating" || stage === "lost") return openClient({...c, stage});
+  try { await api("PATCH", "clients/" + id, {stage}); await reload(); if (stage === "won") offerProject(c); } catch (x) { alert(x.message); }
+}
+function openClientDetail(id) {
+  const c = clients.find(x => x.id === id); if (!c) return;
+  const dlg = $("dlg"), hist = contacts.filter(x => x.client_id === id);
+  const kv = [["Giai đoạn", tag(stageName(c.stage), STAGE_COLOR[c.stage])], ["Người liên hệ", c.contact || "—"], ["Email", c.email || "—"], ["Điện thoại", c.phone || "—"],
+    ["Nguồn", c.source || "—"], ["Nhu cầu", c.need || "—"], ["Giá trị dự kiến", money(c.expected_value)], ["Xác suất chốt", Math.round(c.win_prob) + "%"],
+    ["Phụ trách", c.owner_id ? uname(c.owner_id) : "—"], ["Liên hệ tiếp theo", fdate(c.next_contact)]];
+  if (c.stage === "negotiating") kv.push(["Đang chờ vì", c.wait_reason]);
+  if (c.stage === "lost") kv.push(["Không chốt vì", c.lost_reason]);
+  if (c.note) kv.push(["Ghi chú", c.note]);
+  const dl = el("dl", {class: "kv"}, kv.flatMap(([k, v]) => [el("dt", {textContent: k}), el("dd", {}, v)]));
+  const log = hist.length ? hist.map(h => el("div", {class: "item", style: "cursor:default"}, el("div", {}, el("div", {textContent: h.content}),
+    el("small", {textContent: `${CHANNEL[h.channel]} · ${h.user_id ? uname(h.user_id) : "—"}`})), el("small", {textContent: fdate(h.contact_date)})))
+    : [el("div", {class: "empty", textContent: "Chưa có lần liên hệ nào. Ghi lần liên hệ đầu tiên để theo dõi tiến trình."})];
+  dlg.replaceChildren(el("h3", {textContent: c.name}), dl,
+    el("div", {class: "row", style: "flex-wrap:wrap;margin-bottom:12px"},
+      el("button", {textContent: "Sửa", onclick: () => openClient(c, {back: () => openClientDetail(id)})}),
+      el("button", {textContent: "+ Ghi lần liên hệ", onclick: () => openContact(c)}),
+      c.stage === "won" && el("button", {class: "primary", textContent: "Tạo dự án", onclick: () => { dlg.close(); openProject(null, {client_id: c.id, name: "Dự án " + c.name, budget: c.expected_value || 0}); }}),
+      el("span", {class: "sp"}), el("button", {textContent: "Đóng", onclick: () => dlg.close()})),
+    el("h4", {textContent: "Nhật ký liên hệ", style: "margin:0 0 4px;color:var(--mute)"}), ...log);
+  if (!dlg.open) dlg.showModal();
+}
+function openContact(c) {
+  formDialog({title: "Ghi lần liên hệ · " + c.name, values: {contact_date: today(), channel: "call", client_id: c.id, next_contact: c.next_contact}, fields: [
+    {k: "contact_date", label: "Ngày", type: "date", req: true}, {k: "channel", label: "Hình thức", type: "select", opts: Object.entries(CHANNEL)},
+    {k: "content", label: "Nội dung trao đổi", type: "textarea", req: true, max: 1000}, {k: "next_contact", label: "Hẹn liên hệ lại", type: "date"}],
+    onSave: async b => { await api("POST", "client_contacts", {...b, client_id: c.id}); if (b.next_contact !== c.next_contact) await api("PATCH", "clients/" + c.id, {next_contact: b.next_contact || ""}); },
+    onDone: () => openClientDetail(c.id)});
+}
+function openImport() {
+  const dlg = $("dlg"), out = el("div", {style: "margin-top:10px;font-size:13px", role: "status"});
+  const ta = el("textarea", {rows: 7, placeholder: "Tên,Người liên hệ,Email,Điện thoại,Nguồn,Nhu cầu,Giá trị dự kiến\nCông ty A,Chị Lan,lan@a.vn,0901234567,Giới thiệu,Làm website,50.000.000"});
+  const file = el("input", {type: "file", accept: ".csv,text/csv,text/plain", onchange: async () => {
+    const f = file.files[0]; if (!f) return;
+    if (f.size > 1_000_000) { out.textContent = "File quá lớn (tối đa 1 MB)."; return; }
+    ta.value = await f.text(); out.textContent = `Đã đọc ${f.name}. Bấm "Nhập" để thêm.`;
+  }});
+  const tpl = el("a", {href: "data:text/csv;charset=utf-8," + encodeURIComponent("﻿Tên,Người liên hệ,Email,Điện thoại,Nguồn,Nhu cầu,Giá trị dự kiến,Ngày liên hệ tiếp theo\nCông ty A,Chị Lan,lan@a.vn,0901234567,Giới thiệu,Làm website,50.000.000,30/11/2026\n"), download: "mau-khach-hang.csv", textContent: "Tải file mẫu", style: "color:var(--accent)"});
+  const go = el("button", {class: "primary", textContent: "Nhập", onclick: async () => {
+    if (!ta.value.trim()) { out.style.color = "var(--red)"; out.textContent = "Chọn file hoặc dán nội dung CSV trước."; return; }
+    go.disabled = true; out.style.color = ""; out.textContent = "Đang nhập…";
+    try {
+      const r = await api("POST", "clients/import", {csv: ta.value});
+      out.replaceChildren(el("div", {textContent: `Đã thêm ${r.added} khách mới. Bỏ qua ${r.skipped.length} dòng.`, style: "font-weight:600"}),
+        ...r.skipped.slice(0, 30).map(s => el("div", {style: "color:var(--red)", textContent: `Dòng ${s.line} (${s.name}): ${s.reason}`})));
+      ta.value = ""; await reload();
+    } catch (x) { out.style.color = "var(--red)"; out.textContent = x.message; }
+    go.disabled = false;
+  }});
+  dlg.replaceChildren(el("h3", {textContent: "Nhập khách hàng từ CSV"}),
+    el("div", {style: "color:var(--mute);margin:4px 0 10px;font-size:13px"}, "Cần có cột Tên. Cột khác (không bắt buộc): Người liên hệ, Email, Điện thoại, Nguồn, Nhu cầu, Giá trị dự kiến, Ngày liên hệ tiếp theo. Khách trùng tên, email hoặc điện thoại sẽ bị bỏ qua. ", tpl),
+    file, el("div", {style: "height:8px"}), ta, out,
+    el("div", {class: "row end"}, el("button", {textContent: "Đóng", onclick: () => dlg.close()}), go));
+  if (!dlg.open) dlg.showModal();
+}
+function followUps() {
+  const list = clients.filter(lateContact).sort((a, b) => a.next_contact < b.next_contact ? -1 : 1);
+  return el("div", {class: "panel"}, el("h2", {textContent: "Khách cần liên hệ"}), ...(list.length ? list.slice(0, 8).map(c => el("div", {class: "item", onclick: () => openClientDetail(c.id)},
+    el("div", {}, el("div", {textContent: c.name}), el("small", {textContent: `${stageName(c.stage)} · ${c.owner_id ? uname(c.owner_id) : "chưa giao"}`})),
+    el("small", {style: c.next_contact < today() ? "color:var(--red)" : "", textContent: fdate(c.next_contact)}))) : [el("div", {class: "empty", textContent: "Không có khách nào đến hạn liên hệ."})]));
+}
+async function clientsView() {
+  const q = el("input", {type: "search", placeholder: "Tìm khách…", "aria-label": "Tìm khách", oninput: draw, style: "width:180px"});
+  const ow = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi người phụ trách"}), ...optsOf(users.filter(u => u.role !== "staff")).map(([v, l]) => el("option", {value: v, textContent: l})));
+  const modeBtn = el("button", {onclick: () => { pipeMode = pipeMode === "board" ? "list" : "board"; draw(); }});
+  const box = el("div");
+  function draw() {
+    modeBtn.textContent = pipeMode === "board" ? "Xem dạng danh sách" : "Xem dạng bảng";
+    const s = q.value.trim().toLowerCase();
+    const list = clients.filter(c => (!ow.value || String(c.owner_id) === ow.value) &&
+      (!s || [c.name, c.contact, c.email, c.phone, c.source].some(x => (x || "").toLowerCase().includes(s))));
+    if (!clients.length) {
+      box.replaceChildren(el("div", {class: "panel", style: "text-align:center;padding:30px"}, el("h2", {textContent: "Bắt đầu danh sách khách hàng", style: "font-size:16px;color:var(--text)"}),
+        el("p", {style: "color:var(--mute)", textContent: "Thêm khách tiềm năng đầu tiên hoặc nhập nhiều khách cùng lúc từ file CSV."}),
+        el("div", {class: "row", style: "justify-content:center"}, el("button", {class: "primary", textContent: "+ Thêm khách", onclick: () => openClient()}), el("button", {textContent: "Nhập từ CSV", onclick: openImport}))));
+      return;
+    }
+    const by = st => list.filter(c => c.stage === st), sum = a => a.reduce((t, c) => t + c.expected_value, 0);
+    const won = clients.filter(c => c.stage === "won").length, lost = clients.filter(c => c.stage === "lost").length;
+    const forecast = list.filter(c => c.stage === "prospect" || c.stage === "negotiating").reduce((t, c) => t + c.expected_value * c.win_prob / 100, 0);
+    const stats = el("div", {class: "grid"}, ...STAGES.map(([st, l]) => stat(l, `${by(st).length} · ${money(sum(by(st)))}`)),
+      stat("Tỷ lệ chốt", won + lost ? Math.round(won / (won + lost) * 100) + "%" : "—"), stat("Dự báo doanh thu (theo xác suất)", money(forecast)));
+    if (!list.length) { box.replaceChildren(stats, el("div", {class: "empty", textContent: "Không có khách nào khớp bộ lọc."})); return; }
+    if (pipeMode === "list") {
+      box.replaceChildren(stats, tbl(["Khách", "Giai đoạn", "Giá trị", "Xác suất", "Phụ trách", "Liên hệ tiếp", "Lý do"], list.map(c => ({click: () => openClientDetail(c.id), cells: [
+        el("span", {}, c.name, c.contact ? " · " + c.contact : ""), tag(stageName(c.stage), STAGE_COLOR[c.stage]), money(c.expected_value), Math.round(c.win_prob) + "%",
+        c.owner_id ? uname(c.owner_id) : "—", lateContact(c) ? tag(fdate(c.next_contact), "red") : fdate(c.next_contact), c.wait_reason || c.lost_reason || ""]})), [2, 3]));
+      return;
+    }
+    box.replaceChildren(stats, el("div", {class: "board"}, STAGES.map(([st, label]) => {
+      const items = by(st);
+      const col = el("section", {class: "col"}, el("h3", {}, el("span", {textContent: label}), el("span", {textContent: items.length})));
+      col.dataset.s = st === "lost" ? "blocked" : st;
+      col.ondragover = e => { e.preventDefault(); col.classList.add("over"); };
+      col.ondragleave = () => col.classList.remove("over");
+      col.ondrop = e => { e.preventDefault(); col.classList.remove("over"); if (dragging) moveClient(dragging, st); };
+      if (!items.length) col.append(el("div", {class: "empty", textContent: "Trống"}));
+      items.forEach(c => {
+        const k = el("div", {class: "card", draggable: true, tabIndex: 0, onclick: () => openClientDetail(c.id), onkeydown: e => { if (e.key === "Enter") openClientDetail(c.id); }},
+          el("div", {class: "t", textContent: c.name}),
+          el("div", {class: "m"}, el("span", {textContent: c.contact || c.source || ""}), el("span", {textContent: Math.round(c.win_prob) + "%"})),
+          el("div", {class: "m"}, el("span", {textContent: c.expected_value ? money(c.expected_value) : ""}), el("span", {style: lateContact(c) ? "color:var(--red)" : "", textContent: c.next_contact ? "Liên hệ " + fdate(c.next_contact) : ""})),
+          c.wait_reason ? el("div", {class: "why", style: "color:var(--amber)", textContent: "Chờ: " + c.wait_reason}) : "",
+          c.lost_reason ? el("div", {class: "why", textContent: "Không chốt: " + c.lost_reason}) : "");
+        k.ondragstart = () => { dragging = c.id; }; k.ondragend = () => { dragging = null; };
+        col.append(k);
+      });
+      return col;
+    })));
+  }
+  draw();
+  return el("div", {}, head("Khách hàng", q, ow, modeBtn, el("button", {textContent: "Nhập CSV", onclick: openImport}), el("button", {class: "primary", textContent: "+ Thêm khách", onclick: () => openClient()})), box);
+}
+
+/* ---------- giờ làm ---------- */
+function openSheet(s) {
+  formDialog({title: s ? "Sửa giờ làm" : "Ghi giờ làm", values: s || {work_date: today()}, fields: [
+    {k: "work_date", label: "Ngày", type: "date", req: true},
+    {k: "project_id", label: "Dự án", type: "select", int: true, req: true, opts: optsOf(projects.filter(p => p.status !== "done" || (s && s.project_id === p.id)))},
+    {k: "task_id", label: "Việc (tuỳ chọn)", type: "select", int: true, empty: "— Không gắn việc —", opts: v => optsOf(tasks.filter(t => t.project_id === v.project_id), t => t.title)},
+    {k: "hours", label: "Số giờ", type: "number", req: true}, {k: "note", label: "Ghi chú", max: 300}],
+    onSave: b => api(s ? "PATCH" : "POST", s ? "timesheets/" + s.id : "timesheets", b), onDelete: s ? () => api("DELETE", "timesheets/" + s.id) : null});
+}
+async function timesheetView() {
+  const month = el("input", {type: "month", value: today().slice(0, 7), onchange: draw, style: "width:auto"});
+  const who = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi người"}), ...optsOf(users).map(([v, l]) => el("option", {value: v, textContent: l})));
+  if (!canEdit()) who.classList.add("hidden"); else if (!isAdmin()) who.value = "";
+  const box = el("div");
+  function draw() {
+    const list = sheets.filter(s => s.work_date.startsWith(month.value) && (!who.value || String(s.user_id) === who.value));
+    const total = list.reduce((a, s) => a + s.hours, 0);
+    box.replaceChildren(el("div", {class: "grid"}, stat("Tổng giờ trong tháng", hrs(total)), stat("Số lần ghi", list.length)),
+      tbl(["Ngày", ...(canEdit() ? ["Người"] : []), "Dự án", "Việc", "Giờ", "Ghi chú"], list.map(s => ({click: s.user_id === me.id || isAdmin() ? () => openSheet(s) : null,
+        cells: [fdate(s.work_date), ...(canEdit() ? [uname(s.user_id)] : []), pname(s.project_id), (tasks.find(t => t.id === s.task_id) || {title: "—"}).title, hrs(s.hours), s.note || ""]})), [canEdit() ? 4 : 3]));
+  }
+  draw();
+  return el("div", {}, head("Giờ làm", month, who, el("button", {class: "primary", textContent: "+ Ghi giờ", onclick: () => openSheet()})), box);
+}
+
+/* ---------- Giám đốc: lịch riêng, nhắc sáng/tối, Telegram ---------- */
+const pad2 = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const WD = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+let weekStart = null, tgLink = null;
+
+function openEvent(e, dayStr) {
+  formDialog({title: e ? "Sửa sự kiện" : "Thêm sự kiện", values: e || {start_at: dayStr + "T09:00", end_at: "", remind_min: 15}, fields: [
+    {k: "title", label: "Tiêu đề", req: true, max: 200},
+    {k: "start_at", label: "Bắt đầu", type: "datetime-local", req: true}, {k: "end_at", label: "Kết thúc (tuỳ chọn)", type: "datetime-local"},
+    {k: "remind_min", label: "Nhắc qua Telegram trước", type: "select", int: true, opts: [[0, "Không nhắc"], [5, "5 phút"], [15, "15 phút"], [30, "30 phút"], [60, "1 giờ"], [1440, "1 ngày"]]},
+    {k: "note", label: "Ghi chú", type: "textarea", max: 1000}],
+    note: "Lịch này chỉ mình bạn xem được.",
+    onSave: b => api(e ? "PATCH" : "POST", e ? "events/" + e.id : "events", e ? {...b, _ver: e.updated_at} : b), onDelete: e ? () => api("DELETE", "events/" + e.id) : null});
+}
+async function calendarView() {
+  weekStart = weekStart || mondayOf(new Date());
+  let events;
+  let fin = [];
+  try { events = await api("GET", "events"); } catch (x) { return el("div", {}, head("Lịch"), loadErr(x)); }
+  try { fin = await api("GET", "finance"); } catch (_) { fin = []; }
+  const days = [...Array(7)].map((_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; });
+  const shift = n => { weekStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + n); render(); };
+  const todayS = today();
+  const grid = el("div", {class: "week"}, days.map((d, i) => {
+    const ds = ymd(d), items = [];
+    events.filter(e => e.start_at.slice(0, 10) === ds).forEach(e => items.push(el("div", {class: "ev me", tabIndex: 0, onclick: () => openEvent(e, ds), onkeydown: k => { if (k.key === "Enter") openEvent(e, ds); }},
+      el("b", {textContent: e.start_at.slice(11, 16)}), " " + e.title, e.remind_min ? el("small", {textContent: "Nhắc trước " + e.remind_min + " phút"}) : "")));
+    tasks.filter(t => t.status !== "done" && t.due_date === ds).forEach(t => items.push(el("div", {class: "ev task", onclick: () => openTask(t)}, "Hạn việc: " + t.title, el("small", {textContent: pname(t.project_id)}))));
+    projects.filter(p => p.end_date === ds && p.status !== "done").forEach(p => items.push(el("div", {class: "ev proj", onclick: () => { location.hash = "#/project/" + p.id; }}, "Hết hạn dự án: " + p.name)));
+    fin.filter(e => e.status === "planned" && e.due_date === ds).forEach(e => items.push(el("div", {class: "ev fin", onclick: () => openEntry(e)}, `Đến hạn ${e.kind === "income" ? "thu" : "chi"}: ${money(e.amount)}`, el("small", {textContent: e.project_id ? pname(e.project_id) : "Chung"}))));
+    clients.filter(c => c.next_contact === ds && (c.stage === "prospect" || c.stage === "negotiating")).forEach(c => items.push(el("div", {class: "ev cli", onclick: () => openClientDetail(c.id)}, "Liên hệ khách: " + c.name)));
+    return el("section", {class: "day" + (ds === todayS ? " today" : "")}, el("div", {class: "row", style: "justify-content:space-between;margin-bottom:6px"},
+      el("b", {textContent: `${WD[i]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`}), el("button", {class: "link", textContent: "+", "aria-label": "Thêm sự kiện ngày " + ds, onclick: () => openEvent(null, ds)})),
+      ...(items.length ? items : [el("div", {class: "empty", textContent: "Trống"})]));
+  }));
+  const last = days[6];
+  return el("div", {}, head("Lịch của tôi", el("button", {textContent: "‹ Tuần trước", onclick: () => shift(-7)}), el("button", {textContent: "Tuần này", onclick: () => { weekStart = null; render(); }}),
+    el("button", {textContent: "Tuần sau ›", onclick: () => shift(7)}), el("button", {class: "primary", textContent: "+ Sự kiện", onclick: () => openEvent(null, todayS)})),
+    el("div", {style: "color:var(--mute);margin:-6px 0 10px", textContent: `${pad2(days[0].getDate())}/${pad2(days[0].getMonth() + 1)} – ${pad2(last.getDate())}/${pad2(last.getMonth() + 1)}/${last.getFullYear()} · Lịch riêng của bạn, cùng hạn việc, hạn dự án và ngày hẹn khách.`}), grid);
+}
+function renderBrief(box, b) {
+  box.replaceChildren(el("h2", {style: "color:var(--text);font-size:15px"}, b.title, b.partial ? tag(" cập nhật đến hiện tại", "amber") : ""),
+    ...b.sections.map(s => el("div", {style: "margin-top:10px"}, el("div", {style: "font-size:12px;color:var(--mute);font-weight:600", textContent: s.title}),
+      ...(s.items.length ? s.items.map(i => el("div", {style: "padding:2px 0", textContent: "• " + i})) : [el("div", {class: "empty", textContent: s.empty})]))));
+}
+const DIGEST_STATUS = {sent: "Đã gửi Telegram", failed: "Gửi lỗi", in_app: "Chỉ trong ứng dụng", skipped: "Bỏ qua (máy chủ tắt lúc đó)", pending: "Đang chờ gửi"};
+async function todayView() {
+  let day = today();
+  const dayIn = el("input", {type: "date", value: day, style: "width:auto", onchange: () => { day = dayIn.value || today(); loadBriefs(); }});
+  const mBox = el("div", {class: "panel"}, el("div", {class: "empty", textContent: "Đang tải…"})), eBox = el("div", {class: "panel"}, el("div", {class: "empty", textContent: "Đang tải…"})), tgBox = el("div", {class: "panel"});
+  async function loadBriefs() {
+    for (const [kind, box] of [["morning", mBox], ["evening", eBox]]) {
+      try { renderBrief(box, await api("GET", `director/brief?kind=${kind}&day=${day}`)); } catch (x) { box.replaceChildren(loadErr(x)); }
+    }
+  }
+  async function loadTg() {
+    let info;
+    try { info = await api("GET", "director/info"); } catch (x) { return tgBox.replaceChildren(loadErr(x)); }
+    const msg = el("div", {style: "margin-top:8px;font-size:13px", role: "status"});
+    const act = (label, cls, fn) => el("button", {class: cls, textContent: label, onclick: async () => { try { await fn(); } catch (x) { msg.style.color = "var(--red)"; msg.textContent = x.message; } }});
+    const parts = [el("h2", {textContent: "Nhắc lịch qua Telegram"})];
+    if (!info.tg_configured) {
+      parts.push(el("div", {style: "color:var(--mute)", textContent: "Máy chủ chưa cấu hình Telegram, nên bản nhắc chỉ xem được ở trang này. Người cài đặt tạo bot qua @BotFather rồi chạy server với biến môi trường TELEGRAM_BOT_TOKEN."}));
+    } else if (info.linked) {
+      parts.push(el("div", {}, tag("Đã liên kết", "green"), " Bản nhắc sáng và tổng kết tối được gửi vào Telegram của bạn."),
+        el("div", {class: "row", style: "margin-top:8px"}, act("Gửi tin thử", "", async () => { await api("POST", "director/telegram/test"); msg.style.color = "var(--green)"; msg.textContent = "Đã gửi tin thử."; }),
+          act("Huỷ liên kết", "danger", async () => { if (confirm("Huỷ liên kết Telegram?")) { await api("DELETE", "director/telegram"); loadTg(); } })));
+    } else {
+      if (tgLink && Date.now() < tgLink.exp) parts.push(el("div", {}, "Bấm ", tgLink.url ? el("a", {href: tgLink.url, target: "_blank", rel: "noopener", textContent: "Mở Telegram", style: "color:var(--accent)"}) : "", ` hoặc gửi cho bot ${tgLink.bot ? "@" + tgLink.bot : ""} tin nhắn: `, el("code", {textContent: "/start " + tgLink.code}),
+        el("div", {style: "color:var(--mute);font-size:12px", textContent: "Mã dùng một lần, hết hạn sau 15 phút."}), el("button", {style: "margin-top:6px", textContent: "Tôi đã liên kết xong", onclick: loadTg})));
+      else parts.push(el("div", {style: "color:var(--mute)", textContent: "Chưa liên kết. Bạn sẽ nhận bản nhắc 8:00 sáng và tổng kết 18:00 tối."}),
+        el("div", {style: "margin-top:8px"}, act("Liên kết Telegram", "primary", async () => { const r = await api("POST", "director/telegram/link"); tgLink = {...r, exp: Date.now() + r.expires_in * 1000}; loadTg(); })));
+    }
+    const m = el("input", {type: "time", value: info.morning_at, style: "width:auto"}), e = el("input", {type: "time", value: info.evening_at, style: "width:auto"});
+    parts.push(el("div", {class: "row", style: "margin-top:12px;flex-wrap:wrap"}, "Nhắc sáng", m, "Tổng kết tối", e, act("Lưu giờ", "", async () => {
+      await api("PATCH", "director/settings", {morning_at: m.value, evening_at: e.value}); msg.style.color = "var(--green)"; msg.textContent = "Đã lưu giờ nhắc (giờ Việt Nam).";
+    })), msg);
+    if (info.digests.length) parts.push(el("div", {style: "margin-top:12px"}, el("div", {style: "font-size:12px;color:var(--mute);font-weight:600", textContent: "Các lần gần đây"}),
+      ...info.digests.slice(0, 6).map(d => el("div", {style: "font-size:13px"}, `${fdate(d.day)} · ${d.kind === "morning" ? "Sáng" : "Tối"}: ${DIGEST_STATUS[d.status] || d.status}` + (d.last_error ? ` (${d.last_error})` : "")))));
+    tgBox.replaceChildren(...parts);
+  }
+  loadBriefs(); loadTg();
+  return el("div", {}, head("Hôm nay", el("span", {style: "color:var(--mute)"}, "Ngày"), dayIn), el("div", {class: "panels"}, mBox, eBox), tgBox);
+}
+
+/* ---------- tài chính (admin) ---------- */
+const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 86400000);
+const finLate = e => e.status === "planned" && e.due_date && e.due_date < today();
+const finTotals = r => {
+  const income = (r.income_paid || 0) + (r.income_planned || 0), expense = (r.expense_paid || 0) + (r.expense_planned || 0), labor = r.labor || 0;
+  return {income, expense, profit: income - expense - labor, actual: (r.income_paid || 0) - (r.expense_paid || 0) - labor};
+};
+function sumFin(rows) {
+  const t = {ip: 0, ep: 0, labor: 0, profit: 0, income: 0, actual: 0, late: 0};
+  rows.forEach(r => { t.ip += r.income_paid; t.ep += r.expense_paid; t.labor += r.labor; t.late += r.overdue_income || 0; const x = finTotals(r); t.profit += x.profit; t.income += x.income; t.actual += x.actual; });
+  return t;
+}
+function openEntry(e, preset = {}) {
+  formDialog({title: e ? "Sửa khoản thu/chi" : "Thêm khoản thu/chi", values: e || {kind: "income", status: "planned", entry_date: today(), ...preset}, fields: [
+    {k: "kind", label: "Loại", type: "select", opts: [["income", "Thu"], ["expense", "Chi"]]},
+    {k: "project_id", label: "Dự án", type: "select", int: true, empty: "— Chi phí chung công ty —", opts: optsOf(projects)},
+    {k: "category", label: "Hạng mục (ví dụ: Tạm ứng, Chạy ads, Thuê freelancer)", max: 80},
+    {k: "amount", label: "Số tiền (đ)", type: "number", req: true},
+    {k: "status", label: "Tình trạng", type: "select", opts: [["planned", "Dự kiến (chưa thu/chi)"], ["paid", "Đã thu/chi"]]},
+    {k: "due_date", label: "Hạn thu/chi dự kiến", type: "date", showIf: v => v.status === "planned"},
+    {k: "entry_date", label: "Ngày thu/chi thực tế", type: "date", showIf: v => v.status === "paid"},
+    {k: "note", label: "Ghi chú", max: 300}],
+    note: e && e.source === "contract" ? "Khoản này tự sinh từ giá trị hợp đồng. Sửa số tiền ở đây có thể làm tổng các đợt lệch hợp đồng." : "",
+    onSave: b => api(e ? "PATCH" : "POST", e ? "finance/" + e.id : "finance", e ? {...b, _ver: e.updated_at} : b), onDelete: e ? () => api("DELETE", "finance/" + e.id) : null});
+}
+async function markPaid(e) {
+  const word = e.kind === "income" ? "thu" : "chi";
+  if (!confirm(`Xác nhận đã ${word} ${money(e.amount)}${e.category ? " (" + e.category + ")" : ""}?`)) return;
+  try { await api("PATCH", "finance/" + e.id, {status: "paid", entry_date: today()}); await reload(); } catch (x) { alert(x.message); }
+}
+const entriesTable = list => tbl(["Ngày", "Loại", "Dự án", "Hạng mục", "Tình trạng", "Số tiền", ""], list.map(e => ({click: () => openEntry(e), cells: [
+  e.status === "paid" ? fdate(e.entry_date) : e.due_date ? "Hạn " + fdate(e.due_date) : "—",
+  tag(e.kind === "income" ? "Thu" : "Chi", e.kind === "income" ? "green" : "amber"), e.project_id ? pname(e.project_id) : "Chung",
+  el("span", {}, e.category || e.note || "—", e.source === "contract" ? " " : "", e.source === "contract" ? tag("Hợp đồng", "blue") : ""),
+  e.status === "paid" ? tag(e.kind === "income" ? "Đã thu" : "Đã chi", "green") : finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : tag("Dự kiến", "blue"),
+  money(e.amount),
+  e.status === "planned" ? el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }}) : ""]})), [5]);
+
+function openSchedule(p, entries) {
+  const dlg = $("dlg"), mine = entries.filter(e => e.project_id === p.id && e.source === "contract").sort((a, b) => a.seq - b.seq);
+  const paid = mine.filter(e => e.status === "paid").reduce((t, e) => t + e.amount, 0), remain = Math.round(p.budget - paid);
+  let data = mine.filter(e => e.status === "planned").map(e => ({label: e.category, amount: e.amount, due: e.due_date}));
+  if (!data.length && remain > 0) data = [{label: "Thanh toán 100%", amount: remain, due: p.end_date || ""}];
+  const list = el("div"), sumEl = el("div", {style: "margin:8px 0;font-weight:600", role: "status"}), err = el("div", {class: "err", role: "alert"});
+  function sum() {
+    const t = Math.round(data.reduce((a, r) => a + (Number(r.amount) || 0), 0));
+    sumEl.style.color = t === remain ? "var(--green)" : "var(--red)";
+    sumEl.textContent = `Tổng các đợt: ${money(t)} / cần ${money(remain)}` + (t === remain ? " — khớp" : ` — lệch ${money(Math.abs(t - remain))}`);
+  }
+  function draw() {
+    list.replaceChildren(...(data.length ? data.map((r, i) => el("div", {class: "row", style: "margin-bottom:6px;flex-wrap:wrap"},
+      el("input", {value: r.label, placeholder: "Tên đợt", "aria-label": "Tên đợt", style: "flex:2;min-width:110px", oninput: e => { r.label = e.target.value; }}),
+      el("input", {type: "number", min: "0", step: "any", value: r.amount, "aria-label": "Số tiền", style: "flex:2;min-width:110px", oninput: e => { r.amount = Number(e.target.value); sum(); }}),
+      el("input", {type: "date", value: r.due || "", "aria-label": "Hạn thu", style: "flex:2;min-width:130px", oninput: e => { r.due = e.target.value; }}),
+      el("button", {type: "button", class: "link", textContent: "Xoá", onclick: () => { data.splice(i, 1); draw(); }}))) : [el("div", {class: "empty", textContent: "Chưa có đợt nào. Chọn một mẫu chia hoặc thêm đợt."})]));
+    sum();
+  }
+  const preset = pcts => {
+    let acc = 0;
+    data = pcts.map((pc, i) => {
+      const amt = i === pcts.length - 1 ? remain - acc : Math.floor(remain * pc / 100); acc += amt;
+      const d = new Date(); d.setDate(d.getDate() + 30 * i + (i ? 0 : 7));
+      return {label: pcts.length === 1 ? "Thanh toán 100%" : `Đợt ${i + 1} (${pc}%)`, amount: amt, due: i === pcts.length - 1 && p.end_date ? p.end_date : ymd(d)};
+    });
+    draw();
+  };
+  const btn = (t, fn) => el("button", {type: "button", textContent: t, onclick: fn});
+  const save = el("button", {class: "primary", textContent: "Lưu", onclick: async () => {
+    err.textContent = ""; save.disabled = true;
+    try { await api("POST", `projects/${p.id}/schedule`, {installments: data.map(r => ({label: r.label || "", amount: r.amount, due_date: r.due || ""}))}); dlg.close(); await reload(); }
+    catch (x) { err.textContent = x.message; save.disabled = false; }
+  }});
+  dlg.replaceChildren(el("h3", {textContent: "Chia đợt thanh toán · " + p.name}),
+    el("div", {style: "color:var(--mute);margin:4px 0 10px;font-size:13px", textContent: `Giá trị hợp đồng ${money(p.budget)}. Đã thu theo đợt trước: ${money(paid)}. Cần chia: ${money(remain)}. Các đợt chưa thu sẽ được thay bằng danh sách dưới đây.`}),
+    el("div", {class: "row", style: "flex-wrap:wrap;margin-bottom:10px"}, btn("1 đợt", () => preset([100])), btn("50/50", () => preset([50, 50])), btn("30/70", () => preset([30, 70])), btn("30/40/30", () => preset([30, 40, 30])),
+      btn("+ Thêm đợt", () => { data.push({label: "", amount: 0, due: ""}); draw(); })),
+    list, sumEl, err, el("div", {class: "row end"}, el("button", {type: "button", textContent: "Huỷ", onclick: () => dlg.close()}), save));
+  draw();
+  if (dlg.open) dlg.close();
+  dlg.showModal();
+}
+async function financeView() {
+  const [s, entries] = await Promise.all([api("GET", "finance/summary"), api("GET", "finance")]);
+  const tot = sumFin(s.by_project), v = el("div", {}, head("Tài chính", el("button", {class: "primary", textContent: "+ Khoản thu/chi", onclick: () => openEntry()})));
+  const planned = s.by_project.reduce((a, r) => [a[0] + r.income_planned, a[1] + r.expense_planned], [0, 0]);
+  v.append(el("div", {class: "grid"}, stat("Đã thu", money(tot.ip)), stat("Đã chi", money(tot.ep)), stat("Chi phí nhân sự (giờ × giá giờ)", money(tot.labor)),
+    stat("Lãi thực tế (đã thu − đã chi − nhân sự)", money(tot.actual), tot.actual < 0), stat("Lãi dự tính (gồm khoản dự kiến)", money(tot.profit), tot.profit < 0),
+    stat("Thu dự kiến", money(planned[0])), stat("Chi dự kiến", money(planned[1])), stat("Thu đang trễ hạn", money(tot.late), tot.late > 0)));
+  const lim = new Date(); lim.setDate(lim.getDate() + 14);
+  const watch = entries.filter(e => e.status === "planned" && e.due_date && e.due_date <= ymd(lim)).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
+  v.append(el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Cần theo dõi (trễ hạn và 14 ngày tới)"}), ...(watch.length ? watch.map(e => el("div", {class: "item", onclick: () => openEntry(e)},
+    el("div", {}, el("div", {textContent: `${e.kind === "income" ? "Thu" : "Chi"} ${money(e.amount)} · ${e.project_id ? pname(e.project_id) : "Chung"}`}), el("small", {textContent: e.category || ""})),
+    el("div", {class: "row"}, finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : el("small", {textContent: "Hạn " + fdate(e.due_date)}),
+      el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }})))) : [el("div", {class: "empty", textContent: "Không có khoản nào đến hạn hoặc trễ hạn."})])));
+  const now = new Date(), keys = [...Array(6)].map((_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; });
+  const mv = {}; s.months.forEach(m => { (mv[m.m] = mv[m.m] || {})[m.kind] = m.s; });
+  const max = Math.max(1, ...keys.flatMap(k => [(mv[k] || {}).income || 0, (mv[k] || {}).expense || 0]));
+  v.append(el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Thu chi đã thực hiện, 6 tháng gần nhất"}),
+    el("div", {class: "bars"}, keys.map(k => el("div", {title: `${k}: thu ${money((mv[k] || {}).income)}, chi ${money((mv[k] || {}).expense)}`},
+      el("div", {class: "pair"}, el("i", {style: `height:${((mv[k] || {}).income || 0) / max * 100}%;background:var(--green)`}), el("i", {style: `height:${((mv[k] || {}).expense || 0) / max * 100}%;background:var(--amber)`})), el("small", {textContent: k.slice(5) + "/" + k.slice(2, 4)})))),
+    el("div", {class: "legend"}, el("i", {style: "background:var(--green);margin-left:0"}), "Thu", el("i", {style: "background:var(--amber)"}), "Chi")));
+  v.append(el("h2", {textContent: "Theo dự án", style: "font-size:15px"}), tbl(["Dự án", "Hợp đồng", "Thu", "Thu trễ", "Chi", "Nhân sự", "Lãi thực tế", "Lãi dự tính", "Biên"], s.by_project.map(r => {
+    const t = finTotals(r), p = projects.find(x => x.id === r.project_id);
+    if (!p && !t.income && !t.expense) return null;
+    const gap = p && p.budget > 0 && Math.round(p.budget) !== Math.round(r.contract_total || 0);
+    return {click: p ? () => location.hash = "#/project/" + p.id : null, cells: [el("span", {}, p ? p.name : "Chi phí chung", gap ? " " : "", gap ? tag("Lệch hợp đồng", "amber") : "", p && s.closings.some(c => c.project_id === p.id) ? " " : "", p && s.closings.some(c => c.project_id === p.id) ? tag("Đã chốt", "green") : ""),
+      p ? money(p.budget) : "—", money(t.income), r.overdue_income ? el("span", {style: "color:var(--red)", textContent: money(r.overdue_income)}) : "—", money(t.expense), money(r.labor),
+      el("span", {style: t.actual < 0 ? "color:var(--red)" : "", textContent: money(t.actual)}), el("span", {style: t.profit < 0 ? "color:var(--red)" : "", textContent: money(t.profit)}), t.income ? Math.round(t.profit / t.income * 100) + "%" : "—"]};
+  }).filter(Boolean), [1, 2, 3, 4, 5, 6, 7, 8]));
+  v.append(el("h2", {textContent: "Sổ thu chi", style: "font-size:15px;margin-top:20px"}), entriesTable(entries));
+  v.append(el("div", {class: "legend", textContent: "Lãi thực tế = đã thu − đã chi − chi phí nhân sự. Lãi dự tính = (thu + chi, gồm khoản dự kiến) − chi phí nhân sự. Chi phí nhân sự tự tính từ giờ làm × giá giờ công (đặt ở mục Nhân sự). Khoản thu theo hợp đồng tự sinh khi dự án có giá trị hợp đồng và tự điều chỉnh khi giá trị đổi."}));
+  return v;
+}
+
+/* ---------- nhân sự (admin) ---------- */
+async function teamView() {
+  const info = await api("GET", "teamcode");
+  const patch = async (u, body) => { try { await api("PATCH", "users/" + u.id, body); if (body.is_director) me = (await api("GET", "me")).user; await reload(); } catch (x) { alert(x.message); await reload(); } };
+  const rows = users.map(u => ({cells: [
+    el("span", {style: "display:inline-flex;align-items:center;gap:8px"}, avatar(u.name, 26), el("b", {textContent: u.name + (u.id === me.id ? " (bạn)" : "")})), u.email,
+    (() => { const s = el("select", {style: "width:auto", onchange: () => patch(u, {role: s.value})}, Object.entries(ROLE).map(([v, l]) => el("option", {value: v, textContent: l}))); s.value = u.role; return s; })(),
+    (() => { const i = el("input", {type: "number", min: "0", step: "any", value: u.hourly_cost, style: "width:120px", onchange: () => patch(u, {hourly_cost: i.value})}); return i; })(),
+    (() => { const c = el("input", {type: "checkbox", checked: !!u.active, style: "width:auto", onchange: () => patch(u, {active: c.checked})}); return c; })(),
+    u.is_director ? tag("Giám đốc", "blue") : u.role === "admin" && u.active ? el("button", {textContent: "Đặt làm Giám đốc", onclick: () => { if (confirm(`Đặt ${u.name} làm Giám đốc? Người này sẽ xem lịch riêng và nhận nhắc Telegram; lịch của Giám đốc hiện tại không chuyển sang.`)) patch(u, {is_director: true}); }}) : "",
+    el("button", {textContent: "Đặt mật khẩu", onclick: () => { const pw = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`); if (pw) patch(u, {password: pw}); }})]}));
+  return el("div", {}, head("Nhân sự"), el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Mời người mới"}),
+    el("div", {}, "Mã công ty để đăng ký: ", el("code", {textContent: info.code}), ` · ${users.length}/${info.max} tài khoản. Người mới vào với vai trò Nhân viên, bạn đổi vai trò ở bảng dưới.`)),
+    tbl(["Tên", "Email", "Vai trò", "Giá giờ công (đ/giờ)", "Hoạt động", "Giám đốc", ""], rows));
+}
+
+setInterval(() => { const a = document.activeElement; if (me && !$("dlg").open && !dragging && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) reload().catch(() => {}); }, 20000);
+boot();
+</script>
+</body>
+</html>

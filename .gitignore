@@ -1,0 +1,10 @@
+# dữ liệu và file sinh ra khi chạy: KHÔNG đưa lên git
+data.db
+data.db-wal
+data.db-shm
+uploads/
+backups/
+__pycache__/
+.DS_Store
+agency-os.zip
+agency-os/

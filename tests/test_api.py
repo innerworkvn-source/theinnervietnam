@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Bộ test API có assert. Tự khởi động server trên cổng trống với CSDL tạm, chạy xong tự dọn.
+
+Chạy:  python3 tests/test_api.py      (thoát với mã 1 nếu có test hỏng)
+"""
+import http.cookiejar, json, os, socket, sqlite3, subprocess, sys, tempfile, time, urllib.request, zipfile
+from datetime import date, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = []
+
+
+def check(name, cond, extra=""):
+    RESULTS.append((name, bool(cond), extra))
+    print(("  ok   " if cond else "  LỖI ") + name + (f"  [{extra}]" if not cond and extra else ""))
+
+
+def client(base):
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+    def call(method, path, body=None, raw=None):
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        req = urllib.request.Request(base + path, method=method, data=data, headers={"Content-Type": "application/json"})
+        try:
+            r = op.open(req)
+            payload = r.read()
+            try:
+                return r.status, json.loads(payload), r.headers
+            except ValueError:
+                return r.status, payload, r.headers
+        except urllib.error.HTTPError as e:
+            raw_body = e.read()
+            try:
+                return e.code, json.loads(raw_body or b"{}"), e.headers
+            except ValueError:
+                return e.code, raw_body, e.headers
+    return call
+
+
+def main():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+    tmp = tempfile.TemporaryDirectory()
+    env = dict(os.environ, DB_PATH=tmp.name + "/t.db", UPLOAD_DIR=tmp.name + "/up", TEAM_CODE="c0de", PORT=str(port),
+               NO_SCHEDULER="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="")
+    proc = subprocess.Popen([sys.executable, "server.py"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1.2)
+    B = f"http://127.0.0.1:{port}/api/"
+    try:
+        run(B, env, tmp.name)
+    finally:
+        proc.terminate(); proc.wait(); tmp.cleanup()
+    bad = [r for r in RESULTS if not r[1]]
+    print(f"\n{len(RESULTS) - len(bad)}/{len(RESULTS)} test đạt")
+    sys.exit(1 if bad else 0)
+
+
+def run(B, env, tmp):
+    adm, pm, pm2, st, st2 = (client(B) for _ in range(5))
+    today = date.today(); iso = lambda d: d.isoformat()
+
+    print("Đăng ký và vai trò")
+    check("đăng ký sai mã công ty bị từ chối", client(B)("POST", "signup", {"name": "X", "email": "x@x.vn", "password": "matkhau123", "code": "sai"})[0] == 403)
+    for c, n in ((adm, "Admin"), (pm, "PM1"), (pm2, "PM2"), (st, "Lan"), (st2, "Minh")):
+        c("POST", "signup", {"name": n, "email": n + "@x.vn", "password": "matkhau123", "code": "c0de"})
+    check("người đầu tiên là admin và Giám đốc", adm("GET", "me")[1]["user"]["role"] == "admin" and adm("GET", "me")[1]["user"]["is_director"] == 1)
+    check("người sau là nhân viên", st("GET", "me")[1]["user"]["role"] == "staff")
+    adm("PATCH", "users/2", {"role": "pm"}); adm("PATCH", "users/3", {"role": "pm"})
+    pm("POST", "login", {"email": "PM1@x.vn", "password": "matkhau123"}); pm2("POST", "login", {"email": "PM2@x.vn", "password": "matkhau123"})
+    adm("PATCH", "users/4", {"hourly_cost": 100000})
+    check("không thể hạ admin cuối cùng", adm("PATCH", "users/1", {"role": "staff"})[0] == 400)
+    check("nhân viên không thấy giá giờ công/email người khác", "hourly_cost" not in st("GET", "users")[1][0])
+
+    print("Phân quyền")
+    _, p1, _ = pm("POST", "projects", {"name": "Web A", "budget": 100_000_000, "end_date": iso(today + timedelta(days=30)), "pm_id": 2})
+    _, p0, _ = adm("POST", "projects", {"name": "Không PM"})
+    check("nhân viên không tạo được dự án", st("POST", "projects", {"name": "x"})[0] == 403)
+    check("nhân viên không đọc được tài chính", st("GET", "finance")[0] == 403 and st("GET", "finance/summary")[0] == 403)
+    check("PM không đọc được tài chính", pm("GET", "finance")[0] == 403)
+    check("nhân viên không đọc được pipeline khách", st("GET", "client_contacts")[0] == 403 and st("POST", "clients", {"name": "Z"})[0] == 403)
+    check("nhân viên không xem được lịch sử toàn bộ", st("GET", "activity")[0] == 403)
+
+    print("Task, nghẽn, duyệt")
+    _, t, _ = pm("POST", "tasks", {"project_id": p1["id"], "title": "Thiết kế", "assignee_id": 4})
+    check("chuyển Bị nghẽn thiếu lý do bị từ chối", pm("PATCH", f"tasks/{t['id']}", {"status": "blocked"})[0] == 400)
+    check("chuyển Bị nghẽn có lý do được", pm("PATCH", f"tasks/{t['id']}", {"status": "blocked", "blocked_reason": "Chờ brief"})[1]["blocked_since"])
+    check("nhân viên chỉ đổi được trạng thái task của mình", st("PATCH", f"tasks/{t['id']}", {"status": "doing", "title": "hack"})[1]["title"] == "Thiết kế")
+    check("nhân viên không xoá được task", st("DELETE", f"tasks/{t['id']}")[0] == 403)
+    _, prop, _ = st("POST", "tasks", {"project_id": p1["id"], "title": "Đề xuất", "assignee_id": 5, "status": "doing"})
+    check("task nhân viên tạo: chờ duyệt, không người phụ trách", prop["approval"] == "pending" and prop["assignee_id"] is None and prop["status"] == "todo")
+    check("nhân viên khác không thấy task chờ duyệt", all(x["id"] != prop["id"] for x in st2("GET", "tasks")[1]))
+    check("không tự duyệt task của mình", st("POST", f"tasks/{prop['id']}/approve", {})[0] == 403)
+    check("PM dự án khác không duyệt được", pm2("POST", f"tasks/{prop['id']}/approve", {})[0] == 403)
+    check("từ chối cần lý do", pm("POST", f"tasks/{prop['id']}/reject", {})[0] == 400)
+    check("PM của dự án duyệt được", pm("POST", f"tasks/{prop['id']}/approve", {})[1]["approval"] == "approved")
+    _, prop0, _ = st("POST", "tasks", {"project_id": p0["id"], "title": "Dự án chưa có PM"})
+    check("dự án chưa có PM: PM không duyệt, Giám đốc duyệt", pm("POST", f"tasks/{prop0['id']}/approve", {})[0] == 403 and adm("POST", f"tasks/{prop0['id']}/approve", {})[0] == 200)
+
+    print("Khách hàng / pipeline")
+    _, c1, _ = adm("POST", "clients", {"name": "Công ty A", "email": "a@a.vn", "phone": "0901 234 567"})
+    check("đang chốt thiếu lý do bị từ chối", adm("PATCH", f"clients/{c1['id']}", {"stage": "negotiating"})[0] == 400)
+    check("không chốt thiếu lý do bị từ chối", adm("PATCH", f"clients/{c1['id']}", {"stage": "lost"})[0] == 400)
+    check("chống trùng tên/email/điện thoại", all(adm("POST", "clients", b)[0] == 409 for b in ({"name": "công ty a"}, {"name": "B", "email": "A@a.vn"}, {"name": "C", "phone": "0901234567"})))
+    code, imp, _ = adm("POST", "clients/import", {"csv": "Tên,Email,Giá trị dự kiến\nCông ty D,d@d.vn,20.000.000\nCông ty A,,\n,x@x.vn,\nE,e@e.vn,abc\n"})
+    check("nhập CSV: thêm 1, bỏ qua 3 dòng lỗi/trùng", imp["added"] == 1 and len(imp["skipped"]) == 3, str(imp))
+    check("nhân viên chỉ thấy tên khách đã chốt", st("GET", "clients")[1] == [])
+
+    print("Tài chính tự động")
+    rows = lambda pid: [r for r in adm("GET", "finance")[1] if r["project_id"] == pid and r["source"] == "contract"]
+    check("có giá trị hợp đồng thì tự sinh khoản thu 100%", len(rows(p1["id"])) == 1 and rows(p1["id"])[0]["amount"] == 100_000_000)
+    check("chia đợt sai tổng bị từ chối", adm("POST", f"projects/{p1['id']}/schedule", {"installments": [{"amount": 30_000_000}, {"amount": 60_000_000}]})[0] == 400)
+    ok = adm("POST", f"projects/{p1['id']}/schedule", {"installments": [{"label": "Đợt 1", "amount": 30_000_000, "due_date": iso(today - timedelta(days=3))}, {"label": "Đợt 2", "amount": 70_000_000, "due_date": iso(today + timedelta(days=20))}]})
+    check("chia đợt đúng tổng được", ok[0] == 200 and sum(r["amount"] for r in rows(p1["id"])) == 100_000_000)
+    check("PM không chia đợt được", pm("POST", f"projects/{p1['id']}/schedule", {"installments": [{"amount": 1}]})[0] == 403)
+    summ = lambda: [r for r in adm("GET", "finance/summary")[1]["by_project"] if r["project_id"] == p1["id"]][0]
+    check("khoản thu quá hạn được tính trễ", summ()["overdue_income"] == 30_000_000)
+    first = [r for r in rows(p1["id"]) if r["category"] == "Đợt 1"][0]
+    adm("PATCH", f"finance/{first['id']}", {"status": "paid", "entry_date": iso(today)})
+    check("đánh dấu đã thu: hết trễ", summ()["overdue_income"] == 0 and summ()["income_paid"] == 30_000_000)
+    pm("PATCH", f"projects/{p1['id']}", {"budget": 120_000_000})
+    check("tăng hợp đồng: tổng đợt khớp 120 triệu", sum(r["amount"] for r in rows(p1["id"])) == 120_000_000)
+    pm("PATCH", f"projects/{p1['id']}", {"budget": 90_000_000})
+    check("giảm hợp đồng: tổng đợt khớp 90 triệu", sum(r["amount"] for r in rows(p1["id"])) == 90_000_000)
+    check("giờ làm sai (30 giờ) bị từ chối", st("POST", "timesheets", {"project_id": p1["id"], "work_date": iso(today), "hours": 30})[0] == 400)
+    st("POST", "timesheets", {"project_id": p1["id"], "work_date": iso(today), "hours": 10})
+    check("chi phí nhân sự = giờ × giá giờ (10 × 100.000)", summ()["labor"] == 1_000_000)
+    adm("POST", "finance", {"project_id": p1["id"], "kind": "expense", "amount": 8_000_000, "status": "paid", "entry_date": iso(today)})
+    pm("PATCH", f"projects/{p1['id']}", {"status": "done"})
+    cl = [c for c in adm("GET", "finance/summary")[1]["closings"] if c["project_id"] == p1["id"]]
+    check("hoàn thành dự án: chốt số liệu đúng", cl and cl[0]["income_paid"] == 30_000_000 and cl[0]["expense_paid"] == 8_000_000 and cl[0]["labor"] == 1_000_000)
+    pm("PATCH", f"projects/{p1['id']}", {"status": "active"})
+    check("mở lại dự án: bỏ số liệu chốt", not [c for c in adm("GET", "finance/summary")[1]["closings"] if c["project_id"] == p1["id"]])
+
+    print("Bình luận, file, lịch sử")
+    _, cm, _ = st("POST", "comments", {"task_id": t["id"], "body": "Chào @Admin và @minh"})
+    check("bình luận nhận diện @nhắc tên", cm["mentions"] == [1, 5])
+    check("chỉ tác giả/admin xoá bình luận", st2("DELETE", f"comments/{cm['id']}")[0] == 403 and adm("DELETE", f"comments/{cm['id']}")[0] == 200)
+    up = adm("POST", f"files?task_id={t['id']}&name=bao-gia.pdf", raw=b"%PDF-1.4 x")
+    check("tải file lên", up[0] == 201 and up[1]["filename"] == "bao-gia.pdf")
+    check("chặn đuôi file nguy hiểm", adm("POST", f"files?task_id={t['id']}&name=virus.exe", raw=b"MZ")[0] == 400)
+    check("chặn file quá 1 MB (đã đặt giới hạn test)", adm("POST", f"files?task_id={t['id']}&name=big.zip", raw=b"0" * (2 * 1024 * 1024))[0] == 413)
+    tr = adm("POST", f"files?task_id={t['id']}&name=../../etc/passwd.txt", raw=b"x")
+    check("tên file chứa ../ bị làm sạch", tr[0] == 201 and tr[1]["filename"] == "passwd.txt")
+    d = st("GET", f"files/{up[1]['id']}")
+    check("tải xuống luôn dạng đính kèm, không đoán kiểu", d[0] == 200 and d[2]["Content-Disposition"].startswith("attachment") and d[2]["Content-Type"] == "application/octet-stream")
+    check("nhân viên không xoá file của người khác", st("DELETE", f"files/{up[1]['id']}")[0] == 403)
+    acts = [a["action"] for a in st("GET", f"activity?entity=task&id={t['id']}")[1]]
+    check("timeline ghi tạo, nghẽn, bình luận, file", {"create", "update", "comment", "attach"} <= set(acts), str(acts))
+    check("timeline dự án không lộ khoản tài chính", {a["entity"] for a in st("GET", f"activity?entity=project&id={p1['id']}")[1]} <= {"task", "project"})
+    check("lịch sử thay đổi tài chính admin xem được", any(a["action"] == "close" for a in adm("GET", "activity?entity=finance")[1]))
+
+    print("Lịch Giám đốc")
+    adm("PATCH", "users/2", {"role": "admin"}); pm("POST", "login", {"email": "PM1@x.vn", "password": "matkhau123"})
+    check("admin không phải Giám đốc không xem được lịch", pm("GET", "events")[0] == 403 and pm("GET", "director/info")[0] == 403)
+    check("nhân viên không xem được lịch", st("GET", "events")[0] == 403)
+    check("sự kiện kết thúc trước khi bắt đầu bị từ chối", adm("POST", "events", {"title": "x", "start_at": iso(today) + "T09:00", "end_at": iso(today) + "T08:00"})[0] == 400)
+    check("tạo sự kiện hợp lệ", adm("POST", "events", {"title": "Họp", "start_at": iso(today) + "T09:00", "remind_min": 15})[0] == 201)
+    check("giờ nhắc sai định dạng bị từ chối", adm("PATCH", "director/settings", {"morning_at": "25:99"})[0] == 400)
+    pm2("POST", "login", {"email": "PM2@x.vn", "password": "matkhau123"})
+    _, tb, _ = adm("POST", "tasks", {"project_id": p0["id"], "title": "Việc nghẽn mới", "status": "blocked", "blocked_reason": "Chờ brief"})
+    brief = adm("GET", f"director/brief?kind=morning&day={iso(today)}")[1]
+    check("bản nhắc sáng có lịch hôm nay và task nghẽn", any("09:00 Họp" in i for s in brief["sections"] for i in s["items"]) and any("Chờ brief" in i for s in brief["sections"] for i in s["items"]))
+
+    print("Bảo mật và độ bền")
+    r = adm("GET", "me")
+    check("có header bảo mật", r[2]["X-Frame-Options"] == "DENY" and r[2]["X-Content-Type-Options"] == "nosniff")
+    codes = [client(B)("POST", "login", {"email": "Lan@x.vn", "password": "sai" + str(i)})[0] for i in range(10)]
+    check("giới hạn đăng nhập sai (429 sau 8 lần)", codes[:8] == [401] * 8 and codes[8:] == [429, 429], str(codes))
+    check("đổi mật khẩu: sai mật khẩu cũ bị từ chối", adm("POST", "me/password", {"old": "sai", "new": "matkhaumoi1"})[0] == 403)
+    check("đổi mật khẩu đúng", adm("POST", "me/password", {"old": "matkhau123", "new": "matkhaumoi1"})[0] == 200)
+    _, pj, _ = adm("POST", "projects", {"name": "Khoá"})
+    adm("PATCH", f"projects/{pj['id']}", {"name": "Khoá 2", "_ver": pj["updated_at"]})
+    check("sửa trên bản cũ bị báo xung đột 409", adm("PATCH", f"projects/{pj['id']}", {"name": "Khoá 3", "_ver": pj["updated_at"]})[0] == 409)
+    check("id số quá lớn trả 404, không lỗi 500", adm("PATCH", "tasks/99999999999999999999", {})[0] == 404)
+    check("JSON hỏng trả 400", adm("POST", "tasks", raw=b"{bad")[0] == 400)
+    check("xoá dự án xoá task nhưng giữ sổ thu đã nhận", adm("DELETE", f"projects/{p1['id']}")[0] == 200 and any(r["status"] == "paid" for r in adm("GET", "finance")[1] if r["source"] == "contract"))
+
+    print("Sao lưu")
+    adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
+    out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)
+    zips = sorted(Path(tmp + "/bk").glob("*.zip"))
+    check("lệnh sao lưu tạo file zip", out.returncode == 0 and len(zips) == 1)
+    if zips:
+        z = zipfile.ZipFile(zips[0]); z.extract("data.db", tmp + "/restore")
+        c = sqlite3.connect(tmp + "/restore/data.db")
+        check("khôi phục: CSDL nguyên vẹn và có dữ liệu", c.execute("pragma integrity_check").fetchone()[0] == "ok" and c.execute("select count(*) from tasks").fetchone()[0] > 0)
+        check("sao lưu gồm file đính kèm", any(n.startswith("uploads/") for n in z.namelist()))
+
+
+if __name__ == "__main__":
+    main()
