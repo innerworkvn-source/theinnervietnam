@@ -649,8 +649,7 @@ async function projectDetail(id) {
     canEdit() && el("button", {class: "primary", textContent: "+ Việc", onclick: () => openTask(null, {project_id: id})})));
   v.append(el("div", {style: "color:var(--mute);margin:-6px 0 12px"}, `${cname(p.client_id)} · PM: ${p.pm_id ? uname(p.pm_id) : "—"} · ${fdate(p.start_date)} → ${fdate(p.end_date)}`),
     p.description ? el("p", {textContent: p.description}) : "");
-  const hours = sheets.filter(s => s.project_id === id).reduce((a, s) => a + s.hours, 0);
-  v.append(el("div", {class: "grid"}, stat("Ngân sách", money(p.budget)), stat("Tiến độ", `${done}/${ts.length} việc`), stat("Bị nghẽn", ts.filter(t => t.status === "blocked").length, ts.some(t => t.status === "blocked")), stat(me.role === "staff" ? "Giờ của tôi" : "Giờ đã ghi", hrs(hours))));
+  v.append(el("div", {class: "grid"}, stat("Tiến độ", `${done}/${ts.length} việc`), stat("Bị nghẽn", ts.filter(t => t.status === "blocked").length, ts.some(t => t.status === "blocked"))));
   v.append(taskListSection(id));
   const fb = el("div"), tb = el("div");
   filesInto(fb, "project_id", id); timelineInto(tb, "project", id);
