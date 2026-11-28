@@ -178,6 +178,15 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 .dash .gl{width:100%;height:1px;background:var(--line)}.dash .gbar{display:block;width:26px;border-radius:5px}.dash .gbar.q{opacity:.5}
 .dash .gv{font-size:11px;color:var(--text);white-space:nowrap}.dash .gn{display:block;text-align:center;font-size:12px;color:var(--mute);margin-top:6px}.dash .gnote{display:block;color:var(--mute);font-size:11px;margin-top:8px}
 .dash .lgd2{display:flex;gap:12px;font-size:11px;font-weight:400;color:var(--mute)}.dash .lgd2 s{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;background:#005a50;text-decoration:none}.dash .lgd2 s.q{opacity:.5}
+.dash{--tb:#185FA5;--tp:#534AB7;--ta:#854F0B}
+@media(prefers-color-scheme:dark){.dash{--tb:#85B7EB;--tp:#AFA9EC;--ta:#FAC775}}
+.dash .c.t-green{background:rgba(29,158,117,.16);border-color:rgba(29,158,117,.34)}.dash .c.t-orange{background:rgba(233,91,43,.11);border-color:rgba(233,91,43,.28)}
+.dash .c.t-blue{background:rgba(55,138,221,.12);border-color:rgba(55,138,221,.28)}.dash .c.t-amber{background:rgba(239,159,39,.15);border-color:rgba(239,159,39,.32)}
+.dash .c.t-purple{background:rgba(127,119,221,.13);border-color:rgba(127,119,221,.30)}.dash .c.t-gray{background:var(--card)}
+.dash .t-green h3,.dash .kpi.t-green b,.dash .pipe.t-green b,.dash .debt.t-green b{color:var(--accent)}
+.dash .t-orange h3,.dash .kpi.t-orange b,.dash .debt.t-orange b{color:#e95b2b}.dash .t-blue h3,.dash .kpi.t-blue b,.dash .pipe.t-blue b{color:var(--tb)}
+.dash .t-amber h3,.dash .kpi.t-amber b,.dash .pipe.t-amber b{color:var(--ta)}.dash .t-purple h3,.dash .kpi.t-purple b{color:var(--tp)}
+.dash .c.t-green .ic,.dash .c.t-orange .ic{background:rgba(255,255,255,.55)}
 .dash .pills{display:flex;gap:10px;flex-wrap:wrap}.dash .pill{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;min-width:96px}.dash .pill.hot{background:#e95b2b}.dash .pill small{display:block;font-size:11px;opacity:.85}.dash .pill b{font-size:22px;font-weight:500}
 .dash .c{background:var(--card,#fff);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
 .dash .c h3{font-size:14px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}.dash .c h3 a{font-size:12px;font-weight:400;color:var(--accent)}
@@ -663,7 +672,7 @@ function growthChart(title, items, c) {
     const t = el("small", {class: "gv", textContent: txt});
     return el("div", {class: "gcol", title: `${lab}: ${txt}  (${fdate(r.from)} – ${fdate(r.to)})`}, el("div", {class: "gh"}, ...(up ? [t, bar] : [])), el("div", {class: "gl"}), el("div", {class: "gh gd"}, ...(up ? [] : [bar, t])));
   };
-  return el("div", {class: "c gc", role: "img", "aria-label": title}, el("h3", {}, title, el("span", {class: "lgd2"}, el("span", {}, el("s", {class: "gbar m"}), "so với tháng trước"), el("span", {}, el("s", {class: "gbar q"}), "so với quý trước"))),
+  return el("div", {class: "c gc t-green", role: "img", "aria-label": title}, el("h3", {}, title, el("span", {class: "lgd2"}, el("span", {}, el("s", {class: "gbar m"}), "so với tháng trước"), el("span", {}, el("s", {class: "gbar q"}), "so với quý trước"))),
     el("div", {class: "gwrap"}, ...items.map(([l, cur, get, good]) => el("div", {class: "ggrp"}, el("div", {class: "gcols"}, col(cur, get(c.m1), good, "m", "tháng trước", c.m1), col(cur, get(c.q1), good, "q", "quý trước", c.q1)), el("small", {class: "gn", textContent: l})))),
     el("small", {class: "gnote", textContent: "Cột xanh: tốt hơn kỳ so sánh. Cột cam: kém hơn (với chi phí thì tăng là kém). Tối đa hiển thị ±100%."}));
 }
@@ -714,7 +723,7 @@ async function dashboard() {
     const pl = (k, f) => entries.filter(e => e.kind === k && e.status === "planned" && (!f || f(e)));
     const sum = arr => arr.reduce((a, e) => a + e.amount, 0);
     const rcv = pl("income"), pay = pl("expense"), rcvLate = pl("income", finLate), payLate = pl("expense", finLate);
-    const debt = (ic, label, all, lt, cls) => el("div", {class: "c debt " + cls}, el("span", {class: "ic", "aria-hidden": "true", textContent: ic}),
+    const debt = (ic, label, all, lt, cls) => el("div", {class: "c debt t-" + (cls === "in" ? "green" : "orange") + " " + cls}, el("span", {class: "ic", "aria-hidden": "true", textContent: ic}),
       el("div", {}, el("small", {textContent: label}), el("b", {textContent: short(sum(all))}), el("small", {class: lt.length ? "bad" : "", textContent: lt.length ? `Quá hạn ${short(sum(lt))} (${lt.length} khoản)` : `${all.length} khoản, chưa có khoản quá hạn`})));
     v.append(el("div", {class: "g2"}, debt("↙", "Công nợ phải thu", rcv, rcvLate, "in"), debt("↗", "Công nợ phải chi", pay, payLate, "out")));
   }
@@ -723,21 +732,21 @@ async function dashboard() {
   const inProj = (p, r = pr) => !r || ((p.start_date || dayOf(p.created_at)) <= r.to && (p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31")) >= r.from);
   const projN = r => projects.filter(p => inProj(p, r)).length, doneN = r => tasks.filter(t => t.status === "done" && tsR(t.completed_at, r) && (!staff || t.assignee_id === me.id)).length;
   const hoursN = r => sheets.filter(x => inR(x.work_date, r)).reduce((a, x) => a + x.hours, 0), newN = r => mineOnly(tasks).filter(t => tsR(t.created_at, r)).length;
-  const kpi = (l, n, hot, go, cmp) => el("div", {class: "c kpi" + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
-  v.append(el("div", {class: "g3"}, [["Dự án trong kỳ", projN(pr), projN, "#/projects", short0], ["Task hoàn thành", doneN(pr), doneN, "#/tasks", short0], ["Task mới tạo", newN(pr), newN, "#/tasks", short0], ["Giờ làm", hrs(hoursN(pr)), hoursN, "#/timesheets", hrs]]
-    .map(([l, n, f, go, fmt]) => kpi(l, n, false, () => location.hash = go, cmpRow(typeof n === "number" ? n : hoursN(pr), f, pc, true, fmt)))));
+  const kpi = (l, n, hot, go, cmp, tone = "gray") => el("div", {class: "c kpi t-" + (hot && n ? "orange" : tone) + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
+  v.append(el("div", {class: "g3"}, [["Dự án trong kỳ", projN(pr), projN, "#/projects", short0, "green"], ["Task hoàn thành", doneN(pr), doneN, "#/tasks", short0, "blue"], ["Task mới tạo", newN(pr), newN, "#/tasks", short0, "purple"], ["Giờ làm", hrs(hoursN(pr)), hoursN, "#/timesheets", hrs, "amber"]]
+    .map(([l, n, f, go, fmt, tone]) => kpi(l, n, false, () => location.hash = go, cmpRow(typeof n === "number" ? n : hoursN(pr), f, pc, true, fmt), tone))));
   v.append(growthChart("Mức độ tăng trưởng dự án và công việc", [["Dự án", projN(pr), projN, true], ["Task hoàn thành", doneN(pr), doneN, true], ["Task mới tạo", newN(pr), newN, true], ["Giờ làm", hoursN(pr), hoursN, true]], pc));
   if (!pr) v.append(el("div", {class: "caption", textContent: "Chọn kỳ theo tháng, quý hoặc năm để xem so sánh với tháng trước và quý trước."}));
   v.append(el("div", {class: "caption", textContent: "Hiện tại"}));
-  v.append(el("div", {class: "g3"}, kpi("Dự án đang chạy", active.length, false, () => location.hash = "#/projects"), kpi("Task đang mở", mineOnly(open).length, false, () => location.hash = "#/tasks"),
-    kpi("Trễ hạn + nghẽn", mineOnly(late).length + mineOnly(blocked.filter(t => !overdue(t))).length, true, () => location.hash = "#/tasks")));
+  v.append(el("div", {class: "g3"}, kpi("Dự án đang chạy", active.length, false, () => location.hash = "#/projects", "", "green"), kpi("Task đang mở", mineOnly(open).length, false, () => location.hash = "#/tasks", "", "blue"),
+    kpi("Trễ hạn + nghẽn", mineOnly(late).length + mineOnly(blocked.filter(t => !overdue(t))).length, true, () => location.hash = "#/tasks", "", "orange")));
   // --- pipeline
   const ring = (n, total, color, bg) => { const r = 22, c = 2 * Math.PI * r, f = total ? n / total * c : 0;
     return `<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><g transform="rotate(-90 28 28)" fill="none" stroke-width="7"><circle cx="28" cy="28" r="${r}" stroke="${bg}"/><circle cx="28" cy="28" r="${r}" stroke="${color}" stroke-linecap="round" stroke-dasharray="${f.toFixed(1)} ${c.toFixed(1)}"/></g></svg>`; };
   const cnt = k => projects.filter(p => (p.deal_status || "won") === k && inProj(p)), allP = projects.filter(p => inProj(p)).length;
-  v.append(el("div", {class: "g3"}, ...[["won", "#005a50", "#E1F5EE"], ["unsure", "#EF9F27", "#FAEEDA"], ["waiting", "#378ADD", "#E6F1FB"]].map(([k, col, bg]) => {
+  v.append(el("div", {class: "g3"}, ...[["won", "#005a50", "#E1F5EE", "green"], ["unsure", "#EF9F27", "#FAEEDA", "amber"], ["waiting", "#378ADD", "#E6F1FB", "blue"]].map(([k, col, bg, tone]) => {
     const arr = cnt(k), val = arr.reduce((a, p) => a + (p.budget || 0), 0), ringEl = el("span", {class: "ring"}); ringEl.innerHTML = ring(arr.length, allP, col, bg);
-    return el("div", {class: "c pipe", onclick: () => location.hash = "#/projects"}, ringEl, el("div", {}, el("small", {textContent: DEAL[k]}), el("b", {textContent: arr.length + " dự án"}), staff ? "" : el("small", {textContent: short(val)}),
+    return el("div", {class: "c pipe t-" + tone, onclick: () => location.hash = "#/projects"}, ringEl, el("div", {}, el("small", {textContent: DEAL[k]}), el("b", {textContent: arr.length + " dự án"}), staff ? "" : el("small", {textContent: short(val)}),
       cmpRow(arr.length, r => projects.filter(p => (p.deal_status || "won") === k && inProj(p, r)).length, pc)));
   })));
   // --- việc hôm nay + sắp đến hạn
@@ -746,13 +755,13 @@ async function dashboard() {
     el("span", {class: "chip" + (overdue(t) ? " red" : ""), textContent: t.due_date ? (t.due_date === td ? "Hôm nay" : fdate(t.due_date).slice(0, 5)) : "—"}));
   const lst = (arr, empty) => arr.length ? arr : [el("div", {class: "empty", textContent: empty})];
   v.append(el("div", {class: "g2"},
-    el("div", {class: "c"}, el("h3", {}, "Tasklist hôm nay ", el("a", {href: "#/tasks", textContent: "Bảng task ›"})), ...lst(todayList.slice(0, 8).map(trow), "Hôm nay chưa có việc nào đến hạn hoặc bắt đầu.")),
-    el("div", {class: "c"}, el("h3", {}, "Sắp đến hạn (7 ngày)"), ...lst(soon.slice(0, 8).map(trow), "Không có việc nào đến hạn trong 7 ngày tới."))));
+    el("div", {class: "c t-blue"}, el("h3", {}, "Tasklist hôm nay ", el("a", {href: "#/tasks", textContent: "Bảng task ›"})), ...lst(todayList.slice(0, 8).map(trow), "Hôm nay chưa có việc nào đến hạn hoặc bắt đầu.")),
+    el("div", {class: "c t-amber"}, el("h3", {}, "Sắp đến hạn (7 ngày)"), ...lst(soon.slice(0, 8).map(trow), "Không có việc nào đến hạn trong 7 ngày tới."))));
   // --- tải công việc nhân viên
   if (!staff) {
     const people = activeUsers().map(u => ({u, o: open.filter(t => t.assignee_id === u.id), b: blocked.filter(t => t.assignee_id === u.id)})).filter(x => x.o.length || x.u.role === "staff").sort((x, y) => y.o.length - x.o.length);
     const mxo = Math.max(1, ...people.map(x => x.o.length));
-    v.append(el("div", {class: "c", style: "margin-top:12px"}, el("h3", {}, "Tasklist công việc nhân viên"), ...(people.length ? people.map(x => {
+    v.append(el("div", {class: "c t-purple", style: "margin-top:12px"}, el("h3", {}, "Tasklist công việc nhân viên"), ...(people.length ? people.map(x => {
       const dt = x.o.filter(t => t.due_date === td).length, lt = x.o.filter(overdue).length;
       return el("div", {class: "r"}, dav(x.u.id), el("span", {class: "nm", textContent: x.u.name}),
         el("div", {class: "bar", title: `${x.o.length} đang mở, ${x.b.length} nghẽn`}, el("span", {style: `width:${Math.round((x.o.length - x.b.length) / mxo * 100)}%;background:#005a50`}), x.b.length ? el("span", {style: `width:${Math.round(x.b.length / mxo * 100)}%;background:#e95b2b`}) : ""),
@@ -770,7 +779,7 @@ async function dashboard() {
     projects.filter(p => p.status !== "done" && (p.deal_status || "won") === "won" && !p.scope).forEach(p => urgent.push({ic: "ti-list-details", t: `Chưa có scope: ${p.name}`, s: "PM / Account cần điền để chia việc", go: () => location.hash = "#/project/" + p.id}));
   }
   if (isAdmin()) entries.filter(finLate).sort((x, y) => x.due_date < y.due_date ? -1 : 1).forEach(e => urgent.push({ic: e.kind === "income" ? "ti-receipt" : "ti-receipt-off", t: `${e.kind === "income" ? "Thu" : "Chi"} quá hạn ${dayDiff(td, e.due_date)} ngày: ${money(e.amount)}`, s: `${e.project_id ? pname(e.project_id) : "Chung"} · ${e.category || ""}`, go: () => openEntry(e)}));
-  v.append(el("div", {class: "c", style: "margin-top:12px"}, el("h3", {}, "Việc cần xử lý gấp ", urgent.length ? el("span", {class: "chip red solid", textContent: String(urgent.length)}) : ""),
+  v.append(el("div", {class: "c t-orange", style: "margin-top:12px"}, el("h3", {}, "Việc cần xử lý gấp ", urgent.length ? el("span", {class: "chip red solid", textContent: String(urgent.length)}) : ""),
     ...(urgent.length ? urgent.slice(0, 10).map(u => el("div", {class: "r", style: "cursor:pointer", onclick: u.go}, el("span", {class: "ic hot", "aria-hidden": "true", textContent: "!"}),
       el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: u.t}), el("small", {textContent: u.s})))) : [el("div", {class: "empty", textContent: "Không có việc nào cần xử lý gấp. Tốt lắm!"})]),
     urgent.length > 10 ? el("small", {style: "color:var(--mute)", textContent: `…và ${urgent.length - 10} mục khác`}) : ""));
