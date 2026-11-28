@@ -651,6 +651,11 @@ async function uploadContract(pid, file) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || "Tải lên thất bại");
 }
+async function deleteProject(p) {
+  const n = tasks.filter(t => t.project_id === p.id).length;
+  if (!confirm(`Xoá dự án “${p.name}”?\nSẽ xoá cả ${n} task, giờ làm, file và khoản thu chi của dự án. Không thể hoàn tác.`)) return;
+  try { await api("DELETE", "projects/" + p.id); location.hash = "#/projects"; await reload(); } catch (x) { alert(x.message); }
+}
 function openProject(p, preset = {}) {
   const grp = (label, st) => ({group: label, items: clientsByStage(st)}), known = (p || preset).client_id;
   let saved = null;
@@ -690,12 +695,12 @@ async function projectsView() {
     const overlaps = p => !range || ((p.start_date || dayOf(p.created_at)) <= range.to && (p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31")) >= range.from);
     const list = projects.filter(p => (!f.value || p.status === f.value) && overlaps(p));
     box.replaceChildren(el("div", {class: "caption", textContent: range ? `Dự án có thời gian thực hiện giao với ${range.label} (${list.length})` : `Tất cả dự án (${list.length})`}),
-      tbl(["Dự án", "Khách hàng", "PM", "Loại", "Tình trạng", "Tiến độ thực hiện", "Tiến độ", "Xong trong kỳ", "Hạn", ...(me.role === "staff" ? [] : ["Tổng thu"])], list.map(p => {
+      tbl(["Dự án", "Khách hàng", "PM", "Loại", "Tình trạng", "Tiến độ thực hiện", "Tiến độ", "Xong trong kỳ", "Hạn", ...(me.role === "staff" ? [] : ["Tổng thu"]), ...(isAdmin() ? [""] : [])], list.map(p => {
       const ts = tasks.filter(t => t.project_id === p.id), done = ts.filter(t => t.status === "done").length, nb = ts.filter(t => t.status === "blocked").length;
       const doneIn = ts.filter(t => t.status === "done" && tsInPeriod(t.completed_at)).length;
       return {click: () => location.hash = "#/project/" + p.id, cells: [el("span", {}, p.name, nb ? " " : "", nb ? tag(nb + " nghẽn", "red") : ""), cname(p.client_id), p.pm_id ? uname(p.pm_id) : "—",
         p.duration_type ? DURATION[p.duration_type] : "—", tag(DEAL[p.deal_status] || "—", DEALCOLOR[p.deal_status] || ""),
-        tag(PSTATUS[p.status], PCOLOR[p.status]), progress(done, ts.length), doneIn + " task", fdate(p.end_date), ...(me.role === "staff" ? [] : [money(p.budget)])]};
+        tag(PSTATUS[p.status], PCOLOR[p.status]), progress(done, ts.length), doneIn + " task", fdate(p.end_date), ...(me.role === "staff" ? [] : [money(p.budget)]), ...(isAdmin() ? [el("button", {type: "button", class: "link", textContent: "Xoá", onclick: e => { e.stopPropagation(); deleteProject(p); }})] : [])]};
     }), me.role === "staff" ? [] : [9]));
   }
   draw();
@@ -705,7 +710,7 @@ async function projectDetail(id) {
   const p = projects.find(x => x.id === id);
   if (!p) return el("div", {}, head("Không tìm thấy dự án"), el("a", {href: "#/projects", textContent: "← Về danh sách dự án"}));
   const ts = tasks.filter(t => t.project_id === id), done = ts.filter(t => t.status === "done").length;
-  const v = el("div", {}, head(p.name, tag(PSTATUS[p.status], PCOLOR[p.status]), canEdit() && el("button", {textContent: "Sửa", onclick: () => openProject(p)}),
+  const v = el("div", {}, head(p.name, tag(PSTATUS[p.status], PCOLOR[p.status]), canEdit() && el("button", {textContent: "Sửa", onclick: () => openProject(p)}), isAdmin() && el("button", {class: "danger", textContent: "Xoá dự án", onclick: () => deleteProject(p)}),
     canEdit() && el("button", {class: "primary", textContent: "+ Việc", onclick: () => openTask(null, {project_id: id})})));
   const info = (k, val) => el("div", {}, el("small", {textContent: k, style: "display:block;color:var(--mute)"}), val);
   const contractWarn = canEdit() && p.deal_status === "won" ? el("div", {class: "banner hidden", style: "background:var(--amberbg);color:var(--amber);border-color:var(--amber);cursor:default",
