@@ -60,6 +60,13 @@ def main():
 def run(B, env, tmp):
     adm, pm, pm2, st, st2 = (client(B) for _ in range(5))
     today = date.today(); iso = lambda d: d.isoformat()
+    base = None  # khách nền, tạo sau khi đăng ký tài khoản
+    SCOPE = "Thiết kế bộ nhận diện, website và nội dung truyền thông ra mắt"
+    def proj(c, **kw):
+        d = {"name": "Dự án thử", "client_id": base["id"], "pm_id": 2, "start_date": "2026-01-01", "end_date": "2026-12-31",
+             "duration_type": "short", "deal_status": "won", "budget": 1_000_000, "scope": SCOPE}
+        d.update(kw)
+        return c("POST", "projects", d)
 
     print("Đăng ký và vai trò")
     check("đăng ký sai mã công ty bị từ chối", client(B)("POST", "signup", {"name": "X", "email": "x@x.vn", "password": "matkhau123", "code": "sai"})[0] == 403)
@@ -73,9 +80,10 @@ def run(B, env, tmp):
     check("không thể hạ admin cuối cùng", adm("PATCH", "users/1", {"role": "staff"})[0] == 400)
     check("nhân viên không thấy giá giờ công/email người khác", "hourly_cost" not in st("GET", "users")[1][0])
 
+    base = adm("POST", "clients", {"name": "Khách nền", "stage": "won"})[1]
     print("Phân quyền")
-    _, p1, _ = pm("POST", "projects", {"name": "Web A", "budget": 100_000_000, "end_date": iso(today + timedelta(days=30)), "pm_id": 2})
-    _, p0, _ = adm("POST", "projects", {"name": "Không PM"})
+    _, p1, _ = proj(pm, name="Web A", budget=100_000_000, end_date=iso(today + timedelta(days=30)), start_date=iso(today - timedelta(days=10)))
+    _, p0, _ = proj(adm, name="Do Giám đốc làm PM", pm_id=1, budget=5_000_000)
     check("nhân viên không tạo được dự án", st("POST", "projects", {"name": "x"})[0] == 403)
     check("nhân viên không đọc được tài chính", st("GET", "finance")[0] == 403 and st("GET", "finance/summary")[0] == 403)
     check("PM không đọc được tài chính", pm("GET", "finance")[0] == 403)
@@ -96,7 +104,7 @@ def run(B, env, tmp):
     check("từ chối cần lý do", pm("POST", f"tasks/{prop['id']}/reject", {})[0] == 400)
     check("PM của dự án duyệt được", pm("POST", f"tasks/{prop['id']}/approve", {})[1]["approval"] == "approved")
     _, prop0, _ = st("POST", "tasks", {"project_id": p0["id"], "title": "Dự án chưa có PM"})
-    check("dự án chưa có PM: PM không duyệt, Giám đốc duyệt", pm("POST", f"tasks/{prop0['id']}/approve", {})[0] == 403 and adm("POST", f"tasks/{prop0['id']}/approve", {})[0] == 200)
+    check("dự án do Giám đốc làm PM: PM khác không duyệt, Giám đốc duyệt", pm("POST", f"tasks/{prop0['id']}/approve", {})[0] == 403 and adm("POST", f"tasks/{prop0['id']}/approve", {})[0] == 200)
 
     print("Khách hàng / pipeline")
     _, c1, _ = adm("POST", "clients", {"name": "Công ty A", "email": "a@a.vn", "phone": "0901 234 567"})
@@ -105,10 +113,10 @@ def run(B, env, tmp):
     check("chống trùng tên/email/điện thoại", all(adm("POST", "clients", b)[0] == 409 for b in ({"name": "công ty a"}, {"name": "B", "email": "A@a.vn"}, {"name": "C", "phone": "0901234567"})))
     code, imp, _ = adm("POST", "clients/import", {"csv": "Tên,Email,Giá trị dự kiến\nCông ty D,d@d.vn,20.000.000\nCông ty A,,\n,x@x.vn,\nE,e@e.vn,abc\n"})
     check("nhập CSV: thêm 1, bỏ qua 3 dòng lỗi/trùng", imp["added"] == 1 and len(imp["skipped"]) == 3, str(imp))
-    check("nhân viên chỉ thấy tên khách đã chốt", st("GET", "clients")[1] == [])
-    _, pcl, _ = adm("POST", "projects", {"name": "Dự án cho khách chưa chốt", "client_id": c1["id"]})
+    check("nhân viên chỉ thấy tên khách đã chốt hoặc có dự án", st("GET", "clients")[1] == [{"id": base["id"], "name": "Khách nền"}])
+    _, pcl, _ = proj(adm, name="Dự án cho khách chưa chốt", client_id=c1["id"], deal_status="unsure")
     check("dự án gắn được với khách chưa chốt", pcl["client_id"] == c1["id"])
-    check("nhân viên thấy tên khách có dự án nhưng không lộ dữ liệu pipeline", st("GET", "clients")[1] == [{"id": c1["id"], "name": "Công ty A"}])
+    check("nhân viên thấy tên khách có dự án nhưng không lộ dữ liệu pipeline", st("GET", "clients")[1] == [{"id": c1["id"], "name": "Công ty A"}, {"id": base["id"], "name": "Khách nền"}])
 
     print("Tài chính tự động")
     rows = lambda pid: [r for r in adm("GET", "finance")[1] if r["project_id"] == pid and r["source"] == "contract"]
@@ -173,7 +181,7 @@ def run(B, env, tmp):
     check("giới hạn đăng nhập sai (429 sau 8 lần)", codes[:8] == [401] * 8 and codes[8:] == [429, 429], str(codes))
     check("đổi mật khẩu: sai mật khẩu cũ bị từ chối", adm("POST", "me/password", {"old": "sai", "new": "matkhaumoi1"})[0] == 403)
     check("đổi mật khẩu đúng", adm("POST", "me/password", {"old": "matkhau123", "new": "matkhaumoi1"})[0] == 200)
-    _, pj, _ = adm("POST", "projects", {"name": "Khoá"})
+    _, pj, _ = proj(adm, name="Khoá")
     adm("PATCH", f"projects/{pj['id']}", {"name": "Khoá 2", "_ver": pj["updated_at"]})
     check("sửa trên bản cũ bị báo xung đột 409", adm("PATCH", f"projects/{pj['id']}", {"name": "Khoá 3", "_ver": pj["updated_at"]})[0] == 409)
     check("id số quá lớn trả 404, không lỗi 500", adm("PATCH", "tasks/99999999999999999999", {})[0] == 404)
@@ -201,7 +209,7 @@ def run(B, env, tmp):
     check("tên hiển thị rỗng bị từ chối", st("POST", "me/profile", {"name": ""})[0] == 400)
 
     print("Lọc theo kỳ (tháng, quý, năm)")
-    _, pp, _ = adm("POST", "projects", {"name": "Dự án thử kỳ"})
+    _, pp, _ = proj(adm, name="Dự án thử kỳ", deal_status="unsure")
     F = lambda **k: adm("POST", "finance", {"project_id": pp["id"], **k})
     F(kind="income", amount=10_000_000, status="paid", entry_date="2026-01-15")
     F(kind="income", amount=20_000_000, status="paid", entry_date="2026-05-20")
@@ -260,6 +268,42 @@ def run(B, env, tmp):
     check("đổi người thực hiện ngay trên task (và bỏ giao)", adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": 4})[1]["assignee_id"] == 4 and adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": None})[1]["assignee_id"] is None)
     check("nhân viên không đổi được người thực hiện hay loại hình của task được giao", st("PATCH", f"tasks/{ts1['id']}", {"assignee_id": 1, "task_type": "photo"})[1]["assignee_id"] == 4)
     check("nhân viên đề xuất task được chọn loại hình", st("POST", "tasks", {"project_id": pp["id"], "title": "Đề xuất quay phim", "task_type": "video_shoot"})[1]["task_type"] == "video_shoot")
+
+    print("Quy trình tạo dự án")
+    full = {"name": "Dự án đủ thông tin", "client_id": base["id"], "pm_id": 2, "start_date": "2026-03-01", "end_date": "2026-09-30",
+            "duration_type": "long", "deal_status": "won", "budget": 60_000_000, "scope": SCOPE, "scope_types": "video_edit,content"}
+    for key, label in (("client_id", "khách hàng"), ("pm_id", "PM/Account"), ("start_date", "ngày bắt đầu"), ("end_date", "ngày kết thúc"),
+                       ("duration_type", "loại dự án"), ("scope", "Scope of work"), ("budget", "tổng thu")):
+        body = {k: v for k, v in full.items() if k != key}
+        code, res, _ = adm("POST", "projects", body)
+        check(f"thiếu {label} thì không tạo được dự án", code == 400 and label in res.get("error", ""), str(res))
+    check("tổng thu bằng 0 bị từ chối", adm("POST", "projects", {**full, "budget": 0})[0] == 400)
+    check("timeline sai (kết thúc trước bắt đầu) bị từ chối", adm("POST", "projects", {**full, "start_date": "2026-10-01", "end_date": "2026-09-01"})[0] == 400)
+    check("Scope of work quá ngắn bị từ chối", adm("POST", "projects", {**full, "scope": "làm web"})[0] == 400)
+    check("loại hình trong scope không hợp lệ bị từ chối", adm("POST", "projects", {**full, "scope_types": "content,khac"})[0] == 400)
+    check("loại dự án và tình trạng chốt không hợp lệ bị từ chối", adm("POST", "projects", {**full, "duration_type": "x"})[0] == 400 and adm("POST", "projects", {**full, "deal_status": "x"})[0] == 400)
+    _, nw, _ = adm("POST", "projects", full)
+    check("tạo dự án đủ thông tin; loại hình scope được sắp theo thứ tự chuẩn", nw["duration_type"] == "long" and nw["deal_status"] == "won" and nw["scope_types"] == "content,video_edit")
+    check("PATCH không được xoá trống trường bắt buộc", all(adm("PATCH", f"projects/{nw['id']}", {k: ""})[0] == 400 for k in ("scope", "client_id", "end_date")))
+    crows = lambda pid: [r for r in adm("GET", "finance")[1] if r["project_id"] == pid and r["source"] == "contract"]
+    check("dự án Đã chốt: tự sinh khoản thu dự kiến theo tổng thu", len(crows(nw["id"])) == 1 and crows(nw["id"])[0]["amount"] == 60_000_000)
+    _, un, _ = adm("POST", "projects", {**full, "name": "Chưa chốt", "deal_status": "waiting"})
+    check("dự án chưa chốt / đợi phản hồi: chưa sinh khoản thu dự kiến", crows(un["id"]) == [])
+    adm("PATCH", f"projects/{un['id']}", {"deal_status": "won"})
+    check("chuyển sang Đã chốt: sinh khoản thu dự kiến", len(crows(un["id"])) == 1 and crows(un["id"])[0]["amount"] == 60_000_000)
+    adm("PATCH", f"finance/{crows(un['id'])[0]['id']}", {"status": "paid", "entry_date": iso(today)})
+    adm("PATCH", f"projects/{un['id']}", {"deal_status": "waiting"})
+    check("rời khỏi Đã chốt: bỏ khoản dự kiến chưa thu, giữ khoản đã thu", [r["status"] for r in crows(un["id"])] == ["paid"])
+    ct = adm("POST", f"files?project_id={nw['id']}&kind=contract&name=hop-dong-bi-mat.pdf", raw=b"%PDF contract")
+    check("Admin đính kèm hợp đồng cho dự án", ct[0] == 201 and ct[1]["kind"] == "contract")
+    check("PM đính kèm được hợp đồng", pm("POST", f"files?project_id={nw['id']}&kind=contract&name=pm.pdf", raw=b"%PDF x")[0] == 201)
+    check("nhân viên không đính kèm được hợp đồng", st("POST", f"files?project_id={nw['id']}&kind=contract&name=x.pdf", raw=b"%PDF x")[0] == 403)
+    check("hợp đồng không gắn được vào task", adm("POST", f"files?task_id={t['id']}&kind=contract&name=x.pdf", raw=b"%PDF x")[0] == 403)
+    check("Admin thấy file hợp đồng, nhân viên không thấy trong danh sách", any(f["kind"] == "contract" for f in adm("GET", f"files?project_id={nw['id']}")[1]) and not any(f["kind"] == "contract" for f in st("GET", f"files?project_id={nw['id']}")[1]))
+    check("nhân viên không tải được file hợp đồng (404)", st("GET", f"files/{ct[1]['id']}")[0] == 404 and adm("GET", f"files/{ct[1]['id']}")[0] == 200)
+    tl = json.dumps(st("GET", f"activity?entity=project&id={nw['id']}")[1], ensure_ascii=False)
+    check("dòng thời gian cho nhân viên không lộ tên file hợp đồng", "hop-dong-bi-mat" not in tl and "contract" in tl)
+    check("nhân viên không thấy tổng thu của dự án", all(r["budget"] == 0 for r in st("GET", "projects")[1]) and any(r["budget"] > 0 for r in adm("GET", "projects")[1]))
 
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")

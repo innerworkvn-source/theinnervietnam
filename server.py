@@ -83,7 +83,9 @@ def init_db():
           pm_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
           status TEXT NOT NULL DEFAULT 'active', budget REAL NOT NULL DEFAULT 0,
           start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '',
-          description TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL, updated_at REAL NOT NULL);
+          description TEXT NOT NULL DEFAULT '', duration_type TEXT NOT NULL DEFAULT '',
+          deal_status TEXT NOT NULL DEFAULT 'won', scope TEXT NOT NULL DEFAULT '', scope_types TEXT NOT NULL DEFAULT '',
+          created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS tasks(
           id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
           title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
@@ -104,7 +106,7 @@ def init_db():
           id INTEGER PRIMARY KEY, task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
           project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, filename TEXT NOT NULL,
           stored TEXT NOT NULL, size INTEGER NOT NULL, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-          created_at REAL NOT NULL);
+          created_at REAL NOT NULL, kind TEXT NOT NULL DEFAULT 'file');
         CREATE TABLE IF NOT EXISTS activity(
           id INTEGER PRIMARY KEY, entity TEXT NOT NULL, entity_id INTEGER NOT NULL, project_id INTEGER,
           user_id INTEGER, action TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}',
@@ -168,6 +170,13 @@ def init_db():
                          ("reject_reason", "TEXT NOT NULL DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
+        pcols = {r["name"] for r in c.execute("PRAGMA table_info(projects)")}
+        for col, ddl in (("duration_type", "TEXT NOT NULL DEFAULT ''"), ("deal_status", "TEXT NOT NULL DEFAULT 'won'"),
+                         ("scope", "TEXT NOT NULL DEFAULT ''"), ("scope_types", "TEXT NOT NULL DEFAULT ''")):
+            if col not in pcols:
+                c.execute(f"ALTER TABLE projects ADD COLUMN {col} {ddl}")  # dự án cũ coi như đã chốt
+        if "kind" not in {r["name"] for r in c.execute("PRAGMA table_info(attachments)")}:
+            c.execute("ALTER TABLE attachments ADD COLUMN kind TEXT NOT NULL DEFAULT 'file'")
         if "start_date" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN start_date TEXT NOT NULL DEFAULT ''")
         if "task_type" not in have:
@@ -214,7 +223,9 @@ T = {
     "projects": {"w": ("admin", "pm"), "order": "name", "f": {
         "name": txt(160, True), "client_id": fk("clients"), "pm_id": fk("users"),
         "status": enum(("planning", "active", "paused", "done")), "budget": num(),
-        "start_date": dt(), "end_date": dt(), "description": txt(2000)}},
+        "start_date": dt(), "end_date": dt(), "description": txt(2000),
+        "duration_type": enum(("", "short", "long")), "deal_status": enum(("won", "unsure", "waiting")),
+        "scope": txt(5000), "scope_types": txt(200)}},
     "tasks": {"w": ("admin", "pm"), "order": "updated_at DESC", "f": {
         "project_id": fk("projects", True), "title": txt(200, True), "description": txt(2000),
         "assignee_id": fk("users"), "status": enum(("todo", "doing", "blocked", "done")),
@@ -1087,7 +1098,12 @@ class H(BaseHTTPRequestHandler):
     def sync_contract(self, c, me, new, old):
         """Giữ các khoản thu theo hợp đồng khớp với giá trị hợp đồng; chốt/mở lại số liệu khi đổi trạng thái dự án."""
         pid, budget = new["id"], round(new["budget"])
-        if old is None or round(old["budget"]) != budget:
+        won = new["deal_status"] == "won"
+        was_won = old is not None and old["deal_status"] == "won"
+        if not won and was_won:  # chuyển khỏi "Đã chốt": bỏ các khoản thu dự kiến chưa thu (khoản đã thu vẫn giữ)
+            c.execute("DELETE FROM finance WHERE project_id=? AND source='contract' AND status='planned'", (pid,))
+            self.log(c, me, "finance", pid, "schedule", new["name"], {"project_id": pid, "reason": "Dự án chưa còn ở trạng thái Đã chốt: bỏ khoản thu dự kiến"})
+        if won and (old is None or round(old["budget"]) != budget or not was_won):
             cur = self._contract_rows(c, pid)
             total = round(sum(r["amount"] for r in cur))
             if not cur:
@@ -1278,11 +1294,12 @@ class H(BaseHTTPRequestHandler):
                 q, args = q + " WHERE user_id=?", (me["id"],)
             if tbl == "tasks" and role == "staff":
                 q, args = q + " WHERE approval='approved' OR created_by=?", (me["id"],)
+            hide_money = tbl == "projects" and role == "staff"
             if tbl == "events":
                 q, args = q + " WHERE owner_id=?", (me["id"],)
             with db() as c:
                 rows = c.execute(f"{q} ORDER BY {T[tbl]['order']}", args).fetchall()
-            return self.send_json([dict(r) for r in rows])
+            return self.send_json([{**dict(r), "budget": 0} if hide_money else dict(r) for r in rows])
 
         now = time.time()
         if method == "POST" and len(p) == 1:
@@ -1302,6 +1319,8 @@ class H(BaseHTTPRequestHandler):
                 if tbl == "events":
                     self.event_rules(v, None)
                     v["owner_id"] = me["id"]
+                if tbl == "projects":
+                    self.project_rules(v, None)
                 if tbl == "clients":
                     if not v.get("owner_id"):
                         v["owner_id"] = me["id"]
@@ -1384,6 +1403,8 @@ class H(BaseHTTPRequestHandler):
                     self.client_rules(c, v, dict(r), rid)
                 if tbl == "events":
                     self.event_rules(v, dict(r))
+                if tbl == "projects":
+                    self.project_rules(v, dict(r))
                 if tbl == "tasks":
                     self.task_blocked(v, dict(r), now)
                     if resubmit:
@@ -1482,13 +1503,19 @@ class H(BaseHTTPRequestHandler):
                 self.task_visible(c, me, int(tid))
                 rows = c.execute("SELECT * FROM attachments WHERE task_id=? ORDER BY id DESC", (int(tid),)).fetchall()
             elif pid.isdigit():
-                rows = c.execute("SELECT * FROM attachments WHERE project_id=? ORDER BY id DESC", (int(pid),)).fetchall()
+                rows = c.execute("SELECT * FROM attachments WHERE project_id=? AND (kind!='contract' OR ?) ORDER BY id DESC",
+                                 (int(pid), 1 if me["role"] in ("admin", "pm") else 0)).fetchall()
             else:
                 raise Err(400, "Thiếu task_id hoặc project_id")
-        return self.send_json([{k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at")} for r in rows])
+        return self.send_json([{k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at", "kind")} for r in rows])
 
     def upload(self, me):
         tid, pid = self.qs("task_id"), self.qs("project_id")
+        kind = self.qs("kind") or "file"
+        if kind not in ("file", "contract"):
+            raise Err(400, "kind không hợp lệ")
+        if kind == "contract" and (tid or me["role"] not in ("admin", "pm")):
+            raise Err(403, "Chỉ Admin hoặc PM được đính kèm hợp đồng cho dự án")
         n = self.clen()
         if n > MAX_FILE:
             left = min(n, 3 * MAX_FILE)  # đọc bỏ bớt để client nhận được thông báo lỗi
@@ -1516,19 +1543,22 @@ class H(BaseHTTPRequestHandler):
                 label, project_id, entity, eid = pr["name"], int(pid), "project", int(pid)
             (UPLOADS / stored).write_bytes(data)
             try:
-                cur = c.execute("INSERT INTO attachments(task_id,project_id,filename,stored,size,user_id,created_at) "
-                                "VALUES(?,?,?,?,?,?,?)", (int(tid) if tid else None, int(pid) if pid else None,
-                                                          name, stored, n, me["id"], time.time()))
-                self.log(c, me, entity, eid, "attach", label, {"filename": name, "size": n}, project_id)
+                cur = c.execute("INSERT INTO attachments(task_id,project_id,filename,stored,size,user_id,created_at,kind) "
+                                "VALUES(?,?,?,?,?,?,?,?)", (int(tid) if tid else None, int(pid) if pid else None,
+                                                            name, stored, n, me["id"], time.time(), kind))
+                if kind == "contract":  # không ghi tên file hợp đồng vào dòng thời gian mà nhân viên đọc được
+                    self.log(c, me, entity, eid, "contract", label, {}, project_id)
+                else:
+                    self.log(c, me, entity, eid, "attach", label, {"filename": name, "size": n}, project_id)
             except BaseException:
                 (UPLOADS / stored).unlink(missing_ok=True)
                 raise
             r = c.execute("SELECT * FROM attachments WHERE id=?", (cur.lastrowid,)).fetchone()
-        return self.send_json({k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at")}, 201)
+        return self.send_json({k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at", "kind")}, 201)
 
     def file_row(self, c, me, fid):
         r = c.execute("SELECT * FROM attachments WHERE id=?", (fid,)).fetchone()
-        if not r:
+        if not r or (r["kind"] == "contract" and me["role"] not in ("admin", "pm")):
             raise Err(404, "Không tìm thấy file")
         if r["task_id"]:
             self.task_visible(c, me, r["task_id"])
@@ -1587,6 +1617,37 @@ class H(BaseHTTPRequestHandler):
                     q += " AND id<?"; args.append(int(self.qs("before")))
                 rows = c.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
         return self.send_json([dict(r, detail=json.loads(r["detail"])) for r in rows])
+
+    WORK_TYPES = ("content", "design", "video_shoot", "video_edit", "photo")
+    REQUIRED_PROJECT = (("client_id", "khách hàng"), ("pm_id", "PM/Account phụ trách"), ("start_date", "ngày bắt đầu"),
+                        ("end_date", "ngày kết thúc"), ("duration_type", "loại dự án (ngắn hạn/dài hạn)"), ("scope", "Scope of work"))
+
+    @staticmethod
+    def project_rules(v, old):
+        """Quy trình tạo dự án: bắt buộc khách hàng, PM, timeline, loại dự án, tổng thu, Scope of work."""
+        create = old is None
+        m = {**(dict(old) if old else {}), **v}
+        if create:
+            miss = [label for k, label in H.REQUIRED_PROJECT if not m.get(k)]
+            if not m.get("budget") or m["budget"] <= 0:
+                miss.append("tổng thu của dự án")
+            if miss:
+                raise Err(400, "Thiếu thông tin bắt buộc: " + ", ".join(miss))
+        else:
+            for k, label in H.REQUIRED_PROJECT:
+                if k in v and not v[k]:
+                    raise Err(400, f"{label[0].upper() + label[1:]} không được để trống")
+            if "budget" in v and v["budget"] <= 0:
+                raise Err(400, "Tổng thu của dự án phải lớn hơn 0")
+        if m.get("start_date") and m.get("end_date") and m["start_date"] > m["end_date"]:
+            raise Err(400, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc")
+        if "scope" in v and len(v["scope"].strip()) < 20:
+            raise Err(400, "Scope of work cần mô tả rõ các hạng mục (ít nhất 20 ký tự) để phân việc cho nhân viên")
+        if "scope_types" in v:
+            items = [x for x in v["scope_types"].split(",") if x]
+            if any(x not in H.WORK_TYPES for x in items):
+                raise Err(400, "Loại hình công việc trong scope không hợp lệ")
+            v["scope_types"] = ",".join(x for x in H.WORK_TYPES if x in items)
 
     @staticmethod
     def event_rules(v, old):
