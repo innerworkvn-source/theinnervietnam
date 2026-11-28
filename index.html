@@ -159,6 +159,28 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{padding:12px 14px}.stat b{font-size:20px}.stat b .unit{font-size:12px}
 .board{grid-auto-flow:column;grid-template-columns:none!important;grid-auto-columns:82%;scroll-snap-type:x mandatory;border-radius:24px;padding:12px}.col{scroll-snap-align:start}
 .top input,.top select{width:100%!important}.period{width:100%}.period select{width:auto!important;flex:1 1 30%}.gridtable .sticky{min-width:210px;max-width:230px}.tcell .title{max-width:120px}.tasklist .tools input,.tasklist .tools select{width:100%!important}.inline-add{width:200px}.kv{grid-template-columns:100px 1fr}.week{grid-template-columns:1fr}}
+
+.dash .hero{background:var(--brand);color:#fff;border-radius:24px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.dash .hl{flex:1;min-width:240px}.dash .cap{font-size:12px;opacity:.8}
+.dash .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:4px}.dash .big span:first-child{font-size:34px;font-weight:500;line-height:1.2}.dash .big .u{font-size:13px;opacity:.8}
+.dash .tc{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;opacity:.9;margin-top:4px}.dash .tc b{font-weight:500}
+.dash .mini{display:flex;gap:10px;align-items:flex-end;height:70px;margin-top:12px;max-width:340px}.dash .mc{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%}
+.dash .bb{flex:1;width:100%;display:flex;align-items:flex-end;gap:2px}.dash .bb i{flex:1;border-radius:3px 3px 0 0;display:block}.dash .bb .t{background:#fff}.dash .bb .c{background:#e95b2b}.dash .mc small{font-size:10px;opacity:.75}
+.dash .lgd{display:flex;gap:12px;font-size:11px;opacity:.85;margin-top:6px}.dash .lgd s{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.dash .pills{display:flex;gap:10px;flex-wrap:wrap}.dash .pill{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;min-width:96px}.dash .pill.hot{background:#e95b2b}.dash .pill small{display:block;font-size:11px;opacity:.85}.dash .pill b{font-size:22px;font-weight:500}
+.dash .c{background:var(--card,#fff);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.dash .c h3{font-size:14px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}.dash .c h3 a{font-size:12px;font-weight:400;color:var(--accent)}
+.dash .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}.dash .g2:first-of-type{margin-top:0}
+.dash .g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:12px}
+.dash .debt{display:flex;gap:12px;align-items:center}.dash .debt small{display:block;color:var(--mute);font-size:12px}.dash .debt b{display:block;font-size:20px;font-weight:500}.dash .debt .bad{color:var(--red)}
+.dash .ic{width:34px;height:34px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:18px;background:#E1F5EE;color:var(--accent)}.dash .debt.out .ic,.dash .ic.hot{background:#FAECE7;color:#e95b2b}
+.dash .pipe{display:flex;gap:12px;align-items:center;cursor:pointer}.dash .pipe small{display:block;color:var(--mute);font-size:12px}.dash .pipe b{display:block;font-size:18px;font-weight:500}.dash .ring{display:inline-flex;flex:none}
+.dash .av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;flex:none;background:var(--line);color:var(--mute)}
+.dash .r{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px}.dash .r small{color:var(--mute);font-size:12px;display:block}.dash .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash .nm{width:96px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dash .cn{flex:none;color:var(--mute);font-size:12px;min-width:140px;text-align:right}
+.dash .bar{flex:1;height:8px;border-radius:4px;background:var(--line);display:flex;overflow:hidden;gap:2px}.dash .bar span{height:100%;border-radius:4px;display:block}
+.dash .chip{font-size:11px;padding:3px 9px;border-radius:10px;flex:none;background:var(--line);color:var(--text)}.dash .chip.red{background:#FAECE7;color:#a0360f}.dash .chip.solid{background:#e95b2b;color:#fff}
+@media(max-width:600px){.dash .cn{display:none}.dash .big span:first-child{font-size:28px}}
 </style>
 </head>
 <body>
@@ -601,37 +623,99 @@ function periodPicker() {
 }
 
 /* ---------- tổng quan ---------- */
+const dav = uid => avatar(uid ? uname(uid) : "?", 28);
+const mlabel = ym => "T" + Number(ym.slice(5));
+const short = n => Math.abs(n) >= 1e9 ? (Math.round(n / 1e8) / 10) + " tỷ" : Math.abs(n) >= 1e6 ? (Math.round(n / 1e5) / 10) + " tr" : money(n);
 async function dashboard() {
-  const open = tasks.filter(t => t.status !== "done"), blocked = tasks.filter(t => t.status === "blocked");
-  const late = open.filter(overdue), mine = open.filter(t => t.assignee_id === me.id).sort((a, b) => (a.due_date || "9") < (b.due_date || "9") ? -1 : 1);
+  const open = tasks.filter(t => t.status !== "done"), blocked = tasks.filter(t => t.status === "blocked"), staff = me.role === "staff";
+  const late = open.filter(overdue), td = today(), lim = new Date(); lim.setDate(lim.getDate() + 7);
+  const mineOnly = arr => staff ? arr.filter(t => t.assignee_id === me.id) : arr;
+  const byDue = (x, y) => (x.due_date || "9") < (y.due_date || "9") ? -1 : 1;
+  const todayList = mineOnly(open.filter(t => t.due_date === td || t.start_date === td || (t.start_date && t.start_date <= td && t.due_date && t.due_date >= td))).sort(byDue);
+  const soon = mineOnly(open.filter(t => t.due_date > td && t.due_date <= ymd(lim))).sort(byDue);
   const active = projects.filter(p => p.status === "active");
-  const risky = active.filter(p => (p.end_date && p.end_date < today()) || tasks.some(t => t.project_id === p.id && (t.status === "blocked" || overdue(t))));
-  const v = el("div", {}, head(`Xin chào, ${me.name}`, periodPicker()));
-  v.append(el("div", {class: "grid"}, stat("Dự án đang chạy", active.length), stat("Task đang mở", open.length), stat("Trễ hạn", late.length, late.length), stat("Bị nghẽn", blocked.length, blocked.length)));
-  const doneTasks = tasks.filter(t => t.status === "done" && tsInPeriod(t.completed_at) && (me.role !== "staff" || t.assignee_id === me.id)).length;
-  const hoursIn = sheets.filter(x => inPeriod(x.work_date)).reduce((a, x) => a + x.hours, 0), cards = [];
+  const v = el("div", {class: "dash"}, head(`Xin chào, ${me.name}`, periodPicker()));
+  let entries = [], tot = null;
   if (isAdmin()) {
-    const s = await api("GET", "finance/summary" + periodQS()), tot = sumFin(s.by_project);
-    cards.push(stat("Đã thu", money(tot.ip)), stat("Đã chi", money(tot.ep)), stat("Chi phí nhân sự", money(tot.labor)), stat("Lãi dự tính", money(tot.profit), tot.profit < 0));
+    const [s, e] = await Promise.all([api("GET", "finance/summary" + periodQS()), api("GET", "finance")]); tot = sumFin(s.by_project); entries = e;
   }
-  cards.push(stat(me.role === "staff" ? "Task tôi hoàn thành" : "Task hoàn thành", doneTasks), stat("Giờ làm", hrs(hoursIn)));
-  v.append(el("div", {class: "caption", textContent: "Trong kỳ: " + periodLabel()}), el("div", {class: "grid"}, ...cards));
+  const hoursIn = sheets.filter(x => inPeriod(x.work_date)).reduce((a, x) => a + x.hours, 0);
+  const doneTasks = tasks.filter(t => t.status === "done" && tsInPeriod(t.completed_at) && (!staff || t.assignee_id === me.id)).length;
+  const pill = (l, n, hot) => el("div", {class: "pill" + (hot ? " hot" : "")}, el("small", {textContent: l}), el("b", {textContent: n}));
+  // --- thẻ nổi bật
+  const hero = el("div", {class: "hero"});
+  const left = el("div", {class: "hl"});
   if (isAdmin()) {
-    const lim = new Date(); lim.setDate(lim.getDate() + 7);
-    const due = (await api("GET", "finance")).filter(e => e.status === "planned" && e.due_date && e.due_date <= ymd(lim)).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
-    if (due.length) v.append(el("div", {class: "panels", style: "grid-template-columns:1fr"}, el("div", {class: "panel"}, el("h2", {textContent: "Khoản thu chi cần theo dõi"}), ...due.slice(0, 8).map(e => el("div", {class: "item", onclick: () => openEntry(e)},
-      el("div", {}, el("div", {textContent: `${e.kind === "income" ? "Thu" : "Chi"} ${money(e.amount)}`}), el("small", {textContent: `${e.project_id ? pname(e.project_id) : "Chung"} · ${e.category || ""}`})),
-      finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : el("small", {textContent: "Hạn " + fdate(e.due_date)}))))));
+    const months = []; const d0 = new Date(); d0.setDate(1);
+    for (let i = 5; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); }
+    const inc = months.map(m => entries.filter(e => e.kind === "income" && e.status === "paid" && (e.entry_date || "").slice(0, 7) === m).reduce((a, e) => a + e.amount, 0));
+    const exp = months.map(m => entries.filter(e => e.kind === "expense" && e.status === "paid" && (e.entry_date || "").slice(0, 7) === m).reduce((a, e) => a + e.amount, 0));
+    const mx = Math.max(1, ...inc, ...exp);
+    left.append(el("div", {class: "cap", textContent: "Dòng tiền · " + periodLabel()}),
+      el("div", {class: "big"}, el("span", {textContent: money(tot.ip - tot.ep).replace(" đ", "")}), el("span", {class: "u", textContent: "đ ròng (thu − chi)"})),
+      el("div", {class: "tc"}, el("span", {}, "Thu ", el("b", {textContent: short(tot.ip)})), el("span", {}, "Chi ", el("b", {textContent: short(tot.ep)})), el("span", {}, "Nhân sự ", el("b", {textContent: short(tot.labor)}))),
+      el("div", {class: "mini", role: "img", "aria-label": "Thu chi 6 tháng gần nhất"}, ...months.map((m, i) => el("div", {class: "mc", title: `${mlabel(m)}: thu ${money(inc[i])}, chi ${money(exp[i])}`},
+        el("div", {class: "bb"}, el("i", {class: "t", style: `height:${Math.max(2, Math.round(inc[i] / mx * 100))}%`}), el("i", {class: "c", style: `height:${Math.max(2, Math.round(exp[i] / mx * 100))}%`})), el("small", {textContent: mlabel(m)})))),
+      el("div", {class: "lgd"}, el("span", {}, el("s", {style: "background:#fff"}), "Thu"), el("span", {}, el("s", {style: "background:#e95b2b"}), "Chi")));
+  } else {
+    left.append(el("div", {class: "cap", textContent: staff ? "Công việc của bạn hôm nay" : "Công việc hôm nay"}), el("div", {class: "big"}, el("span", {textContent: String(todayList.length)}), el("span", {class: "u", textContent: "việc cần làm hôm nay"})),
+      el("div", {class: "tc"}, el("span", {}, "Sắp đến hạn ", el("b", {textContent: String(soon.length)})), el("span", {}, "Hoàn thành trong kỳ ", el("b", {textContent: String(doneTasks)}))));
   }
+  hero.append(left, el("div", {class: "pills"}, pill("Dự án đang chạy", active.length), pill("Task đang mở", mineOnly(open).length), pill("Trễ hạn + nghẽn", mineOnly(late).length + mineOnly(blocked.filter(t => !overdue(t))).length, true)));
+  v.append(hero);
+  // --- công nợ + pipeline
+  if (isAdmin()) {
+    const pl = (k, f) => entries.filter(e => e.kind === k && e.status === "planned" && (!f || f(e)));
+    const sum = arr => arr.reduce((a, e) => a + e.amount, 0);
+    const rcv = pl("income"), pay = pl("expense"), rcvLate = pl("income", finLate), payLate = pl("expense", finLate);
+    const debt = (ic, label, all, lt, cls) => el("div", {class: "c debt " + cls}, el("span", {class: "ic", "aria-hidden": "true", textContent: ic}),
+      el("div", {}, el("small", {textContent: label}), el("b", {textContent: short(sum(all))}), el("small", {class: lt.length ? "bad" : "", textContent: lt.length ? `Quá hạn ${short(sum(lt))} (${lt.length} khoản)` : `${all.length} khoản, chưa có khoản quá hạn`})));
+    v.append(el("div", {class: "g2"}, debt("↙", "Công nợ phải thu", rcv, rcvLate, "in"), debt("↗", "Công nợ phải chi", pay, payLate, "out")));
+  }
+  const ring = (n, total, color, bg) => { const r = 22, c = 2 * Math.PI * r, f = total ? n / total * c : 0;
+    return `<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><g transform="rotate(-90 28 28)" fill="none" stroke-width="7"><circle cx="28" cy="28" r="${r}" stroke="${bg}"/><circle cx="28" cy="28" r="${r}" stroke="${color}" stroke-linecap="round" stroke-dasharray="${f.toFixed(1)} ${c.toFixed(1)}"/></g></svg>`; };
+  const cnt = k => projects.filter(p => (p.deal_status || "won") === k), allP = projects.length;
+  v.append(el("div", {class: "g3"}, ...[["won", "#005a50", "#E1F5EE"], ["unsure", "#EF9F27", "#FAEEDA"], ["waiting", "#378ADD", "#E6F1FB"]].map(([k, col, bg]) => {
+    const arr = cnt(k), val = arr.reduce((a, p) => a + (p.budget || 0), 0), ringEl = el("span", {class: "ring"}); ringEl.innerHTML = ring(arr.length, allP, col, bg);
+    return el("div", {class: "c pipe", onclick: () => location.hash = "#/projects"}, ringEl, el("div", {}, el("small", {textContent: DEAL[k]}), el("b", {textContent: arr.length + " dự án"}), staff ? "" : el("small", {textContent: short(val)})));
+  })));
+  // --- việc hôm nay + sắp đến hạn
+  const trow = t => el("div", {class: "r", style: "cursor:pointer", onclick: () => openTask(t)}, dav(t.assignee_id),
+    el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: t.title}), el("small", {textContent: pname(t.project_id) + (t.status === "blocked" ? " · nghẽn" : "")})),
+    el("span", {class: "chip" + (overdue(t) ? " red" : ""), textContent: t.due_date ? (t.due_date === td ? "Hôm nay" : fdate(t.due_date).slice(0, 5)) : "—"}));
+  const lst = (arr, empty) => arr.length ? arr : [el("div", {class: "empty", textContent: empty})];
+  v.append(el("div", {class: "g2"},
+    el("div", {class: "c"}, el("h3", {}, "Tasklist hôm nay ", el("a", {href: "#/tasks", textContent: "Bảng task ›"})), ...lst(todayList.slice(0, 8).map(trow), "Hôm nay chưa có việc nào đến hạn hoặc bắt đầu.")),
+    el("div", {class: "c"}, el("h3", {}, "Sắp đến hạn (7 ngày)"), ...lst(soon.slice(0, 8).map(trow), "Không có việc nào đến hạn trong 7 ngày tới."))));
+  // --- tải công việc nhân viên
+  if (!staff) {
+    const people = activeUsers().map(u => ({u, o: open.filter(t => t.assignee_id === u.id), b: blocked.filter(t => t.assignee_id === u.id)})).filter(x => x.o.length || x.u.role === "staff").sort((x, y) => y.o.length - x.o.length);
+    const mxo = Math.max(1, ...people.map(x => x.o.length));
+    v.append(el("div", {class: "c", style: "margin-top:12px"}, el("h3", {}, "Tasklist công việc nhân viên"), ...(people.length ? people.map(x => {
+      const dt = x.o.filter(t => t.due_date === td).length, lt = x.o.filter(overdue).length;
+      return el("div", {class: "r"}, dav(x.u.id), el("span", {class: "nm", textContent: x.u.name}),
+        el("div", {class: "bar", title: `${x.o.length} đang mở, ${x.b.length} nghẽn`}, el("span", {style: `width:${Math.round((x.o.length - x.b.length) / mxo * 100)}%;background:#005a50`}), x.b.length ? el("span", {style: `width:${Math.round(x.b.length / mxo * 100)}%;background:#e95b2b`}) : ""),
+        el("small", {class: "cn", textContent: `${x.o.length} mở · ${dt} hôm nay${lt ? " · " + lt + " trễ" : ""}`}));
+    }) : [el("div", {class: "empty", textContent: "Chưa có nhân viên được giao việc."})])));
+  }
+  // --- việc cần xử lý gấp
+  const urgent = [];
+  mineOnly(blocked).forEach(t => urgent.push({ic: "ti-alert-triangle", t: `Nghẽn: ${t.title}`, s: `${pname(t.project_id)} · ${t.blocked_reason || "chưa ghi lý do"}`, go: () => openTask(t)}));
+  mineOnly(late).filter(t => t.status !== "blocked").forEach(t => urgent.push({ic: "ti-clock-exclamation", t: `Trễ ${dayDiff(td, t.due_date)} ngày: ${t.title}`, s: `${pname(t.project_id)} · ${uname(t.assignee_id)}`, go: () => openTask(t)}));
+  if (canEdit()) {
+    const pend = tasks.filter(t => t.approval === "pending");
+    if (pend.length) urgent.push({ic: "ti-user-check", t: `${pend.length} task chờ duyệt`, s: "Nhân viên đề xuất, cần Giám đốc / PM duyệt", go: () => location.hash = "#/tasks"});
+    active.filter(p => p.end_date && p.end_date < td).forEach(p => urgent.push({ic: "ti-calendar-off", t: `Quá hạn dự án: ${p.name}`, s: `Hạn ${fdate(p.end_date)} · ${cname(p.client_id)}`, go: () => location.hash = "#/project/" + p.id}));
+    projects.filter(p => p.status !== "done" && (p.deal_status || "won") === "won" && !p.scope).forEach(p => urgent.push({ic: "ti-list-details", t: `Chưa có scope: ${p.name}`, s: "PM / Account cần điền để chia việc", go: () => location.hash = "#/project/" + p.id}));
+  }
+  if (isAdmin()) entries.filter(finLate).sort((x, y) => x.due_date < y.due_date ? -1 : 1).forEach(e => urgent.push({ic: e.kind === "income" ? "ti-receipt" : "ti-receipt-off", t: `${e.kind === "income" ? "Thu" : "Chi"} quá hạn ${dayDiff(td, e.due_date)} ngày: ${money(e.amount)}`, s: `${e.project_id ? pname(e.project_id) : "Chung"} · ${e.category || ""}`, go: () => openEntry(e)}));
+  v.append(el("div", {class: "c", style: "margin-top:12px"}, el("h3", {}, "Việc cần xử lý gấp ", urgent.length ? el("span", {class: "chip red solid", textContent: String(urgent.length)}) : ""),
+    ...(urgent.length ? urgent.slice(0, 10).map(u => el("div", {class: "r", style: "cursor:pointer", onclick: u.go}, el("span", {class: "ic hot", "aria-hidden": "true", textContent: "!"}),
+      el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: u.t}), el("small", {textContent: u.s})))) : [el("div", {class: "empty", textContent: "Không có việc nào cần xử lý gấp. Tốt lắm!"})]),
+    urgent.length > 10 ? el("small", {style: "color:var(--mute)", textContent: `…và ${urgent.length - 10} mục khác`}) : ""));
+  v.append(el("div", {class: "caption", style: "margin-top:12px", textContent: `Trong kỳ ${periodLabel()}: ${doneTasks} task hoàn thành · ${hrs(hoursIn)} đã ghi`}));
   const ap = approvalPanel(); if (ap) v.append(ap);
-  const list = (arr, empty) => arr.length ? arr : [el("div", {class: "empty", textContent: empty})];
-  v.append(el("div", {class: "panels"},
-    el("div", {class: "panel"}, el("h2", {textContent: "Việc đang bị nghẽn"}), ...list(blocked.map(t => el("div", {class: "item", onclick: () => openTask(t)},
-      el("div", {}, el("div", {textContent: t.title}), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`}), el("small", {style: "color:var(--red)", textContent: "Lý do: " + t.blocked_reason})),
-      el("small", {textContent: "từ " + new Date(t.blocked_since * 1000).toLocaleDateString("vi-VN")}))), "Không có việc nào bị nghẽn.")),
-    el("div", {class: "panel"}, el("h2", {textContent: "Việc của tôi"}), ...list(mine.slice(0, 8).map(taskRow), "Bạn chưa có việc nào đang mở.")),
-    el("div", {class: "panel"}, el("h2", {textContent: "Dự án cần chú ý"}), ...list(risky.map(p => el("div", {class: "item", onclick: () => location.hash = "#/project/" + p.id},
-      el("div", {}, el("div", {textContent: p.name}), el("small", {textContent: cname(p.client_id)})), tag(p.end_date && p.end_date < today() ? "Quá hạn dự án" : "Có việc trễ/nghẽn", "red"))), "Mọi dự án đang ổn.")), canEdit() && followUps()));
+  if (canEdit()) v.append(el("div", {class: "panels", style: "margin-top:12px"}, followUps()));
   return v;
 }
 
