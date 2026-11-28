@@ -725,7 +725,9 @@ async function dashboard() {
   }
   v.append(el("div", {class: "dsec"}, el("h2", {textContent: "Dự án và công việc"}), periodPicker("proj")));
   const pr = periodRange(DP.proj), pc = cmpOf(pr), dayOf = ts => ymd(new Date(ts * 1000));
-  const inProj = (p, r = pr) => !r || ((p.start_date || dayOf(p.created_at)) <= r.to && (p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31")) >= r.from);
+  const endOf = p => p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31");
+  // dự án đã chốt: thời gian thực hiện giao với kỳ; dự án chưa chốt / đợi phản hồi chưa chạy nên tính theo ngày tạo (còn "sống" trong kỳ)
+  const inProj = (p, r = pr) => !r || ((p.deal_status || "won") === "won" ? (p.start_date || dayOf(p.created_at)) <= r.to && endOf(p) >= r.from : dayOf(p.created_at) <= r.to && endOf(p) >= r.from);
   const projN = r => projects.filter(p => inProj(p, r)).length, doneN = r => tasks.filter(t => t.status === "done" && tsR(t.completed_at, r) && (!staff || t.assignee_id === me.id)).length;
   const hoursN = r => sheets.filter(x => inR(x.work_date, r)).reduce((a, x) => a + x.hours, 0), newN = r => mineOnly(tasks).filter(t => tsR(t.created_at, r)).length;
   const kpi = (l, n, hot, go, cmp, tone = "gray") => el("div", {class: "c kpi t-" + (hot && n ? "orange" : tone) + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
