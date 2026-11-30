@@ -421,7 +421,7 @@ async function reload() {
 
 /* ---------- định tuyến ---------- */
 const NAV = [["#/", "Tổng quan", "admin pm staff"], ["#/projects", "Dự án", "admin pm staff"], ["#/tasks", "Bảng task", "admin pm staff"],
-  ["#/clients", "Khách hàng", "admin pm"], ["#/performance", "Hiệu suất", "admin pm staff"], ["#/finance", "Tài chính", "admin"], ["#/team", "Nhân sự", "admin"], ["#/today", "Hôm nay", "director"], ["#/calendar", "Lịch cá nhân", "director"]];
+  ["#/clients", "Khách hàng", "admin pm"], ["#/performance", "Hiệu suất", "admin pm staff"], ["#/finance", "Tài chính", "admin"], ["#/team", "Nhân sự", "admin"], ["#/calendar", "Lịch cá nhân", "director"]];
 window.onhashchange = () => me && render();
 async function render() {
   const id = ++renderId, h = location.hash || "#/";
@@ -1585,7 +1585,7 @@ async function calendarView() {
   const detail = el("div", {class: "c cal-d"}, el("div", {class: "cal-dh"}, el("div", {}, el("small", {textContent: calSel === todayS ? "Hôm nay" : ""}), el("h3", {textContent: `${FULL_WD[sd.getDay()]}, ${pad2(sd.getDate())}/${pad2(sd.getMonth() + 1)}/${sd.getFullYear()}`})), el("button", {class: "primary", type: "button", textContent: "+ Thêm sự kiện", onclick: () => openEvent(null, calSel)})),
     ...(sits.length ? sits.map(it => el("div", {class: "cal-r k-" + it.k, onclick: it.go, tabIndex: 0, role: "button", onkeydown: k => { if (k.key === "Enter") it.go(); }}, el("span", {class: "cal-t", textContent: it.time || "Cả ngày"}), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: it.t}), it.sub ? el("small", {textContent: it.sub}) : ""))) : [el("div", {class: "empty", textContent: "Ngày này chưa có sự kiện. Bấm “+ Thêm sự kiện” để tạo."})]));
   const legend = el("div", {class: "cal-lg"}, el("span", {}, el("i", {class: "k-ev"}), "Sự kiện cá nhân"), el("span", {style: "margin-left:auto"}, "Chỉ mình Giám đốc xem được"));
-  return el("div", {class: "dash calp"}, head("Lịch cá nhân", mode, el("button", {textContent: "‹", "aria-label": "Kỳ trước", onclick: prev}), el("button", {textContent: "Hôm nay", onclick: () => { calMonth = null; weekStart = null; calSel = todayS; render(); }}), el("button", {textContent: "›", "aria-label": "Kỳ sau", onclick: next}),
+  return el("div", {class: "dash calp"}, head("Lịch cá nhân", mode, el("a", {class: "link", href: "#/today", textContent: "Nhắc Telegram ›", title: "Bản tóm tắt sáng/tối và liên kết Telegram"}), el("button", {textContent: "‹", "aria-label": "Kỳ trước", onclick: prev}), el("button", {textContent: "Hôm nay", onclick: () => { calMonth = null; weekStart = null; calSel = todayS; render(); }}), el("button", {textContent: "›", "aria-label": "Kỳ sau", onclick: next}),
       el("button", {class: "primary", textContent: "+ Sự kiện", onclick: () => openEvent(null, calSel)})),
     el("div", {class: "cal-title"}, el("h2", {textContent: titleTxt}), el("small", {textContent: "Lịch riêng của Giám đốc. Không hiển thị task hay dữ liệu của công ty."})), legend, grid, detail);
 }
