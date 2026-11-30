@@ -305,6 +305,48 @@ def run(B, env, tmp):
     check("dòng thời gian cho nhân viên không lộ tên file hợp đồng", "hop-dong-bi-mat" not in tl and "contract" in tl)
     check("nhân viên không thấy tổng thu của dự án", all(r["budget"] == 0 for r in st("GET", "projects")[1]) and any(r["budget"] > 0 for r in adm("GET", "projects")[1]))
 
+    print("Link tài liệu ngoài của task")
+    lk = "https://docs.google.com/document/d/abc123/edit"
+    prop = st("POST", "tasks", {"project_id": pj["id"], "title": "Đề xuất có link", "link": lk})
+    check("nhân viên đề xuất task kèm link tài liệu", prop[0] == 201 and prop[1]["link"] == lk and prop[1]["approval"] == "pending", prop[1])
+    check("link không phải http(s) bị từ chối", st("POST", "tasks", {"project_id": pj["id"], "title": "x", "link": "javascript:alert(1)"})[0] == 400)
+    check("link có khoảng trắng bị từ chối", adm("POST", "tasks", {"project_id": pj["id"], "title": "x", "link": "https://a.com/ b"})[0] == 400)
+    check("link thiếu tên miền bị từ chối", adm("POST", "tasks", {"project_id": pj["id"], "title": "x", "link": "https://"})[0] == 400)
+    check("Admin/PM xem được link của task chờ duyệt", adm("GET", "tasks")[1] and any(x["id"] == prop[1]["id"] and x["link"] == lk for x in adm("GET", "tasks")[1]))
+    check("nhân viên sửa được link task mình đề xuất khi chờ duyệt", st("PATCH", f"tasks/{prop[1]['id']}", {"link": "https://docs.google.com/spreadsheets/d/xyz", "_ver": prop[1]["updated_at"]})[0] == 200)
+    check("PATCH link sai bị chặn", adm("PATCH", f"tasks/{prop[1]['id']}", {"link": "ftp://x.com/a"})[0] == 400)
+    check("Admin duyệt được task có link", adm("POST", f"tasks/{prop[1]['id']}/approve", {})[0] == 200)
+    check("xoá link bằng chuỗi rỗng", adm("PATCH", f"tasks/{prop[1]['id']}", {"link": ""})[1]["link"] == "")
+
+    print("Loại chi: chi phí khác, lãi vay, thuế")
+    e1 = adm("POST", "finance", {"kind": "expense", "amount": 5_000_000, "category": "Lãi vay ngân hàng", "status": "paid", "entry_date": date.today().isoformat(), "exp_type": "interest"})
+    check("tạo khoản chi lãi vay", e1[0] == 201 and e1[1]["exp_type"] == "interest", e1[1])
+    e2 = adm("POST", "finance", {"kind": "expense", "amount": 3_000_000, "category": "Thuế TNDN", "status": "paid", "entry_date": date.today().isoformat(), "exp_type": "tax"})
+    check("tạo khoản chi thuế", e2[0] == 201 and e2[1]["exp_type"] == "tax")
+    check("khoản chi thường mặc định là chi phí khác", adm("POST", "finance", {"kind": "expense", "amount": 1000, "category": "x", "status": "paid", "entry_date": date.today().isoformat()})[1]["exp_type"] == "")
+    check("loại chi sai bị từ chối", adm("POST", "finance", {"kind": "expense", "amount": 1000, "exp_type": "abc"})[0] == 400)
+    check("khoản thu không được gắn lãi vay/thuế", adm("POST", "finance", {"kind": "income", "amount": 1000, "exp_type": "tax"})[0] == 400)
+    check("không đổi khoản thu thành thuế qua PATCH", adm("PATCH", f"finance/{e1[1]['id']}", {"kind": "income"})[0] == 400)
+    sm = adm("GET", "finance/summary")[1]
+    check("summary có chi phí nhân sự theo tháng", "labor_months" in sm and isinstance(sm["labor_months"], list))
+    pf = pm2("POST", "finance", {"kind": "expense", "amount": 1, "exp_type": "tax"})
+    check("PM không tạo được khoản chi thuế (chỉ Admin)", pf[0] == 403, pf[:2])
+
+    print("Hồ sơ doanh nghiệp của khách hàng")
+    kc = adm("POST", "clients", {"name": "Nhà hàng Hồ sơ", "stage": "won", "boss_name": "Nguyễn Văn Chủ", "industry": "Ăn uống (F&B)", "province": "Đà Nẵng",
+                                 "address": "12 Bạch Đằng", "website": "nhahanghoso.vn", "company_size": "small", "tax_code": "0401234567"})
+    check("tạo khách có chủ DN, ngành, khu vực, địa chỉ, quy mô, MST", kc[0] == 201 and kc[1]["boss_name"] == "Nguyễn Văn Chủ" and kc[1]["province"] == "Đà Nẵng" and kc[1]["company_size"] == "small", kc[1])
+    check("website thiếu http tự thêm https://", kc[1]["website"] == "https://nhahanghoso.vn", kc[1].get("website"))
+    check("website sai bị từ chối", adm("POST", "clients", {"name": "Web sai", "stage": "won", "website": "javascript:alert(1)"})[0] == 400)
+    check("MST có chữ bị từ chối", adm("POST", "clients", {"name": "MST sai", "stage": "won", "tax_code": "04ABC"})[0] == 400)
+    check("quy mô sai bị từ chối", adm("POST", "clients", {"name": "Quy mô sai", "stage": "won", "company_size": "khổng lồ"})[0] == 400)
+    check("PATCH đổi ngành và tỉnh", adm("PATCH", f"clients/{kc[1]['id']}", {"industry": "Du lịch - Khách sạn - Resort", "province": "Hà Nội"})[1]["province"] == "Hà Nội")
+    csvt = "Tên,Chủ doanh nghiệp,Ngành nghề,Tỉnh/thành,Địa chỉ,Website,MST\nCông ty CSV,Trần Chủ,Bất động sản,TP. Hồ Chí Minh,1 Lê Lợi,csv.vn,0312345678\n"
+    imp = adm("POST", "clients/import", {"csv": csvt})
+    check("nhập CSV nhận cột chủ DN, ngành, tỉnh, địa chỉ, website, MST", imp[0] == 200 and imp[1].get("added") == 1, imp[1])
+    got = [x for x in adm("GET", "clients")[1] if x["name"] == "Công ty CSV"]
+    check("khách nhập CSV có đủ hồ sơ", got and got[0]["boss_name"] == "Trần Chủ" and got[0]["industry"] == "Bất động sản" and got[0]["province"] == "TP. Hồ Chí Minh" and got[0]["website"] == "https://csv.vn", got)
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)

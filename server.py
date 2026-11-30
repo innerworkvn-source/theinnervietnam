@@ -71,6 +71,9 @@ def init_db():
           need TEXT NOT NULL DEFAULT '', expected_value REAL NOT NULL DEFAULT 0,
           win_prob REAL NOT NULL DEFAULT 0, owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
           next_contact TEXT NOT NULL DEFAULT '',
+          boss_name TEXT NOT NULL DEFAULT '', industry TEXT NOT NULL DEFAULT '', province TEXT NOT NULL DEFAULT '',
+          address TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', company_size TEXT NOT NULL DEFAULT '',
+          tax_code TEXT NOT NULL DEFAULT '',
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS client_contacts(
           id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
@@ -96,7 +99,7 @@ def init_db():
           blocked_reason TEXT NOT NULL DEFAULT '', blocked_since REAL,
           created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
           approval TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, reject_reason TEXT NOT NULL DEFAULT '',
-          completed_at REAL,
+          completed_at REAL, link TEXT NOT NULL DEFAULT '',
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS comments(
           id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -136,7 +139,7 @@ def init_db():
           kind TEXT NOT NULL, category TEXT NOT NULL DEFAULT '', amount REAL NOT NULL,
           entry_date TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned',
           note TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'manual', due_date TEXT NOT NULL DEFAULT '',
-          seq INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL);
+          seq INTEGER NOT NULL DEFAULT 0, exp_type TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS project_closings(
           project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, closed_at REAL NOT NULL,
           budget REAL NOT NULL, income_paid REAL NOT NULL, income_planned REAL NOT NULL,
@@ -152,9 +155,15 @@ def init_db():
                          ("need", "TEXT NOT NULL DEFAULT ''"), ("expected_value", "REAL NOT NULL DEFAULT 0"),
                          ("win_prob", "REAL NOT NULL DEFAULT 0"),
                          ("owner_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),
-                         ("next_contact", "TEXT NOT NULL DEFAULT ''")):
+                         ("next_contact", "TEXT NOT NULL DEFAULT ''"),
+                         ("boss_name", "TEXT NOT NULL DEFAULT ''"), ("industry", "TEXT NOT NULL DEFAULT ''"),
+                         ("province", "TEXT NOT NULL DEFAULT ''"), ("address", "TEXT NOT NULL DEFAULT ''"),
+                         ("website", "TEXT NOT NULL DEFAULT ''"), ("company_size", "TEXT NOT NULL DEFAULT ''"),
+                         ("tax_code", "TEXT NOT NULL DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE clients ADD COLUMN {col} {ddl}")
+        if "exp_type" not in {r["name"] for r in c.execute("PRAGMA table_info(finance)")}:
+            c.execute("ALTER TABLE finance ADD COLUMN exp_type TEXT NOT NULL DEFAULT ''")  # '' = chi phí khác; interest = lãi vay; tax = thuế
         have = {r["name"] for r in c.execute("PRAGMA table_info(users)")}
         for col, ddl in (("is_director", "INTEGER NOT NULL DEFAULT 0"), ("telegram_chat_id", "TEXT")):
             if col not in have:
@@ -167,7 +176,7 @@ def init_db():
                 c.execute(f"ALTER TABLE finance ADD COLUMN {col} {ddl}")
         have = {r["name"] for r in c.execute("PRAGMA table_info(tasks)")}
         for col, ddl in (("approval", "TEXT NOT NULL DEFAULT 'approved'"), ("approved_by", "INTEGER"),
-                         ("reject_reason", "TEXT NOT NULL DEFAULT ''")):
+                         ("reject_reason", "TEXT NOT NULL DEFAULT ''"), ("link", "TEXT NOT NULL DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
         pcols = {r["name"] for r in c.execute("PRAGMA table_info(projects)")}
@@ -216,7 +225,10 @@ T = {
         "name": txt(120, True), "contact": txt(120), "email": txt(120), "phone": txt(40), "note": txt(2000),
         "stage": enum(("prospect", "negotiating", "won", "lost")), "wait_reason": txt(500), "lost_reason": txt(500),
         "source": txt(80), "need": txt(1000), "expected_value": num(), "win_prob": num(),
-        "owner_id": fk("users"), "next_contact": dt()}},
+        "owner_id": fk("users"), "next_contact": dt(),
+        # hồ sơ doanh nghiệp: chủ DN / người đại diện, ngành nghề, khu vực, địa chỉ, website, quy mô, mã số thuế
+        "boss_name": txt(120), "industry": txt(80), "province": txt(80), "address": txt(240), "website": txt(200),
+        "company_size": enum(("", "micro", "small", "medium", "large")), "tax_code": txt(20)}},
     "client_contacts": {"w": ("admin", "pm"), "r": ("admin", "pm"), "order": "contact_date DESC, id DESC", "f": {
         "client_id": fk("clients", True), "contact_date": dt(True),
         "channel": enum(("call", "meeting", "email", "chat", "other")), "content": txt(1000, True)}},
@@ -230,7 +242,8 @@ T = {
         "project_id": fk("projects", True), "title": txt(200, True), "description": txt(2000),
         "assignee_id": fk("users"), "status": enum(("todo", "doing", "blocked", "done")),
         "priority": enum(("normal", "low", "high")), "due_date": dt(), "start_date": dt(),
-        "task_type": enum(("", "content", "design", "video_shoot", "video_edit", "photo")), "blocked_reason": txt(500)}},
+        "task_type": enum(("", "content", "design", "video_shoot", "video_edit", "photo")), "blocked_reason": txt(500),
+        "link": txt(500)}},
     "timesheets": {"w": ("admin", "pm", "staff"), "order": "work_date DESC, id DESC", "f": {
         "project_id": fk("projects", True), "task_id": fk("tasks"), "work_date": dt(True),
         "hours": num(True), "note": txt(300)}},
@@ -240,7 +253,7 @@ T = {
     "finance": {"w": ("admin",), "order": "entry_date DESC, id DESC", "f": {
         "project_id": fk("projects"), "kind": enum(("income", "expense")), "category": txt(80),
         "amount": num(True), "entry_date": dt(), "status": enum(("planned", "paid")), "note": txt(300),
-        "due_date": dt()}},
+        "due_date": dt(), "exp_type": enum(("", "interest", "tax"))}},
 }
 
 
@@ -320,7 +333,12 @@ CSV_ALIASES = {
     "need": "need", "nhu cầu": "need",
     "expected_value": "expected_value", "giá trị dự kiến": "expected_value", "giá trị": "expected_value",
     "next_contact": "next_contact", "ngày liên hệ tiếp theo": "next_contact",
-    "note": "note", "ghi chú": "note"}
+    "note": "note", "ghi chú": "note",
+    "boss_name": "boss_name", "chủ doanh nghiệp": "boss_name", "chủ": "boss_name", "người đại diện": "boss_name", "giám đốc": "boss_name",
+    "industry": "industry", "ngành": "industry", "ngành nghề": "industry", "lĩnh vực": "industry",
+    "province": "province", "tỉnh": "province", "tỉnh/thành": "province", "tỉnh thành": "province", "thành phố": "province", "khu vực": "province",
+    "address": "address", "địa chỉ": "address", "website": "website", "web": "website",
+    "tax_code": "tax_code", "mst": "tax_code", "mã số thuế": "tax_code"}
 
 
 def find_dup(c, m, exclude):
@@ -1229,6 +1247,8 @@ class H(BaseHTTPRequestHandler):
                             "FROM timesheets t JOIN users u ON u.id=t.user_id" + lw + " GROUP BY t.project_id", la).fetchall()
             mon = c.execute("SELECT substr(entry_date,1,7) m,kind,SUM(amount) s FROM finance "
                             "WHERE status='paid' AND entry_date!='' GROUP BY m,kind ORDER BY m").fetchall()
+            lm = c.execute("SELECT substr(t.work_date,1,7) m,SUM(t.hours*u.hourly_cost) s FROM timesheets t "
+                           "JOIN users u ON u.id=t.user_id WHERE t.work_date!='' GROUP BY m ORDER BY m").fetchall()
             projs = c.execute("SELECT id FROM projects").fetchall()
             today = vn_now().date().isoformat()
             con = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE source='contract' AND project_id IS NOT NULL GROUP BY project_id").fetchall()
@@ -1248,7 +1268,7 @@ class H(BaseHTTPRequestHandler):
         for r in late:
             rows.setdefault(r["project_id"], dict(zero))["overdue_income"] = r["s"] or 0
         return {"by_project": [dict(project_id=k, **v) for k, v in rows.items()],
-                "months": [dict(r) for r in mon], "today": today, "closings": closings,
+                "months": [dict(r) for r in mon], "labor_months": [dict(r) for r in lm], "today": today, "closings": closings,
                 "period": {"from": rng[0], "to": rng[1]} if rng else None}
 
     LOGGED = {"clients": "client", "projects": "project", "tasks": "task", "finance": "finance"}
@@ -1321,6 +1341,10 @@ class H(BaseHTTPRequestHandler):
                     v["owner_id"] = me["id"]
                 if tbl == "projects":
                     self.project_rules(v, None)
+                if tbl == "tasks":
+                    self.link_rule(v)
+                if tbl == "finance":
+                    self.fin_rules(v, None)
                 if tbl == "clients":
                     if not v.get("owner_id"):
                         v["owner_id"] = me["id"]
@@ -1358,9 +1382,9 @@ class H(BaseHTTPRequestHandler):
                     if method == "DELETE":
                         raise Err(403, "Nhân viên không được xoá task")
                     if r["created_by"] == me["id"] and r["approval"] in ("pending", "rejected"):
-                        allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date", "task_type"}, r["approval"] == "rejected"
+                        allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date", "task_type", "link"}, r["approval"] == "rejected"
                     elif r["assignee_id"] == me["id"] and r["approval"] == "approved":
-                        allowed_keys = {"status", "blocked_reason"}
+                        allowed_keys = {"status", "blocked_reason", "link"}
                     else:
                         raise Err(403, "Bạn chỉ cập nhật được task được giao cho mình hoặc task bạn đề xuất")
                 elif role not in T[tbl]["w"]:
@@ -1405,7 +1429,10 @@ class H(BaseHTTPRequestHandler):
                     self.event_rules(v, dict(r))
                 if tbl == "projects":
                     self.project_rules(v, dict(r))
+                if tbl == "finance":
+                    self.fin_rules(v, dict(r))
                 if tbl == "tasks":
+                    self.link_rule(v)
                     self.task_blocked(v, dict(r), now)
                     if resubmit:
                         v.update(approval="pending", reject_reason="", approved_by=None)
@@ -1623,6 +1650,24 @@ class H(BaseHTTPRequestHandler):
                         ("end_date", "ngày kết thúc"), ("duration_type", "loại dự án (ngắn hạn/dài hạn)"), ("scope", "Scope of work"))
 
     @staticmethod
+    def fin_rules(v, old):
+        """Loại chi: '' = chi phí khác (vận hành, dự án), interest = lãi vay, tax = thuế. Chỉ áp dụng cho khoản chi."""
+        m = {**(dict(old) if old else {}), **v}
+        if m.get("kind") == "income" and m.get("exp_type"):
+            raise Err(400, "Lãi vay và thuế chỉ áp dụng cho khoản chi")
+
+    @staticmethod
+    def link_rule(v):
+        """Link tài liệu ngoài (Google Docs/Sheets/Slides, Excel online, Figma…): chỉ nhận http(s), không khoảng trắng."""
+        u = str(v.get("link") or "").strip()
+        if u:
+            pu = urlparse(u)
+            if pu.scheme not in ("http", "https") or not pu.netloc or any(ch.isspace() for ch in u):
+                raise Err(400, "Link phải bắt đầu bằng http:// hoặc https:// và không có khoảng trắng")
+        if "link" in v:
+            v["link"] = u
+
+    @staticmethod
     def project_rules(v, old):
         """Quy trình tạo dự án: bắt buộc khách hàng, PM, timeline, loại dự án, tổng thu, Scope of work."""
         create = old is None
@@ -1674,6 +1719,22 @@ class H(BaseHTTPRequestHandler):
             raise Err(400, "Xác suất chốt phải từ 0 đến 100")
         if m.get("email") and "@" not in m["email"]:
             raise Err(400, "Email không hợp lệ")
+        web = str(m.get("website") or "").strip()
+        if web:
+            if "://" not in web:
+                web = "https://" + web
+            try:
+                pu = urlparse(web)
+                host = pu.hostname or ""
+                port_ok = pu.port is None or 0 < pu.port < 65536
+            except ValueError:
+                host, port_ok = "", False
+            if pu.scheme not in ("http", "https") or "." not in host or not port_ok or any(ch.isspace() for ch in web) \
+                    or not all(ch.isalnum() or ch in ".-" for ch in host):
+                raise Err(400, "Website không hợp lệ")
+            v["website"] = web
+        if m.get("tax_code") and not all(ch.isdigit() or ch == "-" for ch in m["tax_code"]):
+            raise Err(400, "Mã số thuế chỉ gồm chữ số và dấu gạch ngang")
         if stage != "negotiating":
             v["wait_reason"] = ""
         if stage != "lost":
@@ -1697,7 +1758,8 @@ class H(BaseHTTPRequestHandler):
             raise Err(400, "File cần có cột Tên (Tên, Tên khách hàng hoặc Công ty)")
         added, skipped = 0, []
         spec = {k: T["clients"]["f"][k] for k in ("name", "contact", "email", "phone", "source", "need", "note",
-                                                   "expected_value", "next_contact")}
+                                                   "expected_value", "next_contact", "boss_name", "industry", "province",
+                                                   "address", "website", "tax_code")}
         for line, row in enumerate(rows[1:], start=2):
             if not any(x.strip() for x in row):
                 continue

@@ -22,7 +22,16 @@ button.primary:hover{background:var(--brand-dark);border-color:var(--brand-dark)
 button.danger{color:var(--red)}
 button.link{background:none;border:0;color:var(--accent);padding:0;border-radius:6px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.segc{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}.segc button{border:0;border-radius:0;background:none;padding:8px 14px;font-size:13px}.segc button.on{background:var(--brand);color:#fff}
+.cd-stats{background:rgba(29,158,117,.16);border:1px solid rgba(29,158,117,.34);border-radius:20px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 8px;margin-bottom:12px}.cd-stats .b4{display:flex;flex-direction:column;gap:2px;cursor:default;padding:12px 14px;border-left:1px solid rgba(29,158,117,.35)}.cd-stats .b4:first-child{border-left:0}.cd-stats .b4n{font-size:30px;font-weight:800;color:var(--accent)}.cd-stats .b4l{font-size:13px;font-weight:600}
+.cd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:12px}.cd-p{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px}.cd-p h3{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;align-items:baseline}.cd-p h3 small{font-weight:400;color:var(--mute);font-size:12px}
+.cd-r{display:grid;grid-template-columns:minmax(130px,1.3fr) minmax(0,1fr) 28px;gap:10px;align-items:center;margin:7px 0;font-size:13px}.cd-k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cd-k.none{color:var(--mute)}.cd-b{height:9px;border-radius:5px;background:var(--line);overflow:hidden;display:block}.cd-b i{display:block;height:100%;background:var(--brand);border-radius:5px}.cd-r b{text-align:right}
+@media(max-width:700px){.cd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cd-stats .b4:nth-child(3){border-left:0}}
+.cf th{padding:4px 6px 8px;font-weight:400}.cf input,.cf select{padding:5px 8px;font-size:12px;border-radius:10px;width:100%;min-width:92px}
+.cd-bar{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px}.cd-cnt{color:var(--mute);font-size:12px}.cl{color:var(--accent);text-decoration:none;white-space:nowrap}.cl:hover{text-decoration:underline}
 .hidden{display:none!important}
+.lnk{display:inline-block;font-size:11px;line-height:1;padding:4px 9px;border-radius:999px;background:var(--accbg);color:var(--accent);text-decoration:none;font-weight:600;white-space:nowrap;border:1px solid var(--line)}.lnk:hover{background:var(--accent);color:var(--solid)}.lnk.big{font-size:13px;padding:8px 14px}
+.lnkrow{margin:6px 0 4px;display:flex}
 .checks{display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 2px}.chk{display:flex;align-items:center;gap:6px;margin:0}.chk input{width:auto;margin:0}.hint{display:block;color:var(--mute);margin-top:3px}
 .scope{white-space:pre-wrap;word-break:break-word}
 .card-s,.panel,.stat,.tw,.day,.auth{background:var(--card);border:1px solid rgba(255,255,255,.55);border-radius:var(--r);backdrop-filter:blur(8px)}
@@ -172,7 +181,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 .dash .dsec{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 10px}.dash .dsec h2{font-size:16px;margin:0}
 .dash .cmp{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}.dash .dl{font-size:11px;padding:2px 8px;border-radius:9px;background:var(--line);color:var(--text);white-space:nowrap}.dash .dl.up{background:var(--greenbg);color:var(--green)}.dash .dl.dn{background:var(--redbg);color:var(--red)}
 .dash .hero .dl{background:rgba(255,255,255,.16);color:#fff}.dash .hero .dl.up{color:#9ef0c4}.dash .hero .dl.dn{color:#ffb59a}
-.dash .mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:10px}.dash .mg small{display:block;font-size:12px;opacity:.8}.dash .mg b{font-size:18px;font-weight:500}
+.dash .mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:10px}.dash .mg small{display:block;font-size:12px;opacity:.8}.dash .mg .pl-sub{margin-top:2px;opacity:.75}.dash .mg b{font-size:18px;font-weight:500}
 .dash .lchart{margin-top:12px;max-width:560px}.dash .spark{margin-top:6px;max-width:150px}
 .dash .dmain{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
 @media(max-width:820px){.dash .dmain{grid-template-columns:1fr}}
@@ -191,6 +200,29 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 .dash .tk-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--mute);margin-top:10px}.dash .tk-leg s{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;text-decoration:none}
 @media(max-width:560px){.dash .tk-h{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 16px}.dash .tk-c{display:none}.dash .tk-body{padding-left:8px}.dash .tk-row{grid-template-columns:minmax(0,1fr) auto}.dash .tk-row>div{grid-column:1;grid-row:1}.dash .tk-due{grid-column:1;grid-row:2}.dash .tk-st{grid-column:2;grid-row:1/3}}
 .dash .c{min-width:0}.dash .dl{white-space:normal}.dash .pipe>div{min-width:0}.dash .spark svg{max-width:100%;height:auto}
+.dash .big4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 8px}
+.dash .b4{display:flex;flex-direction:column;gap:2px;text-align:left;padding:14px 16px;background:none;border:0;border-left:1px solid rgba(29,158,117,.35);border-radius:0;color:inherit;cursor:pointer}
+.dash .b4:first-child{border-left:0}.dash .b4:hover{background:rgba(29,158,117,.12)}
+.dash .b4n{font-size:36px;line-height:1.1;font-weight:800;color:var(--accent);letter-spacing:-.5px}
+.dash .b4l{font-size:14px;font-weight:600;color:var(--text)}
+@media(max-width:820px){.dash .big4{grid-template-columns:1fr 1fr}.dash .b4:nth-child(3){border-left:0}.dash .b4:nth-child(n+3){border-top:1px solid rgba(29,158,117,.35)}.dash .b4n{font-size:30px}}
+.dash .now{padding:14px 10px 16px}.dash .nw-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 10px 6px;font-weight:700;font-size:15px}.dash .nw-h small{font-weight:400;color:var(--mute);font-size:12px}
+.dash .nw-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.dash .b4.hot .b4n{color:#e95b2b}
+.dash .nw-sep{height:1px;background:var(--line);margin:8px 10px 12px}
+.dash .nw-seg{display:flex;gap:3px;height:14px;border-radius:7px;overflow:hidden;margin:2px 10px 10px}.dash .nw-seg i{display:block;height:100%;border-radius:5px}
+.dash .nw-deals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.dash .nd{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 14px;background:none;border:0;border-left:1px solid var(--line);border-radius:0;color:inherit;cursor:pointer;min-width:0}.dash .nd:first-child{border-left:0}.dash .nd:hover{background:var(--line)}
+.dash .nd .nk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:600}.dash .nd .nk s{width:10px;height:10px;border-radius:3px;display:inline-block;text-decoration:none}
+.dash .nd b{font-size:22px;font-weight:800}.dash .nd small{color:var(--mute);font-size:12px}.dash .nd .cmp{margin-top:4px}
+@media(max-width:700px){.dash .nw-deals{grid-template-columns:1fr}.dash .nd{border-left:0;border-top:1px solid var(--line)}.dash .nd:first-child{border-top:0}.dash .nw-nums{grid-template-columns:1fr}.dash .nw-nums .b4{border-left:0;border-top:1px solid var(--line)}.dash .nw-nums .b4:first-child{border-top:0}}
+.dash .urg-h{margin-top:12px}.dash .urg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.dash .urg-it{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;background:rgba(255,255,255,.7);border:1px solid rgba(233,91,43,.25);border-radius:14px;cursor:pointer;min-width:0}.dash .urg-it:hover{background:#fff;border-color:#e95b2b}
+.dash .urg-it .tt{white-space:normal;font-weight:600;line-height:1.3}.dash .urg-it small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.dash .dbt{border-top:1px solid rgba(255,255,255,.2);padding-top:12px}.dash .dbt b{font-size:22px}.dash .dbt .dl{margin-top:6px}
+.dash .stt b{display:flex;align-items:center;gap:8px;font-size:18px}.dash .stt i{width:12px;height:12px;border-radius:50%;display:inline-block;background:#9ef0c4;box-shadow:0 0 0 3px rgba(158,240,196,.25)}
+.dash .stt.s-warn i{background:#ffb59a;box-shadow:0 0 0 3px rgba(255,181,154,.3)}.dash .stt.s-warn b{color:#ffd0bd}
+.dash .stt.s-bad i{background:#e95b2b;box-shadow:0 0 0 4px rgba(233,91,43,.45)}.dash .stt.s-bad b{color:#fff;background:#e95b2b;border-radius:10px;padding:3px 10px;width:max-content}
+.dash .stt.s-none i{background:rgba(255,255,255,.5);box-shadow:none}
 .dash .pills{display:flex;gap:10px;flex-wrap:wrap}.dash .pill{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;min-width:96px}.dash .pill.hot{background:#e95b2b}.dash .pill small{display:block;font-size:11px;opacity:.85}.dash .pill b{font-size:22px;font-weight:500}
 .dash .c{background:var(--card,#fff);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
 .dash .c h3{font-size:14px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}.dash .c h3 a{font-size:12px;font-weight:400;color:var(--accent)}
@@ -265,6 +297,17 @@ const avatar = (name, size = 28) => {
   return el("span", {class: "av", title: name, "aria-hidden": "true", textContent: ini, style: `background:${AVC[h % AVC.length]};width:${size}px;height:${size}px;font-size:${Math.round(size * .38)}px`});
 };
 const tag = (text, color = "") => el("span", {class: "tag " + color, textContent: text});
+// Link tài liệu ngoài (Doc, Excel, Slide…): chỉ mở http(s), tab mới, không gửi referrer
+const safeUrl = u => { try { const x = new URL(String(u || "")); return x.protocol === "https:" || x.protocol === "http:" ? x.href : ""; } catch (_) { return ""; } };
+const linkKind = u => { let x; try { x = new URL(u); } catch (_) { return "Link"; }
+  const h = x.hostname.toLowerCase(), pth = x.pathname.toLowerCase();
+  if (h.includes("docs.google.com")) return pth.includes("/spreadsheets") ? "Sheet" : pth.includes("/presentation") ? "Slide" : pth.includes("/forms") ? "Form" : "Doc";
+  if (h.includes("figma.com")) return "Figma"; if (h.includes("canva.com")) return "Canva"; if (h.includes("notion.")) return "Notion";
+  if (h.includes("drive.google.com")) return "Drive"; if (h.includes("youtube.com") || h.includes("youtu.be")) return "Video";
+  if (/\.(xlsx?|csv)$/.test(pth)) return "Excel"; if (/\.(pptx?)$/.test(pth)) return "Slide"; if (/\.(docx?|pdf)$/.test(pth)) return pth.endsWith(".pdf") ? "PDF" : "Doc";
+  if (h.includes("office.com") || h.includes("sharepoint.com") || h.includes("onedrive")) return "Office"; return "Link"; };
+const linkChip = (url, big) => { const u = safeUrl(url); if (!u) return "";
+  return el("a", {class: "lnk" + (big ? " big" : ""), href: u, target: "_blank", rel: "noopener noreferrer", title: "Mở " + u + " trong tab mới", textContent: (big ? "Mở " : "") + linkKind(u) + " ↗", onclick: e => e.stopPropagation()}); };
 
 async function api(method, path, body) {
   let r;
@@ -419,11 +462,12 @@ function openTask(t, preset = {}) {
   const stFields = [
     {k: "status", label: "Trạng thái", type: "select", opts: TSTATUS},
     {k: "blocked_reason", label: "Lý do bị nghẽn (bắt buộc)", type: "textarea", max: 500, req: true, showIf: v => v.status === "blocked"}];
-  const text = [{k: "title", label: "Tiêu đề", req: true, max: 200}, {k: "description", label: "Mô tả", type: "textarea", max: 2000}];
+  const linkF = {k: "link", label: "Link tài liệu (Doc, Excel, Slide…)", max: 500, placeholder: "https://docs.google.com/…", hint: "Dán link Google Docs, Sheets, Slides, Excel online, Figma… để Giám đốc / PM mở xem và duyệt."};
+  const text = [{k: "title", label: "Tiêu đề", req: true, max: 200}, {k: "description", label: "Mô tả", type: "textarea", max: 2000}, linkF];
   const tail = [{k: "task_type", label: "Loại hình công việc", type: "select", empty: "— Chưa chọn —", opts: TTYPE}, {k: "priority", label: "Độ ưu tiên", type: "select", opts: Object.entries(PRIO)}, {k: "start_date", label: "Bắt đầu", type: "date"}, {k: "due_date", label: "Kết thúc (hạn)", type: "date"}];
   const proj = {k: "project_id", label: "Dự án", type: "select", int: true, req: true, opts: optsOf(projects)};
   const full = [proj, ...text, {k: "assignee_id", label: "Người phụ trách", type: "select", int: true, empty: "— Chưa giao —", opts: optsOf(activeUsers())}, ...stFields, ...tail];
-  const fields = !staff ? full : !t ? [proj, ...text, ...tail] : own ? [...text, ...tail] : mine ? stFields : full;
+  const fields = !staff ? full : !t ? [proj, ...text, ...tail] : own ? [...text, ...tail] : mine ? [...stFields, linkF] : full;
   const readonly = staff && !!t && !mine && !own;
   let note = "";
   if (!t && staff) note = "Task sẽ chờ Giám đốc hoặc PM của dự án duyệt trước khi lên bảng.";
@@ -433,7 +477,7 @@ function openTask(t, preset = {}) {
   formDialog({
     title: !t ? (staff ? "Đề xuất việc" : "Tạo việc") : mine ? t.title : canEdit() ? "Sửa việc" : own ? "Việc bạn đề xuất" : "Chi tiết việc",
     note, fields, values: t || {status: "todo", priority: "normal", assignee_id: canEdit() ? null : me.id, ...preset}, readonly,
-    extra: t ? taskExtras(t) : null,
+    extra: t ? el("div", {}, t.link ? el("div", {class: "lnkrow"}, linkChip(t.link, true)) : "", taskExtras(t)) : null,
     onSave: b => api(t ? "PATCH" : "POST", t ? "tasks/" + t.id : "tasks", t ? {...b, _ver: t.updated_at} : b),
     onDelete: t && canEdit() ? () => api("DELETE", "tasks/" + t.id) : null});
 }
@@ -516,7 +560,7 @@ async function filesInto(body, key, id) {
     }}) : "")) : [el("div", {class: "empty", textContent: "Chưa có file nào. Tải lên báo giá, brief, bản thiết kế…"})]),
     el("div", {style: "margin-top:8px"}, input), msg, el("div", {class: "row end", style: "margin-top:6px"}, up));
 }
-const LABEL = {task_type: "Loại hình", title: "Tiêu đề", name: "Tên", description: "Mô tả", status: "Trạng thái", assignee_id: "Người phụ trách", project_id: "Dự án", priority: "Ưu tiên", due_date: "Hạn",
+const LABEL = {exp_type: "Loại chi phí", link: "Link tài liệu", task_type: "Loại hình", title: "Tiêu đề", name: "Tên", description: "Mô tả", status: "Trạng thái", assignee_id: "Người phụ trách", project_id: "Dự án", priority: "Ưu tiên", due_date: "Hạn",
   blocked_reason: "Lý do nghẽn", approval: "Duyệt", client_id: "Khách hàng", pm_id: "PM", budget: "Tổng thu", duration_type: "Loại dự án", deal_status: "Tình trạng dự án", scope: "Scope of work", scope_types: "Loại hình công việc", start_date: "Bắt đầu", end_date: "Kết thúc", contact: "Người liên hệ", email: "Email",
   phone: "Điện thoại", stage: "Giai đoạn", wait_reason: "Lý do chờ chốt", lost_reason: "Lý do không chốt", source: "Nguồn", need: "Nhu cầu", expected_value: "Giá trị dự kiến",
   win_prob: "Xác suất", owner_id: "Phụ trách", next_contact: "Liên hệ tiếp", note: "Ghi chú", kind: "Loại", category: "Hạng mục", amount: "Số tiền", entry_date: "Ngày"};
@@ -531,6 +575,7 @@ function fmtField(ent, k, v) {
   if (k === "approval") return {pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Bị từ chối"}[v];
   if (k === "stage") return stageName(v);
   if (k === "duration_type") return DURATION[v] || v;
+  if (k === "exp_type") return v === "tax" ? "Thuế" : v === "interest" ? "Lãi vay" : "Chi phí khác";
   if (k === "deal_status") return DEAL[v] || v;
   if (k === "scope_types") return scopeTypesOf(v).join(", ") || "—";
   if (k === "kind") return v === "income" ? "Thu" : "Chi";
@@ -586,7 +631,8 @@ function approvalPanel() {
   const mineP = pendingTasks.filter(t => t.created_by === me.id);
   if (!review.length && !mineP.length) return null;
   const row = (t, actions) => el("div", {class: "item", onclick: () => openTask(t)},
-    el("div", {}, el("div", {textContent: t.title}), el("small", {textContent: `${pname(t.project_id)} · đề xuất bởi ${uname(t.created_by)}`}),
+    el("div", {}, el("div", {}, t.title, " ", linkChip(t.link, true)), el("small", {textContent: `${pname(t.project_id)} · đề xuất bởi ${uname(t.created_by)}`}),
+      t.approval === "pending" && !t.link ? el("small", {style: "color:var(--mute)", textContent: "Chưa kèm link tài liệu"}) : "",
       t.approval === "rejected" ? el("small", {style: "color:var(--red)", textContent: "Bị từ chối: " + t.reject_reason}) : ""),
     el("div", {class: "row"}, actions));
   const act = (label, cls, fn) => el("button", {class: cls, textContent: label, onclick: async e => { e.stopPropagation(); try { await fn(); } catch (x) { alert(x.message); } }});
@@ -606,7 +652,7 @@ async function moveTask(id, status) {
   try { await api("PATCH", "tasks/" + id, {status}); await reload(); } catch (x) { alert(x.message); }
 }
 const taskRow = t => el("div", {class: "item", onclick: () => openTask(t)},
-  el("div", {}, el("div", {textContent: t.title}), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`})),
+  el("div", {}, el("div", {}, t.title, t.link ? " " : "", linkChip(t.link)), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`})),
   el("div", {style: "text-align:right"}, t.status === "blocked" ? tag("Nghẽn", "red") : overdue(t) ? tag("Trễ " + fdate(t.due_date), "red") : t.due_date ? el("small", {textContent: fdate(t.due_date)}) : ""));
 
 /* ---------- bộ chọn thời gian (tháng, quý, năm) dùng chung ---------- */
@@ -657,7 +703,8 @@ const short = n => Math.abs(n) >= 1e9 ? (Math.round(n / 1e8) / 10) + " tỷ" : M
 // So sánh: lùi 1 tháng ("tháng trước") và 3 tháng ("quý trước") so với kỳ đang chọn; chọn "Tất cả thời gian" thì không so sánh.
 const shiftR = (r, mo) => { if (!r) return null; const [fy, fm] = r.from.split("-").map(Number), [ty, tm] = r.to.split("-").map(Number);
   return {from: ymd(new Date(fy, fm - 1 - mo, 1)), to: ymd(new Date(ty, tm - mo, 0))}; };
-const cmpOf = r => ({r, m1: shiftR(r, 1), q1: shiftR(r, 3)});
+// Chỉ so với kỳ liền trước CÙNG LOẠI: chọn tháng → tháng trước, chọn quý → quý trước, chọn năm → năm trước
+const cmpOf = (r, kind) => { const mo = kind === "month" ? 1 : kind === "quarter" ? 3 : 12; return {r, p: shiftR(r, mo), lab: kind === "month" ? "tháng trước" : kind === "quarter" ? "quý trước" : "năm trước"}; };
 const inR = (d, r) => !r || (!!d && d >= r.from && d <= r.to);
 const tsR = (ts, r) => !r || (!!ts && ts >= new Date(r.from + "T00:00:00").getTime() / 1000 && ts <= new Date(r.to + "T23:59:59").getTime() / 1000);
 function dchip(lab, cur, prev, goodUp, fmt, r) {
@@ -666,7 +713,7 @@ function dchip(lab, cur, prev, goodUp, fmt, r) {
   else if (prev) { const d = (cur - prev) / Math.abs(prev) * 100; if (Math.abs(d) < 0.5) txt = "="; else { txt = (d > 0 ? "▲ " : "▼ ") + Math.round(Math.abs(d)) + "%"; cls = (d > 0) === goodUp ? "up" : "dn"; } }
   return el("span", {class: "dl " + cls, title: `${lab}: ${fmt(prev)} (${fdate(r.from)} – ${fdate(r.to)})`, textContent: `${txt} so với ${lab}`});
 }
-const cmpRow = (cur, get, c, goodUp = true, fmt = String) => !c.m1 ? "" : el("div", {class: "cmp"}, dchip("tháng trước", cur, get(c.m1), goodUp, fmt, c.m1), dchip("quý trước", cur, get(c.q1), goodUp, fmt, c.q1));
+const cmpRow = (cur, get, c, goodUp = true, fmt = String) => !c.p ? "" : el("div", {class: "cmp"}, dchip(c.lab, cur, get(c.p), goodUp, fmt, c.p));
 const lastMonths = (n = 6) => { const t = new Date(); return [...Array(n)].map((_, i) => { const k = n - 1 - i, y = new Date(t.getFullYear(), t.getMonth() - k, 1);
   return {from: ymd(y), to: ymd(new Date(y.getFullYear(), y.getMonth() + 1, 0)), label: "T" + (y.getMonth() + 1)}; }); };
 function lineSvg(series, labels, W = 520, H = 120, light = false) {
@@ -691,11 +738,11 @@ async function dashboard() {
   const soon = mineOnly(open.filter(t => t.due_date > td && t.due_date <= ymd(lim))).sort(byDue);
   const active = projects.filter(p => p.status === "active");
   const v = el("div", {class: "dash"}, head(`Xin chào, ${me.name}`));
-  let entries = [], tot = null, mc = cmpOf(periodRange(DP.money)), mt = new Map();
+  let entries = [], labM = [], tot = null, mc = cmpOf(periodRange(DP.money), DP.money.kind), mt = new Map();
   if (isAdmin()) {
     const sm = r => api("GET", "finance/summary" + (r ? `?from=${r.from}&to=${r.to}` : ""));
-    const [s, e, s1, s3] = await Promise.all([sm(mc.r), api("GET", "finance"), mc.m1 ? sm(mc.m1) : null, mc.q1 ? sm(mc.q1) : null]);
-    tot = sumFin(s.by_project); entries = e; if (s1) mt.set(mc.m1, sumFin(s1.by_project)); if (s3) mt.set(mc.q1, sumFin(s3.by_project));
+    const [s, e, s1] = await Promise.all([sm(mc.r), api("GET", "finance"), mc.p ? sm(mc.p) : null]);
+    tot = sumFin(s.by_project); entries = e; labM = s.labor_months || []; if (s1) mt.set(mc.p, sumFin(s1.by_project));
   }
   const hoursIn = sheets.filter(x => inPeriod(x.work_date, DP.proj)).reduce((a, x) => a + x.hours, 0);
   const doneTasks = tasks.filter(t => t.status === "done" && tsInPeriod(t.completed_at, DP.proj) && (!staff || t.assignee_id === me.id)).length;
@@ -708,31 +755,47 @@ async function dashboard() {
     for (let i = 5; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); }
     const inc = months.map(m => entries.filter(e => e.kind === "income" && e.status === "paid" && (e.entry_date || "").slice(0, 7) === m).reduce((a, e) => a + e.amount, 0));
     const exp = months.map(m => entries.filter(e => e.kind === "expense" && e.status === "paid" && (e.entry_date || "").slice(0, 7) === m).reduce((a, e) => a + e.amount, 0));
-    const mx = Math.max(1, ...inc, ...exp);
+    const lab = months.map(m => ((labM.find(x => x.m === m) || {}).s) || 0), pl = inc.map((x, i) => x - lab[i] - exp[i]);
+    // Quy ước kế toán: Chi = giá vốn hàng bán (chi phí nhân sự); Ròng = Thu − giá vốn; P&L = Thu − giá vốn − mọi chi phí còn lại (gồm lãi vay và thuế)
+    const brk = r => { const ex = entries.filter(e => e.kind === "expense" && e.status === "paid" && inR(e.entry_date, r)), sm = t => ex.filter(e => e.exp_type === t).reduce((a, e) => a + e.amount, 0); return {interest: sm("interest"), tax: sm("tax")}; };
+    const pS = (r, k, f) => entries.filter(e => e.kind === k && e.status === "planned" && (!r || (e.due_date && e.due_date <= r.to)) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
+    const D = r => { const t = r === mc.r ? tot : mt.get(r), b = brk(r), rcv = pS(r, "income"), pay = pS(r, "expense", e => !e.exp_type), payFin = pS(r, "expense", e => !!e.exp_type);
+      const oPaid = t.ep - b.interest - b.tax, fPaid = b.interest + b.tax, o = {ipaid: t.ip, rcv, rcvLate: pS(r, "income", finLate), ip: t.ip + rcv, cogs: t.labor, oPaid, pay, payLate: pS(r, "expense", e => !e.exp_type && finLate(e)), payAll: pay + payFin, payAllLate: pS(r, "expense", finLate), other: oPaid + pay, fPaid, payFin, fin: fPaid + payFin, ...b};
+      o.pl = o.ip - o.cogs - o.other - o.fin; o.plCash = o.ipaid - o.cogs - o.oPaid - o.fPaid; return o; };
+    const cur0 = D(mc.r), net = cur0.ip - cur0.cogs;
+    // Tình trạng tài chính: Báo động nếu P&L thực tế âm; Cần chú ý nếu có công nợ quá hạn, biên thực tế dưới 10% hoặc P&L gồm công nợ âm; còn lại Tốt
+    const stt = (() => { const mg = cur0.ipaid ? cur0.plCash / cur0.ipaid * 100 : null, why = [];
+      if (!cur0.ipaid && !cur0.cogs && !cur0.oPaid && !cur0.fPaid) return {lv: "none", t: "Chưa có thu chi", s: cur0.rcvLate || cur0.payAllLate ? "Chưa có thu chi thực tế; còn công nợ quá hạn từ trước" : "Chưa có thu chi thực tế trong kỳ này"};
+      if (cur0.plCash < 0) return {lv: "bad", t: "Báo động", s: `Đang lỗ ${short(-cur0.plCash)} theo tiền mặt thực tế`};
+      if (cur0.rcvLate) why.push(`phải thu quá hạn ${short(cur0.rcvLate)}`); if (cur0.payAllLate) why.push(`phải chi quá hạn ${short(cur0.payAllLate)}`);
+      if (mg !== null && mg < 10) why.push(`biên thực tế thấp (${Math.round(mg)}%)`); if (cur0.pl < 0) why.push("P&L gồm công nợ đang âm");
+      return why.length ? {lv: "warn", t: "Cần chú ý", s: (cur0.plCash > 0 ? "Đang có lãi nhưng " : "Hòa vốn, ") + why.join(", ")} : {lv: "ok", t: "Tốt", s: `Có lãi ${mg === null ? "" : Math.round(mg) + "%"}, không có công nợ quá hạn`}; })();
+    const statusEl = el("div", {class: "stt s-" + stt.lv}, el("small", {textContent: "Tình trạng"}), el("b", {}, el("i", {"aria-hidden": "true"}), stt.t), el("small", {class: "pl-sub", textContent: stt.s}));
     left.append(el("div", {class: "sec"}, el("span", {class: "cap", textContent: "Dòng tiền"}), periodPicker("money")), el("div", {class: "cap", textContent: "Kỳ: " + periodLabel(DP.money)}),
-      el("div", {class: "big"}, el("span", {textContent: money(tot.ip - tot.ep).replace(" đ", "")}), el("span", {class: "u", textContent: "đ ròng (thu − chi)"})),
-      cmpRow(tot.ip - tot.ep, r => mt.get(r).ip - mt.get(r).ep, mc, true, short),
-      el("div", {class: "mg"}, ...[["Thu", tot.ip, x => x.ip, true], ["Chi", tot.ep, x => x.ep, false], ["Chi phí nhân sự", tot.labor, x => x.labor, false]].map(([l, cur, f, good]) =>
-        el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(cur)}), cmpRow(cur, r => f(mt.get(r)), mc, good, short)))),
-      (() => { const h = el("div", {class: "lchart"}); h.innerHTML = lineSvg([{name: "Thu", vals: inc, color: "#ffffff", fmt: money}, {name: "Chi", vals: exp, color: "#ff8a5c", fmt: money}, {name: "Lãi ròng", vals: inc.map((x, i) => x - exp[i]), color: "#9ef0c4", dash: true, fmt: money}], months.map(mlabel), 560, 130, true); return h; })(),
-      el("div", {class: "lgd"}, el("span", {}, el("s", {style: "background:#fff"}), "Thu"), el("span", {}, el("s", {style: "background:#ff8a5c"}), "Chi"), el("span", {}, el("s", {style: "background:#9ef0c4"}), "Lãi ròng (nét đứt)")));
+      el("div", {class: "big"}, el("span", {textContent: money(net).replace(" đ", "")}), el("span", {class: "u", textContent: "đ ròng (tổng thu − giá vốn)"})),
+      cmpRow(net, r => D(r).ip - D(r).cogs, mc, true, short),
+      el("div", {class: "mg"}, ...[
+        ["Tổng thu (thực thu + công nợ)", cur0.ip, x => x.ip, true, `Thực thu ${short(cur0.ipaid)} · Phải thu ${short(cur0.rcv)}` + (cur0.rcvLate ? ` (quá hạn ${short(cur0.rcvLate)})` : "")],
+        ["Giá vốn (chi phí nhân sự)", cur0.cogs, x => x.cogs, false],
+        ["Tổng chi khác (đã chi + công nợ)", cur0.other, x => x.other, false, `Đã chi ${short(cur0.oPaid)} · Phải chi ${short(cur0.pay)}` + (cur0.payLate ? ` (quá hạn ${short(cur0.payLate)})` : "")],
+        ["Lãi vay và thuế", cur0.fin, x => x.fin, false, `Lãi vay ${short(cur0.interest)} · Thuế ${short(cur0.tax)}` + (cur0.payFin ? ` · chưa trả ${short(cur0.payFin)}` : "")],
+        ["P&L gồm công nợ (dự kiến)", cur0.pl, x => x.pl, true, cur0.ip ? `Biên lợi nhuận ${Math.round(cur0.pl / cur0.ip * 100)}%` : "Chưa có doanh thu"],
+        ["P&L thực tế", cur0.plCash, x => x.plCash, true, cur0.ipaid ? `Tiền mặt, không gồm công nợ · biên ${Math.round(cur0.plCash / cur0.ipaid * 100)}%` : "Chưa có thực thu"]].map(([l, cur, f, good, sub]) =>
+        el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(cur), style: cur < 0 ? "color:#ffb59a" : ""}), cmpRow(cur, r => f(D(r)), mc, good, short), sub ? el("small", {class: "pl-sub", textContent: sub}) : "")), statusEl),
+      el("div", {class: "mg dbt"}, ...[["Công nợ phải thu", cur0.rcv, cur0.rcvLate, entries.filter(e => e.kind === "income" && finLate(e)).length, "Chưa thu từ khách"],
+        ["Công nợ phải chi", cur0.payAll, cur0.payAllLate, entries.filter(e => e.kind === "expense" && finLate(e)).length, "Chưa trả nhà cung cấp, nhân sự"]].map(([l, n, late, k, hint]) =>
+        el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(n)}), el("small", {class: "pl-sub", textContent: hint}),
+          late ? el("span", {class: "dl dn", textContent: `Quá hạn ${short(late)} (${k} khoản)`}) : el("span", {class: "dl", textContent: "Không có khoản quá hạn"})))),
+      (() => { const h = el("div", {class: "lchart"}); h.innerHTML = lineSvg([{name: "Thực thu", vals: inc, color: "#ffffff", fmt: money}, {name: "Giá vốn", vals: lab, color: "#ff8a5c", fmt: money}, {name: "P&L thực tế", vals: pl, color: "#9ef0c4", dash: true, fmt: money}], months.map(mlabel), 560, 130, true); return h; })(),
+      el("div", {class: "lgd"}, el("span", {}, el("s", {style: "background:#fff"}), "Thực thu"), el("span", {}, el("s", {style: "background:#ff8a5c"}), "Giá vốn"), el("span", {}, el("s", {style: "background:#9ef0c4"}), "P&L thực tế (nét đứt)")));
   } else {
     left.append(el("div", {class: "cap", textContent: staff ? "Công việc của bạn hôm nay" : "Công việc hôm nay"}), el("div", {class: "big"}, el("span", {textContent: String(todayList.length)}), el("span", {class: "u", textContent: "việc cần làm hôm nay"})),
       el("div", {class: "tc"}, el("span", {}, "Sắp đến hạn ", el("b", {textContent: String(soon.length)})), el("span", {}, "Hoàn thành trong kỳ ", el("b", {textContent: String(doneTasks)}))));
   }
   hero.append(left);
   v.append(hero);
-  // --- công nợ (thuộc phần dòng tiền)
-  if (isAdmin()) {
-    const pl = (k, f) => entries.filter(e => e.kind === k && e.status === "planned" && (!f || f(e)));
-    const sum = arr => arr.reduce((a, e) => a + e.amount, 0);
-    const rcv = pl("income"), pay = pl("expense"), rcvLate = pl("income", finLate), payLate = pl("expense", finLate);
-    const debt = (ic, label, all, lt, cls) => el("div", {class: "c debt t-" + (cls === "in" ? "green" : "orange") + " " + cls}, el("span", {class: "ic", "aria-hidden": "true", textContent: ic}),
-      el("div", {}, el("small", {textContent: label}), el("b", {textContent: short(sum(all))}), el("small", {class: lt.length ? "bad" : "", textContent: lt.length ? `Quá hạn ${short(sum(lt))} (${lt.length} khoản)` : `${all.length} khoản, chưa có khoản quá hạn`})));
-    v.append(el("div", {class: "g2"}, debt("↙", "Công nợ phải thu", rcv, rcvLate, "in"), debt("↗", "Công nợ phải chi", pay, payLate, "out")));
-  }
   v.append(el("div", {class: "dsec"}, el("h2", {textContent: "Dự án và công việc"}), periodPicker("proj")));
-  const pr = periodRange(DP.proj), pc = cmpOf(pr), dayOf = ts => ymd(new Date(ts * 1000));
+  const pr = periodRange(DP.proj), pc = cmpOf(pr, DP.proj.kind), dayOf = ts => ymd(new Date(ts * 1000));
   const endOf = p => p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31");
   // dự án đã chốt: thời gian thực hiện giao với kỳ; dự án chưa chốt / đợi phản hồi chưa chạy nên tính theo ngày tạo (còn "sống" trong kỳ)
   const inProj = (p, r = pr) => !r || ((p.deal_status || "won") === "won" ? (p.start_date || dayOf(p.created_at)) <= r.to && endOf(p) >= r.from : dayOf(p.created_at) <= r.to && endOf(p) >= r.from);
@@ -740,22 +803,24 @@ async function dashboard() {
   const hoursN = r => sheets.filter(x => inR(x.work_date, r)).reduce((a, x) => a + x.hours, 0), newN = r => mineOnly(tasks).filter(t => tsR(t.created_at, r)).length;
   const LM = lastMonths();
   const kpi = (l, n, hot, go, cmp, tone = "gray") => el("div", {class: "c kpi t-" + (hot && n ? "orange" : tone) + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
-  v.append(el("div", {class: "g3"}, [["Dự án trong kỳ", projN(pr), projN, "#/projects", short0, "green"], ["Task hoàn thành", doneN(pr), doneN, "#/tasks", short0, "gray"], ["Task mới tạo", newN(pr), newN, "#/tasks", short0, "gray"], ["Giờ làm", hrs(hoursN(pr)), hoursN, "#/timesheets", hrs, "gray"]]
-    .map(([l, n, f, go, fmt, tone]) => kpi(l, n, false, () => location.hash = go, el("div", {}, cmpRow(typeof n === "number" ? n : hoursN(pr), f, pc, true, fmt), sparkEl(LM.map(f), LM.map(m => m.label), fmt)), tone))));
-  if (!pr) v.append(el("div", {class: "caption", textContent: "Chọn kỳ theo tháng, quý hoặc năm để xem so sánh với tháng trước và quý trước."}));
-  v.append(el("div", {class: "caption", textContent: "Hiện tại"}));
-  v.append(el("div", {class: "g3"}, kpi("Dự án đang chạy", active.length, false, () => location.hash = "#/projects", "", "green"), kpi("Task đang mở", mineOnly(open).length, false, () => location.hash = "#/tasks", "", "gray"),
-    kpi("Trễ hạn + nghẽn", mineOnly(late).length + mineOnly(blocked.filter(t => !overdue(t))).length, true, () => location.hash = "#/tasks", "", "orange")));
-  // --- pipeline
-  const ring = (n, total, color, bg) => { const r = 22, c = 2 * Math.PI * r, f = total ? n / total * c : 0;
-    return `<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><g transform="rotate(-90 28 28)" fill="none" stroke-width="7"><circle cx="28" cy="28" r="${r}" stroke="${bg}"/><circle cx="28" cy="28" r="${r}" stroke="${color}" stroke-linecap="round" stroke-dasharray="${f.toFixed(1)} ${c.toFixed(1)}"/></g></svg>`; };
+  // Một ô duy nhất, 4 số nổi bật, ngăn cách bằng vạch
+  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], ["Giờ làm", hrs(hoursN(pr)), "#/timesheets"]]
+    .map(([l, n, go]) => el("button", {type: "button", class: "b4", onclick: () => location.hash = go}, el("span", {class: "b4n", textContent: n}), el("span", {class: "b4l", textContent: l})))));
+  // --- Hiện tại + pipeline: gộp một ô
   const cnt = k => projects.filter(p => (p.deal_status || "won") === k && inProj(p)), allP = projects.filter(p => inProj(p)).length;
-  v.append(el("div", {class: "g3"}, ...[["won", "#005a50", "#E1F5EE", "green"], ["unsure", "#e95b2b", "#FAECE7", "orange"], ["waiting", "#7fb0a9", "#E8F1EF", "gray"]].map(([k, col, bg, tone]) => {
-    const arr = cnt(k), val = arr.reduce((a, p) => a + (p.budget || 0), 0), ringEl = el("span", {class: "ring"}); ringEl.innerHTML = ring(arr.length, allP, col, bg);
-    return el("div", {class: "c pipe t-" + tone, onclick: () => location.hash = "#/projects"}, ringEl, el("div", {}, el("small", {textContent: DEAL[k]}), el("b", {textContent: arr.length + " dự án"}), staff ? "" : el("small", {textContent: short(val)}),
-      el("div", {}, cmpRow(arr.length, r => projects.filter(p => (p.deal_status || "won") === k && inProj(p, r)).length, pc),
-        sparkEl(LM.map(r => projects.filter(p => (p.deal_status || "won") === k && inProj(p, r)).length), LM.map(m => m.label)))));
-  })));
+  const dealsD = [["won", "#005a50"], ["unsure", "#e95b2b"], ["waiting", "#7fb0a9"]].map(([k, col]) => { const arr = cnt(k); return {k, col, n: arr.length, val: arr.reduce((a, p) => a + (p.budget || 0), 0)}; });
+  const nowN = [["Dự án đang chạy", active.length, "#/projects", false], ["Task đang mở", mineOnly(open).length, "#/tasks", false],
+    ["Trễ hạn + nghẽn", mineOnly(late).length + mineOnly(blocked.filter(t => !overdue(t))).length, "#/tasks", true]];
+  v.append(el("div", {class: "c now t-gray"},
+    el("div", {class: "nw-h"}, el("span", {textContent: "Hiện tại"}), el("small", {textContent: "số liệu tại thời điểm xem"})),
+    el("div", {class: "nw-nums"}, ...nowN.map(([l, n, go, hot]) => el("button", {type: "button", class: "b4" + (hot && n ? " hot" : ""), onclick: () => location.hash = go}, el("span", {class: "b4n", textContent: String(n)}), el("span", {class: "b4l", textContent: l})))),
+    el("div", {class: "nw-sep"}),
+    el("div", {class: "nw-h"}, el("span", {textContent: "Pipeline dự án"}), el("small", {textContent: `${allP} dự án` + (staff ? "" : " · " + short(dealsD.reduce((a, d) => a + d.val, 0)))})),
+    el("div", {class: "nw-seg", role: "img", "aria-label": dealsD.map(d => `${DEAL[d.k]} ${d.n}`).join(", ")}, ...dealsD.map(d => d.n ? el("i", {style: `flex:${d.n};background:${d.col}`, title: `${DEAL[d.k]}: ${d.n}`}) : "")),
+    el("div", {class: "nw-deals"}, ...dealsD.map(d => el("button", {type: "button", class: "nd", onclick: () => location.hash = "#/projects"},
+      el("span", {class: "nk"}, el("s", {style: "background:" + d.col}), DEAL[d.k]), el("b", {textContent: d.n + " dự án"}), staff ? "" : el("small", {textContent: short(d.val)}),
+      cmpRow(d.n, r => projects.filter(p => (p.deal_status || "won") === d.k && inProj(p, r)).length, pc),
+      sparkEl(LM.map(r => projects.filter(p => (p.deal_status || "won") === d.k && inProj(p, r)).length), LM.map(m => m.label)))))));
   // --- Tasklist: một mốc thời gian chung (nút nhanh) cho thanh tiến độ và danh sách task; việc trễ hạn luôn hiện
   const RNG = {today: "Hôm nay", week: "7 ngày tới", month: "Tháng này"}, nw = new Date();
   const tkr = TL_RANGE === "today" ? [td, td] : TL_RANGE === "week" ? [td, ymd(new Date(nw.getFullYear(), nw.getMonth(), nw.getDate() + 6))] : [ymd(new Date(nw.getFullYear(), nw.getMonth(), 1)), ymd(new Date(nw.getFullYear(), nw.getMonth() + 1, 0))];
@@ -771,7 +836,7 @@ async function dashboard() {
   const sortT = (x, y) => (x.status === "done") - (y.status === "done") || ((x.due_date || "9") < (y.due_date || "9") ? -1 : 1);
   const seg = (n, tot, col) => n ? el("i", {style: `width:${n / tot * 100}%;background:${col}`, title: n}) : "";
   const tkBody = x => el("div", {class: "tk-body"}, ...(x.m.length ? x.m.slice().sort(sortT).map(t => el("div", {class: "tk-row" + (t.status === "done" ? " done" : ""), onclick: () => openTask(t)},
-    el("div", {style: "min-width:0"}, el("div", {class: "tt", textContent: t.title}), el("small", {textContent: pname(t.project_id)})),
+    el("div", {style: "min-width:0"}, el("div", {class: "tt", textContent: t.title}), el("small", {}, pname(t.project_id), t.link ? " " : "", linkChip(t.link))),
     el("span", {class: "tk-due" + (overdue(t) ? " late" : ""), textContent: dueTxt(t)}), el("span", {class: "tk-st s-" + t.status, textContent: stName(t)}))) : [el("div", {class: "empty", textContent: "Không có việc trong mốc này."})]));
   const allOpen = people.length && people.every(x => TL_OPEN.has(x.id));
   const tkCard = el("div", {class: "c tk"}, el("h3", {}, "Tasklist công việc", el("small", {textContent: "Mốc: " + RNG[TL_RANGE]})),
@@ -790,17 +855,20 @@ async function dashboard() {
   mineOnly(blocked).forEach(t => urgent.push({ic: "ti-alert-triangle", t: `Nghẽn: ${t.title}`, s: `${pname(t.project_id)} · ${t.blocked_reason || "chưa ghi lý do"}`, go: () => openTask(t)}));
   mineOnly(late).filter(t => t.status !== "blocked").forEach(t => urgent.push({ic: "ti-clock-exclamation", t: `Trễ ${dayDiff(td, t.due_date)} ngày: ${t.title}`, s: `${pname(t.project_id)} · ${uname(t.assignee_id)}`, go: () => openTask(t)}));
   if (canEdit()) {
-    const pend = tasks.filter(t => t.approval === "pending");
-    if (pend.length) urgent.push({ic: "ti-user-check", t: `${pend.length} task chờ duyệt`, s: "Nhân viên đề xuất, cần Giám đốc / PM duyệt", go: () => location.hash = "#/tasks"});
+    pendingTasks.filter(t => t.approval === "pending" && t.created_by !== me.id).forEach(t => urgent.push({ic: "ti-user-check", t: `Chờ duyệt: ${t.title}`,
+      s: `${pname(t.project_id)} · đề xuất bởi ${uname(t.created_by)}`, chip: linkChip(t.link, true), go: () => openTask(t)}));
     active.filter(p => p.end_date && p.end_date < td).forEach(p => urgent.push({ic: "ti-calendar-off", t: `Quá hạn dự án: ${p.name}`, s: `Hạn ${fdate(p.end_date)} · ${cname(p.client_id)}`, go: () => location.hash = "#/project/" + p.id}));
     projects.filter(p => p.status !== "done" && (p.deal_status || "won") === "won" && !p.scope).forEach(p => urgent.push({ic: "ti-list-details", t: `Chưa có scope: ${p.name}`, s: "PM / Account cần điền để chia việc", go: () => location.hash = "#/project/" + p.id}));
   }
   if (isAdmin()) entries.filter(finLate).sort((x, y) => x.due_date < y.due_date ? -1 : 1).forEach(e => urgent.push({ic: e.kind === "income" ? "ti-receipt" : "ti-receipt-off", t: `${e.kind === "income" ? "Thu" : "Chi"} quá hạn ${dayDiff(td, e.due_date)} ngày: ${money(e.amount)}`, s: `${e.project_id ? pname(e.project_id) : "Chung"} · ${e.category || ""}`, go: () => openEntry(e)}));
-  const urgCard = (el("div", {class: "c t-orange"}, el("h3", {}, "Việc cần xử lý gấp ", urgent.length ? el("span", {class: "chip red solid", textContent: String(urgent.length)}) : ""),
-    ...(urgent.length ? urgent.slice(0, 10).map(u => el("div", {class: "r", style: "cursor:pointer", onclick: u.go}, el("span", {class: "ic hot", "aria-hidden": "true", textContent: "!"}),
-      el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: u.t}), el("small", {textContent: u.s})))) : [el("div", {class: "empty", textContent: "Không có việc nào cần xử lý gấp. Tốt lắm!"})]),
-    urgent.length > 10 ? el("small", {style: "color:var(--mute)", textContent: `…và ${urgent.length - 10} mục khác`}) : ""));
-  v.append(el("div", {class: "dmain"}, tkCard, urgCard));
+  urgent.sort((a, b) => (b.ic === "ti-user-check") - (a.ic === "ti-user-check")); // task chờ duyệt lên đầu
+  // Bố cục ngang: các mục xếp thành lưới nhiều cột, đặt trên Tasklist vì cần xử lý trước
+  const UMAX = 12;
+  const urgCard = el("div", {class: "c t-orange urg-h"}, el("h3", {}, "Việc cần xử lý gấp ", urgent.length ? el("span", {class: "chip red solid", textContent: String(urgent.length)}) : ""),
+    urgent.length ? el("div", {class: "urg-grid"}, ...urgent.slice(0, UMAX).map(u => el("div", {class: "urg-it", onclick: u.go, role: "button", tabindex: "0", onkeydown: e => { if (e.key === "Enter") u.go(); }}, el("span", {class: "ic hot", "aria-hidden": "true", textContent: "!"}),
+      el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: u.t}), el("small", {textContent: u.s}), u.chip ? el("div", {style: "margin-top:6px;display:flex"}, u.chip) : "")))) : el("div", {class: "empty", textContent: "Không có việc nào cần xử lý gấp. Tốt lắm!"}),
+    urgent.length > UMAX ? el("small", {style: "color:var(--mute);display:block;margin-top:8px", textContent: `…và ${urgent.length - UMAX} mục khác`}) : "");
+  v.append(urgCard, el("div", {style: "height:12px"}), tkCard);
   const ap = approvalPanel(); if (ap) v.append(ap);
   if (canEdit()) v.append(el("div", {class: "panels", style: "margin-top:12px"}, followUps()));
   return v;
@@ -857,14 +925,18 @@ function openProject(p, preset = {}) {
     note: (p ? "Đổi tổng thu sẽ tự điều chỉnh các đợt thanh toán chưa thu. " : "Dự án “Đã chốt” sẽ tự tạo khoản thu dự kiến để theo dõi. ") + (p && isAdmin() ? "Xoá dự án sẽ xoá cả task và giờ làm của dự án." : "")});
 }
 async function projectsView() {
-  const f = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi trạng thái"}), ...Object.entries(PSTATUS).map(([v, l]) => el("option", {value: v, textContent: l})));
+  const f = el("select", {onchange: draw, "aria-label": "Lọc theo tiến độ thực hiện"}, el("option", {value: "", textContent: "Mọi tiến độ"}), ...Object.entries(PSTATUS).map(([v, l]) => el("option", {value: v, textContent: l})));
   f.value = "";
+  const g = el("select", {onchange: draw, "aria-label": "Lọc theo tình trạng chốt"}, el("option", {value: "", textContent: "Mọi tình trạng"}), ...Object.entries(DEAL).map(([v, l]) => el("option", {value: v, textContent: l})));
+  g.value = "";
   const box = el("div");
   function draw() {
     const range = periodRange(), dayOf = ts => ymd(new Date(ts * 1000));
     // dự án thuộc kỳ nếu thời gian thực hiện (bắt đầu → kết thúc) giao với kỳ; thiếu ngày thì lấy ngày tạo / chưa kết thúc
-    const overlaps = p => !range || ((p.start_date || dayOf(p.created_at)) <= range.to && (p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31")) >= range.from);
-    const list = projects.filter(p => (!f.value || p.status === f.value) && overlaps(p));
+    const endOf = p => p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31");
+    // dự án đã chốt: thời gian thực hiện giao với kỳ; chưa chốt / đợi phản hồi chưa chạy nên tính theo ngày tạo
+    const overlaps = p => !range || (((p.deal_status || "won") === "won" ? (p.start_date || dayOf(p.created_at)) : dayOf(p.created_at)) <= range.to && endOf(p) >= range.from);
+    const list = projects.filter(p => (!f.value || p.status === f.value) && (!g.value || (p.deal_status || "won") === g.value) && overlaps(p));
     box.replaceChildren(el("div", {class: "caption", textContent: range ? `Dự án có thời gian thực hiện giao với ${range.label} (${list.length})` : `Tất cả dự án (${list.length})`}),
       tbl(["Dự án", "Khách hàng", "PM", "Loại", "Tình trạng", "Tiến độ thực hiện", "Tiến độ", "Xong trong kỳ", "Hạn", ...(me.role === "staff" ? [] : ["Tổng thu"]), ...(isAdmin() ? [""] : [])], list.map(p => {
       const ts = tasks.filter(t => t.project_id === p.id), done = ts.filter(t => t.status === "done").length, nb = ts.filter(t => t.status === "blocked").length;
@@ -875,7 +947,7 @@ async function projectsView() {
     }), me.role === "staff" ? [] : [9]));
   }
   draw();
-  return el("div", {}, head("Dự án", periodPicker(), f, canEdit() && el("button", {class: "primary", textContent: "+ Dự án", onclick: () => openProject()})), box);
+  return el("div", {}, head("Dự án", periodPicker(), g, f, canEdit() && el("button", {class: "primary", textContent: "+ Dự án", onclick: () => openProject()})), box);
 }
 async function projectDetail(id) {
   const p = projects.find(x => x.id === id);
@@ -1076,7 +1148,7 @@ async function tasksView() {
       if (!items.length) col.append(el("div", {class: "empty", textContent: "Trống"}));
       items.forEach(t => {
         const c = el("div", {class: "card" + (s === "blocked" ? " blocked" : ""), draggable: true, tabIndex: 0, onclick: () => openTask(t), onkeydown: e => { if (e.key === "Enter") openTask(t); }},
-          el("div", {class: "t", textContent: t.title}), el("div", {class: "m", style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
+          el("div", {class: "t"}, t.title, t.link ? " " : "", linkChip(t.link)), el("div", {class: "m", style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
           el("div", {class: "m"}, el("span", {style: "display:inline-flex;align-items:center;gap:6px"}, t.assignee_id ? avatar(uname(t.assignee_id), 20) : "", uname(t.assignee_id)), el("span", {style: overdue(t) ? "color:var(--red)" : "", textContent: t.due_date ? fdate(t.due_date) : ""})),
           s === "blocked" ? el("div", {class: "why", textContent: "Lý do: " + t.blocked_reason}) : "");
         c.ondragstart = () => { dragging = t.id; }; c.ondragend = () => { dragging = null; };
@@ -1095,7 +1167,16 @@ async function tasksView() {
 const STAGES = [["prospect", "Dự kiến"], ["negotiating", "Đang chốt"], ["won", "Đã chốt"], ["lost", "Không chốt"]];
 const STAGE_COLOR = {prospect: "", negotiating: "amber", won: "green", lost: "red"};
 const CHANNEL = {call: "Gọi điện", meeting: "Gặp mặt", email: "Email", chat: "Nhắn tin", other: "Khác"};
-let pipeMode = "board";
+let pipeMode = "dir";
+const INDUSTRIES = ["Ăn uống (F&B)", "Du lịch - Khách sạn - Resort", "Bất động sản", "Y tế - Nha khoa - Spa", "Giáo dục - Đào tạo", "Thời trang - Mỹ phẩm", "Bán lẻ - Thương mại",
+  "Công nghệ - Phần mềm", "Tài chính - Bảo hiểm", "Sản xuất - Công nghiệp", "Xây dựng - Nội thất", "Giải trí - Sự kiện", "Khác"];
+const PROVINCES = ["Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Hải Phòng", "Cần Thơ", "An Giang", "Bà Rịa - Vũng Tàu", "Bắc Giang", "Bắc Kạn", "Bạc Liêu", "Bắc Ninh", "Bến Tre", "Bình Định", "Bình Dương", "Bình Phước", "Bình Thuận",
+  "Cà Mau", "Cao Bằng", "Đắk Lắk", "Đắk Nông", "Điện Biên", "Đồng Nai", "Đồng Tháp", "Gia Lai", "Hà Giang", "Hà Nam", "Hà Tĩnh", "Hải Dương", "Hậu Giang", "Hòa Bình", "Hưng Yên", "Khánh Hòa", "Kiên Giang", "Kon Tum",
+  "Lai Châu", "Lâm Đồng", "Lạng Sơn", "Lào Cai", "Long An", "Nam Định", "Nghệ An", "Ninh Bình", "Ninh Thuận", "Phú Thọ", "Phú Yên", "Quảng Bình", "Quảng Nam", "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sóc Trăng",
+  "Sơn La", "Tây Ninh", "Thái Bình", "Thái Nguyên", "Thanh Hóa", "Thừa Thiên Huế", "Tiền Giang", "Trà Vinh", "Tuyên Quang", "Vĩnh Long", "Vĩnh Phúc", "Yên Bái", "Nước ngoài"];
+const SIZES = [["micro", "Cá nhân / hộ kinh doanh"], ["small", "Nhỏ (dưới 50 người)"], ["medium", "Vừa (50–200 người)"], ["large", "Lớn (trên 200 người)"]];
+const sizeName = v => (SIZES.find(x => x[0] === v) || [0, ""])[1];
+const withExtra = (list, cur) => [...list, ...(cur && !list.includes(cur) ? [cur] : [])].map(x => [x, x]);
 const stageName = s => STAGES.find(x => x[0] === s)[1];
 const lateContact = c => (c.stage === "prospect" || c.stage === "negotiating") && c.next_contact && c.next_contact <= today();
 
@@ -1103,6 +1184,12 @@ function openClient(c, opts = {}) {
   let saved = null;
   formDialog({title: c && c.id ? "Sửa khách hàng" : "Thêm khách hàng", values: c || {stage: "prospect", owner_id: me.id, win_prob: 0}, fields: [
     {k: "name", label: "Tên công ty / khách hàng", req: true, max: 120},
+    {k: "boss_name", label: "Chủ doanh nghiệp / người đại diện", max: 120},
+    {k: "industry", label: "Ngành nghề", type: "select", empty: "— Chọn ngành nghề —", opts: v => withExtra(INDUSTRIES, v.industry)},
+    {k: "province", label: "Tỉnh / thành phố", type: "select", empty: "— Chọn tỉnh / thành —", opts: v => withExtra(PROVINCES, v.province)},
+    {k: "address", label: "Địa chỉ", max: 240},
+    {k: "company_size", label: "Quy mô doanh nghiệp", type: "select", empty: "— Chưa rõ —", opts: SIZES},
+    {k: "website", label: "Website", max: 200, placeholder: "https://…"}, {k: "tax_code", label: "Mã số thuế", max: 20},
     {k: "contact", label: "Người liên hệ", max: 120}, {k: "email", label: "Email", type: "email", max: 120}, {k: "phone", label: "Điện thoại", max: 40},
     {k: "source", label: "Nguồn khách (giới thiệu, website, sự kiện…)", max: 80},
     {k: "need", label: "Nhu cầu", type: "textarea", max: 1000},
@@ -1134,7 +1221,10 @@ async function moveClient(id, stage) {
 function openClientDetail(id) {
   const c = clients.find(x => x.id === id); if (!c) return;
   const dlg = $("dlg"), hist = contacts.filter(x => x.client_id === id);
-  const kv = [["Giai đoạn", tag(stageName(c.stage), STAGE_COLOR[c.stage])], ["Người liên hệ", c.contact || "—"], ["Email", c.email || "—"], ["Điện thoại", c.phone || "—"],
+  const kv = [["Giai đoạn", tag(stageName(c.stage), STAGE_COLOR[c.stage])], ["Chủ doanh nghiệp", c.boss_name || "—"], ["Ngành nghề", c.industry || "—"],
+    ["Khu vực", [c.address, c.province].filter(Boolean).join(", ") || "—"], ["Quy mô", sizeName(c.company_size) || "—"],
+    ["Website", c.website ? el("a", {href: safeUrl(c.website) || "#", target: "_blank", rel: "noopener noreferrer", textContent: c.website}) : "—"], ["Mã số thuế", c.tax_code || "—"],
+    ["Người liên hệ", c.contact || "—"], ["Email", c.email || "—"], ["Điện thoại", c.phone || "—"],
     ["Nguồn", c.source || "—"], ["Nhu cầu", c.need || "—"], ["Giá trị dự kiến", money(c.expected_value)], ["Xác suất chốt", Math.round(c.win_prob) + "%"],
     ["Phụ trách", c.owner_id ? uname(c.owner_id) : "—"], ["Liên hệ tiếp theo", fdate(c.next_contact)]];
   if (c.stage === "negotiating") kv.push(["Đang chờ vì", c.wait_reason]);
@@ -1192,22 +1282,74 @@ function followUps() {
     el("div", {}, el("div", {textContent: c.name}), el("small", {textContent: `${stageName(c.stage)} · ${c.owner_id ? uname(c.owner_id) : "chưa giao"}`})),
     el("small", {style: c.next_contact < today() ? "color:var(--red)" : "", textContent: fdate(c.next_contact)}))) : [el("div", {class: "empty", textContent: "Không có khách nào đến hạn liên hệ."})]));
 }
+const DIR_F = {};
+function dirView(list) {
+  const nProj = c => projects.filter(p => p.client_id === c.id).length, miss = c => !c.industry || !c.province || !c.boss_name;
+  const tally = key => { const m = new Map(); list.forEach(c => { const k = c[key] || "Chưa rõ"; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => (a[0] === "Chưa rõ") - (b[0] === "Chưa rõ") || b[1] - a[1]); };
+  const dist = (title, key) => { const t = tally(key), mx = Math.max(1, ...t.map(x => x[1]));
+    return el("div", {class: "c cd-p"}, el("h3", {}, title, el("small", {textContent: `${t.filter(x => x[0] !== "Chưa rõ").length} nhóm`})),
+      ...t.slice(0, 8).map(([k, n]) => el("div", {class: "cd-r"}, el("span", {class: "cd-k" + (k === "Chưa rõ" ? " none" : ""), textContent: k}), el("span", {class: "cd-b"}, el("i", {style: `width:${n / mx * 100}%`})), el("b", {textContent: String(n)})))); };
+  const known = key => new Set(list.map(c => c[key]).filter(Boolean)).size;
+  const stats = el("div", {class: "cd-stats"}, ...[["Tổng khách hàng", list.length], ["Đã chốt", list.filter(c => c.stage === "won").length], ["Ngành nghề", known("industry")], ["Tỉnh / thành", known("province")], ["Thiếu hồ sơ", list.filter(miss).length]]
+    .map(([l, n]) => el("div", {class: "b4"}, el("span", {class: "b4n", textContent: String(n)}), el("span", {class: "b4l", textContent: l}))));
+  if (!list.length) return [stats, el("div", {class: "empty", textContent: "Không có khách nào khớp bộ lọc."})];
+  // Bảng danh bạ có bộ lọc riêng cho từng cột (ô lọc nằm dưới tiêu đề cột)
+  const owners = users.filter(u => u.role !== "staff");
+  const distinctL = key => [...new Set(list.map(c => c[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "vi")).map(v => [v, v]).concat(list.some(c => !c[key]) ? [["__none", "Chưa rõ"]] : []);
+  const COLS = [["Khách hàng", "name", "text"], ["Chủ doanh nghiệp / Người phụ trách", "boss", "text"], ["Ngành nghề", "ind", "sel", distinctL("industry")], ["Khu vực", "prov", "sel", distinctL("province")],
+    ["Điện thoại", "phone", "text"], ["Email", "email", "text"], ["Quy mô", "size", "sel", SIZES.map(([v, l]) => [v, l.split(" (")[0]])],
+    ["Giai đoạn", "stage", "sel", STAGES], ["Dự án", "proj", "sel", [["has", "Đã có dự án"], ["none", "Chưa có dự án"]]], ["Phụ trách nội bộ", "owner", "sel", owners.map(u => [String(u.id), u.name])]];
+  const F = DIR_F, has = (v, q) => String(v || "").toLowerCase().includes(q.trim().toLowerCase()), digits = x => String(x || "").replace(/\D/g, "");
+  const eq = (v, q) => q === "__none" ? !v : v === q;
+  const pass = c => (!F.name || has(c.name, F.name) || has(c.website, F.name)) && (!F.boss || has(c.boss_name, F.boss) || has(c.contact, F.boss)) && (!F.ind || eq(c.industry, F.ind)) && (!F.prov || eq(c.province, F.prov))
+    && (!F.phone || digits(c.phone).includes(digits(F.phone)) && (digits(F.phone) || has(c.phone, F.phone))) && (!F.email || has(c.email, F.email))
+    && (!F.size || c.company_size === F.size) && (!F.stage || c.stage === F.stage) && (!F.proj || (F.proj === "has") === (nProj(c) > 0)) && (!F.owner || String(c.owner_id) === F.owner);
+  const link = (href, txt) => el("a", {href, textContent: txt, class: "cl", onclick: e => e.stopPropagation()});
+  const tel = c => c.phone ? link("tel:" + c.phone.replace(/[^\d+]/g, ""), c.phone) : "—";
+  const mail = c => c.email && /^[^\s@]+@[^\s@]+$/.test(c.email) ? link("mailto:" + c.email, c.email) : (c.email || "—");
+  const tbody = el("tbody"), cnt = el("small", {class: "cd-cnt"});
+  const fillBody = () => {
+    const rows = list.filter(pass).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    cnt.textContent = `Hiển thị ${rows.length}/${list.length} khách`;
+    tbody.replaceChildren(...(rows.length ? rows.map(c => { const tr = el("tr", {class: "click"}, ...[
+      el("span", {}, el("b", {textContent: c.name}), c.website ? el("small", {style: "display:block;color:var(--mute)", textContent: c.website.replace(/^https?:\/\//, "")}) : ""),
+      el("span", {}, c.boss_name || "—", c.contact ? el("small", {style: "display:block;color:var(--mute)", textContent: "Phụ trách: " + c.contact}) : ""), c.industry ? tag(c.industry, "") : el("small", {style: "color:var(--mute)", textContent: "Chưa rõ"}),
+      el("span", {}, c.province || "—", c.address ? el("small", {style: "display:block;color:var(--mute)", textContent: c.address}) : ""),
+      tel(c), mail(c), sizeName(c.company_size).split(" (")[0] || "—", tag(stageName(c.stage), STAGE_COLOR[c.stage]), String(nProj(c)), c.owner_id ? uname(c.owner_id) : "—"].map(x => el("td", {}, x)));
+      tr.onclick = () => openClientDetail(c.id); return tr; })
+      : [el("tr", {}, el("td", {colspan: String(COLS.length), class: "empty", textContent: "Không có khách nào khớp bộ lọc cột."}))]));
+  };
+  const filt = ([label, k, type, opts]) => type === "text"
+    ? el("input", {type: "search", placeholder: "Lọc…", "aria-label": "Lọc cột " + label, value: F[k] || "", oninput: e => { F[k] = e.target.value; fillBody(); }})
+    : (() => { const x = el("select", {"aria-label": "Lọc cột " + label, onchange: e => { F[k] = e.target.value; fillBody(); }}, el("option", {value: "", textContent: "Tất cả"}), ...opts.map(([v, l]) => el("option", {value: String(v), textContent: l}))); x.value = F[k] || ""; return x; })();
+  const resetBtn = el("button", {type: "button", class: "link", textContent: "Xoá lọc cột", onclick: () => { Object.keys(F).forEach(k => delete F[k]); distHost.replaceChildren(...dirTable()); }});
+  const distHost = el("div"), dirTable = () => { const th = el("thead", {}, el("tr", {}, COLS.map(([l]) => el("th", {textContent: l}))), el("tr", {class: "cf"}, COLS.map(c => el("th", {}, filt(c)))));
+    fillBody(); return [el("div", {class: "cd-bar"}, cnt, resetBtn), el("div", {class: "tw"}, el("table", {}, th, tbody))]; };
+  distHost.replaceChildren(...dirTable());
+  const table = distHost;
+  return [stats, el("div", {class: "cd-grid"}, dist("Theo ngành nghề", "industry"), dist("Theo khu vực", "province")), table];
+}
 async function clientsView() {
   const q = el("input", {type: "search", placeholder: "Tìm khách…", "aria-label": "Tìm khách", oninput: draw, style: "width:180px"});
   const ow = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi người phụ trách"}), ...optsOf(users.filter(u => u.role !== "staff")).map(([v, l]) => el("option", {value: v, textContent: l})));
-  const modeBtn = el("button", {onclick: () => { pipeMode = pipeMode === "board" ? "list" : "board"; draw(); }});
+  const distinct = k => [...new Set(clients.map(c => c[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "vi"));
+  const ind = el("select", {onchange: draw, "aria-label": "Lọc theo ngành nghề"}, el("option", {value: "", textContent: "Mọi ngành nghề"}), ...distinct("industry").map(v => el("option", {value: v, textContent: v})));
+  const prov = el("select", {onchange: draw, "aria-label": "Lọc theo khu vực"}, el("option", {value: "", textContent: "Mọi khu vực"}), ...distinct("province").map(v => el("option", {value: v, textContent: v})));
+  const modes = [["dir", "Danh bạ"], ["board", "Theo giai đoạn"], ["list", "Bảng bán hàng"]];
+  const seg = el("div", {class: "segc", role: "group", "aria-label": "Kiểu xem"}, ...modes.map(([k, l]) => el("button", {type: "button", textContent: l, onclick: () => { pipeMode = k; draw(); }})));
   const box = el("div");
   function draw() {
-    modeBtn.textContent = pipeMode === "board" ? "Xem dạng danh sách" : "Xem dạng bảng";
+    [...seg.children].forEach((b, i) => b.classList.toggle("on", modes[i][0] === pipeMode));
     const s = q.value.trim().toLowerCase();
-    const list = clients.filter(c => (!ow.value || String(c.owner_id) === ow.value) &&
-      (!s || [c.name, c.contact, c.email, c.phone, c.source].some(x => (x || "").toLowerCase().includes(s))));
+    const list = clients.filter(c => (!ow.value || String(c.owner_id) === ow.value) && (!ind.value || c.industry === ind.value) && (!prov.value || c.province === prov.value) &&
+      (!s || [c.name, c.contact, c.email, c.phone, c.source, c.boss_name, c.industry, c.province, c.address, c.tax_code].some(x => (x || "").toLowerCase().includes(s))));
     if (!clients.length) {
       box.replaceChildren(el("div", {class: "panel", style: "text-align:center;padding:30px"}, el("h2", {textContent: "Bắt đầu danh sách khách hàng", style: "font-size:16px;color:var(--text)"}),
         el("p", {style: "color:var(--mute)", textContent: "Thêm khách tiềm năng đầu tiên hoặc nhập nhiều khách cùng lúc từ file CSV."}),
         el("div", {class: "row", style: "justify-content:center"}, el("button", {class: "primary", textContent: "+ Thêm khách", onclick: () => openClient()}), el("button", {textContent: "Nhập từ CSV", onclick: openImport}))));
       return;
     }
+    if (pipeMode === "dir") { box.replaceChildren(...dirView(list)); return; }
     const by = st => list.filter(c => c.stage === st), sum = a => a.reduce((t, c) => t + c.expected_value, 0);
     const won = clients.filter(c => c.stage === "won").length, lost = clients.filter(c => c.stage === "lost").length;
     const forecast = list.filter(c => c.stage === "prospect" || c.stage === "negotiating").reduce((t, c) => t + c.expected_value * c.win_prob / 100, 0);
@@ -1231,7 +1373,7 @@ async function clientsView() {
       items.forEach(c => {
         const k = el("div", {class: "card", draggable: true, tabIndex: 0, onclick: () => openClientDetail(c.id), onkeydown: e => { if (e.key === "Enter") openClientDetail(c.id); }},
           el("div", {class: "t", textContent: c.name}),
-          el("div", {class: "m"}, el("span", {textContent: c.contact || c.source || ""}), el("span", {textContent: Math.round(c.win_prob) + "%"})),
+          el("div", {class: "m"}, el("span", {textContent: [c.industry, c.province].filter(Boolean).join(" · ") || c.contact || c.source || ""}), el("span", {textContent: Math.round(c.win_prob) + "%"})),
           el("div", {class: "m"}, el("span", {textContent: c.expected_value ? money(c.expected_value) : ""}), el("span", {style: lateContact(c) ? "color:var(--red)" : "", textContent: c.next_contact ? "Liên hệ " + fdate(c.next_contact) : ""})),
           c.wait_reason ? el("div", {class: "why", style: "color:var(--amber)", textContent: "Chờ: " + c.wait_reason}) : "",
           c.lost_reason ? el("div", {class: "why", textContent: "Không chốt: " + c.lost_reason}) : "");
@@ -1242,7 +1384,7 @@ async function clientsView() {
     })));
   }
   draw();
-  return el("div", {}, head("Khách hàng", q, ow, modeBtn, el("button", {textContent: "Nhập CSV", onclick: openImport}), el("button", {class: "primary", textContent: "+ Thêm khách", onclick: () => openClient()})), box);
+  return el("div", {}, head("Khách hàng", q, ow, ind, prov, seg, el("button", {textContent: "Nhập CSV", onclick: openImport}), el("button", {class: "primary", textContent: "+ Thêm khách", onclick: () => openClient()})), box);
 }
 
 /* ---------- giờ làm ---------- */
@@ -1442,6 +1584,7 @@ function sumFin(rows) {
 function openEntry(e, preset = {}) {
   formDialog({title: e ? "Sửa khoản thu/chi" : "Thêm khoản thu/chi", values: e || {kind: "income", status: "planned", entry_date: today(), ...preset}, fields: [
     {k: "kind", label: "Loại", type: "select", opts: [["income", "Thu"], ["expense", "Chi"]]},
+    {k: "exp_type", label: "Loại chi phí", type: "select", showIf: v => v.kind === "expense", opts: [["", "Chi phí khác (vận hành, dự án, freelancer…)"], ["interest", "Lãi vay"], ["tax", "Thuế"]]},
     {k: "project_id", label: "Dự án", type: "select", int: true, empty: "— Chi phí chung công ty —", opts: optsOf(projects)},
     {k: "category", label: "Hạng mục (ví dụ: Tạm ứng, Chạy ads, Thuê freelancer)", max: 80},
     {k: "amount", label: "Số tiền (đ)", type: "number", req: true},
@@ -1450,7 +1593,7 @@ function openEntry(e, preset = {}) {
     {k: "entry_date", label: "Ngày thu/chi thực tế", type: "date", showIf: v => v.status === "paid"},
     {k: "note", label: "Ghi chú", max: 300}],
     note: e && e.source === "contract" ? "Khoản này tự sinh từ giá trị hợp đồng. Sửa số tiền ở đây có thể làm tổng các đợt lệch hợp đồng." : "",
-    onSave: b => api(e ? "PATCH" : "POST", e ? "finance/" + e.id : "finance", e ? {...b, _ver: e.updated_at} : b), onDelete: e ? () => api("DELETE", "finance/" + e.id) : null});
+    onSave: b => { b = {...b, exp_type: b.kind === "expense" ? b.exp_type : ""}; return api(e ? "PATCH" : "POST", e ? "finance/" + e.id : "finance", e ? {...b, _ver: e.updated_at} : b); }, onDelete: e ? () => api("DELETE", "finance/" + e.id) : null});
 }
 async function markPaid(e) {
   const word = e.kind === "income" ? "thu" : "chi";
@@ -1460,7 +1603,7 @@ async function markPaid(e) {
 const entriesTable = list => tbl(["Ngày", "Loại", "Dự án", "Hạng mục", "Tình trạng", "Số tiền", ""], list.map(e => ({click: () => openEntry(e), cells: [
   e.status === "paid" ? fdate(e.entry_date) : e.due_date ? "Hạn " + fdate(e.due_date) : "—",
   tag(e.kind === "income" ? "Thu" : "Chi", e.kind === "income" ? "green" : "amber"), e.project_id ? pname(e.project_id) : "Chung",
-  el("span", {}, e.category || e.note || "—", e.source === "contract" ? " " : "", e.source === "contract" ? tag("Hợp đồng", "blue") : ""),
+  el("span", {}, e.category || e.note || "—", e.source === "contract" ? " " : "", e.source === "contract" ? tag("Hợp đồng", "blue") : "", e.exp_type ? " " : "", e.exp_type ? tag(e.exp_type === "tax" ? "Thuế" : "Lãi vay", "amber") : ""),
   e.status === "paid" ? tag(e.kind === "income" ? "Đã thu" : "Đã chi", "green") : finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : tag("Dự kiến", "blue"),
   money(e.amount),
   e.status === "planned" ? el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }}) : ""]})), [5]);
