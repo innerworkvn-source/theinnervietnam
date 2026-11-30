@@ -40,7 +40,7 @@ Chỉ dùng nội bộ, không có tài khoản khách hàng.
 6. **Timeline công việc**: dòng thời gian của từng task/dự án (tạo, giao, đổi trạng thái, nghẽn/gỡ nghẽn, bình luận, file).
 7. **Lịch sử thay đổi (audit log)**: ghi ai sửa gì, khi nào, giá trị cũ → mới cho khách hàng, dự án, task, tài chính; admin xem được toàn bộ.
 8. **Chi phí và thu chi tự động cập nhật**:
-   - Chi phí nhân sự = giờ làm × giá giờ công, tính lại ngay khi có giờ làm mới. **[Có]**
+   - Chi phí nhân sự = chi phí cố định theo tháng của từng người (Giám đốc nhập), cộng theo các tháng trong kỳ; phân bổ vào dự án theo số task hoàn thành. **[Có]**
    - **[Mới]** Khi khách "Đã chốt" và tạo dự án: tự sinh các khoản **thu dự kiến** theo giá trị hợp đồng (chia đợt thanh toán do người dùng đặt).
    - **[Mới]** Khoản thu dự kiến quá hạn tự đánh dấu "trễ"; khoản đến hạn hiện trên Tổng quan và lịch Giám đốc.
    - **[Mới]** Dự án đổi sang Hoàn thành thì tự chốt số liệu và hiện lãi thực tế so với dự tính.

@@ -29,6 +29,60 @@ button.link{background:none;border:0;color:var(--accent);padding:0;border-radius
 @media(max-width:700px){.cd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cd-stats .b4:nth-child(3){border-left:0}}
 .cf th{padding:4px 6px 8px;font-weight:400}.cf input,.cf select{padding:5px 8px;font-size:12px;border-radius:10px;width:100%;min-width:92px}
 .cd-bar{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px}.cd-cnt{color:var(--mute);font-size:12px}.cl{color:var(--accent);text-decoration:none;white-space:nowrap}.cl:hover{text-decoration:underline}
+.perf .pf-big,.perf .pf-cat,.perf .pf-tbl,.perf .pf-heat{margin-bottom:12px}
+.perf .pf-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 10px}.perf .pf-t h3{margin:0;font-size:16px}.perf .pf-t small{color:var(--mute)}
+.perf .pf-nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:8px 0}.perf .pf-nums .b4{cursor:default}.perf .pf-nums .b4n{font-size:34px}
+.perf .pf-eff{display:grid;grid-template-columns:minmax(150px,auto) minmax(0,1fr) minmax(150px,auto);gap:18px;align-items:center;padding:10px 14px 4px;border-top:1px solid rgba(29,158,117,.35)}
+.perf .pf-eff small{display:block;color:var(--mute);font-size:12px}.perf .pf-eff b{font-size:30px;font-weight:800;color:var(--accent)}
+.perf .pf-meter{height:14px;border-radius:7px;background:rgba(0,90,80,.15);overflow:hidden;display:block}.perf .pf-meter i{display:block;height:100%;background:var(--brand);border-radius:7px}.perf .pf-meter.s{height:9px;width:90px}
+.perf .pf-mini{display:inline-flex;align-items:center;gap:8px}.perf .pf-mini b{min-width:38px;text-align:right}
+.perf .c h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:15px}.perf .c h3 small{font-weight:400;color:var(--mute);font-size:12px}
+.perf .pf-row{display:grid;grid-template-columns:minmax(110px,.7fr) minmax(0,2fr) 34px minmax(130px,.9fr);gap:10px;align-items:center;margin:7px 0;font-size:13px}.perf .pf-row.zero{opacity:.45}
+.perf .pf-k{font-weight:600}.perf .pf-bar{height:12px;border-radius:6px;background:var(--line);display:flex;overflow:hidden}.perf .pf-bar i{display:block;height:100%}.perf .pf-bar .d{background:#005a50}.perf .pf-bar .r{background:#8fbab3}
+.perf .pf-row b{text-align:right}.perf .pf-row small{color:var(--mute)}.perf .pf-leg{display:flex;gap:14px;font-size:11px;color:var(--mute);margin-top:8px}.perf .pf-leg s{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;text-decoration:none}
+.perf .tw table .num{text-align:right}.perf .tot td{font-weight:700;border-top:2px solid var(--line)}.perf td.bad{color:#e95b2b;font-weight:700}
+.perf table.heat td.hc{text-align:center;min-width:26px;padding:6px 2px;font-size:11px;border:1px solid rgba(255,255,255,.7)}.perf table.heat th.num{text-align:center;padding:4px 2px;font-size:11px}
+@media(max-width:700px){.perf .pf-nums{grid-template-columns:repeat(2,minmax(0,1fr))}.perf .pf-eff{grid-template-columns:1fr}.perf .pf-row{grid-template-columns:minmax(90px,1fr) minmax(0,1.5fr) 30px}.perf .pf-row small{display:none}}
+.fin .c{margin-bottom:12px}.fin .c h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 10px;font-size:15px}
+.fin .fw .tt{white-space:normal;font-weight:700}.fin .fw-r{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}.fin .fw-r button{padding:5px 12px;font-size:12px}
+.fin .mbw{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}.fin .mb{display:inline-block;width:60px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.fin .mb i{display:block;height:100%;border-radius:4px}
+.fin .fin-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.fin .fin-sum{display:flex;gap:18px;flex-wrap:wrap;margin:2px 4px 8px;font-size:13px}.fin .fin-sum b{font-weight:700;font-size:15px}
+.fin .hero{margin-bottom:12px}
+.fin .fin-nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;position:sticky;top:0;z-index:5;padding:6px 0;background:linear-gradient(var(--bg2,#f4f8f7) 70%,transparent)}.fin .fin-nav button{font-size:13px;padding:6px 14px}
+.fin .fin-sec h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px;margin:16px 2px 8px}.fin .fin-sec h2 small{font-weight:400;color:var(--mute);font-size:12px}
+.fin .fin-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.fin .debt-p .dp-h{display:flex;gap:12px;align-items:center}.fin .debt-p .dp-h small{display:block;color:var(--mute);font-size:12px}.fin .debt-p .dp-h b{display:block;font-size:26px;font-weight:800}.fin .debt-p .dp-h small.bad{color:var(--red);font-weight:600}
+.fin .debt-p.t-green b{color:var(--accent)}.fin .debt-p.t-orange b{color:#e95b2b}
+.fin .age{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin:12px 0 6px}.fin .age i{display:block;height:100%}.fin .age-l{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--mute);margin-bottom:10px}.fin .age-l s{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;text-decoration:none}
+.fin .dg{border-top:1px solid var(--line)}.fin .dg-h{width:100%;display:grid;grid-template-columns:minmax(120px,1.4fr) minmax(40px,.7fr) auto auto 14px;gap:10px;align-items:center;padding:9px 4px;background:none;border:0;border-radius:10px;text-align:left;color:inherit}
+.fin .dg-h:hover,.fin .dg.open>.dg-h{background:var(--line)}.fin .dg-n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fin .dg-b{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:block}.fin .dg-b i{display:block;height:100%;background:var(--brand);border-radius:4px}
+.fin .debt-p.t-orange .dg-b i{background:#e95b2b}.fin .dg-h b{min-width:56px;text-align:right}.fin .arr{color:var(--mute);transition:transform .15s}.fin .dg.open .arr,.fin .arr.o{transform:rotate(90deg)}
+.fin .dg-body{padding:0 0 8px 12px}.fin .dg-e{display:flex;gap:10px;align-items:center;padding:7px 6px;border-top:1px dashed var(--line);cursor:pointer}.fin .dg-e:hover{background:var(--line)}.fin .dg-e small{display:block;color:var(--mute);font-size:12px}.fin .dg-e .tt{white-space:normal;font-weight:600}.fin .dg-e button{padding:4px 12px;font-size:12px}
+.fin .cc{font-size:11px;padding:2px 8px;border-radius:9px;white-space:nowrap}.fin .cc.o{background:#FAECE7;color:#a0360f}
+.fin .fin-sec2 .tw table .num{text-align:right}.fin .tot td{font-weight:700;border-top:2px solid var(--line)}.fin tr.sub td{background:rgba(29,158,117,.07);font-size:13px}
+.fin .nm{display:inline-flex;align-items:center;gap:8px;overflow:visible}.fin .nm *{overflow:visible!important;text-overflow:clip!important;white-space:nowrap}
+.fin .fin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin:0 0 12px}.fin .fin-kpis>div{padding:6px 14px;border-left:1px solid var(--line)}.fin .fin-kpis>div:first-child{border-left:0;padding-left:0}.fin .fin-kpis small{display:block;color:var(--mute);font-size:12px}.fin .fin-kpis b{font-size:22px;font-weight:800}
+.fin .fin-sec2 .segc{margin:0 0 10px}
+@media(max-width:700px){.fin .dg-h{grid-template-columns:minmax(80px,1fr) auto 14px}.fin .dg-b{display:none}}
+.calp .cal-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:-6px 0 8px}.calp .cal-title h2{margin:0;font-size:22px}.calp .cal-title small{color:var(--mute)}
+.calp .cal-lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mute);margin-bottom:10px}.calp .cal-lg i,.calp .cal-dots i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.calp .k-ev{--kc:#005a50}.calp .k-task{--kc:#7fb0a9}.calp .k-proj{--kc:#e95b2b}.calp .k-fin{--kc:#f2a07f}.calp .k-cli{--kc:#8a9e9b}
+.calp .cal-lg i,.calp .cal-dots i{background:var(--kc)}
+.calp .cal{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;margin-bottom:12px}
+.calp .cal-h{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--brand);color:#fff}.calp .cal-h div{padding:9px 8px;text-align:center;font-size:12px;font-weight:700}
+.calp .cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.calp .cal-c{min-height:112px;padding:6px 6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0;position:relative}.calp .cal-c:nth-child(7n){border-right:0}
+.calp .cal-c:hover{background:rgba(29,158,117,.08)}.calp .cal-c.other{background:rgba(0,0,0,.025);color:var(--mute)}.calp .cal-c.sel{outline:2px solid var(--brand);outline-offset:-2px;background:rgba(29,158,117,.10)}
+.calp .cal-n{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600}.calp .cal-c.today .cal-n span{background:#e95b2b;color:#fff;border-radius:999px;padding:1px 8px}
+.calp .cal-add{opacity:0;border:0;background:none;color:var(--brand);font-size:16px;line-height:1;padding:0 4px;border-radius:6px}.calp .cal-c:hover .cal-add,.calp .cal-c:focus-within .cal-add{opacity:1}
+.calp .cal-i{display:block;font-size:11px;line-height:1.3;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:color-mix(in srgb,var(--kc) 16%,transparent);border-left:3px solid var(--kc);color:var(--text)}
+.calp .k-ev.cal-i{background:var(--kc);color:#fff}.calp .cal-i small{display:block;color:var(--mute);font-size:10px;white-space:normal}.calp .k-ev.cal-i small{color:#d9ebe8}
+.calp .cal-more{font-size:11px;color:var(--mute);padding-left:4px}.calp .cal-dots{display:none;gap:3px}.calp .cal-dots i{width:7px;height:7px;margin:0}
+.calp .cal-d{margin-top:0}.calp .cal-dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.calp .cal-dh h3{margin:0;font-size:17px}.calp .cal-dh small{color:#e95b2b;font-weight:700}
+.calp .cal-r{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;margin:6px 0;border-radius:12px;border-left:4px solid var(--kc);background:color-mix(in srgb,var(--kc) 10%,transparent);cursor:pointer}.calp .cal-r:hover{background:color-mix(in srgb,var(--kc) 20%,transparent)}
+.calp .cal-t{min-width:54px;font-weight:700;font-size:13px}.calp .cal-r .tt{font-weight:600;white-space:normal}.calp .cal-r small{color:var(--mute);font-size:12px}
+.calp .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:12px}.calp .week .day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;min-width:0}.calp .week .day.today{outline:2px solid #e95b2b}.calp .week .cal-i{margin:4px 0;white-space:normal}
+@media(max-width:820px){.calp .cal-c{min-height:70px}.calp .cal-i,.calp .cal-more{display:none}.calp .cal-dots{display:flex;flex-wrap:wrap}.calp .week{grid-template-columns:1fr}}
 .hidden{display:none!important}
 .lnk{display:inline-block;font-size:11px;line-height:1;padding:4px 9px;border-radius:999px;background:var(--accbg);color:var(--accent);text-decoration:none;font-weight:600;white-space:nowrap;border:1px solid var(--line)}.lnk:hover{background:var(--accent);color:var(--solid)}.lnk.big{font-size:13px;padding:8px 14px}
 .lnkrow{margin:6px 0 4px;display:flex}
@@ -221,7 +275,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 .dash .dbt{border-top:1px solid rgba(255,255,255,.2);padding-top:12px}.dash .dbt b{font-size:22px}.dash .dbt .dl{margin-top:6px}
 .dash .stt b{display:flex;align-items:center;gap:8px;font-size:18px}.dash .stt i{width:12px;height:12px;border-radius:50%;display:inline-block;background:#9ef0c4;box-shadow:0 0 0 3px rgba(158,240,196,.25)}
 .dash .stt.s-warn i{background:#ffb59a;box-shadow:0 0 0 3px rgba(255,181,154,.3)}.dash .stt.s-warn b{color:#ffd0bd}
-.dash .stt.s-bad i{background:#e95b2b;box-shadow:0 0 0 4px rgba(233,91,43,.45)}.dash .stt.s-bad b{color:#fff;background:#e95b2b;border-radius:10px;padding:3px 10px;width:max-content}
+.dash .stt.s-bad i{background:#ff7a45;box-shadow:0 0 0 3px rgba(255,122,69,.35)}.dash .stt.s-bad b{color:#ffb59a}
 .dash .stt.s-none i{background:rgba(255,255,255,.5);box-shadow:none}
 .dash .pills{display:flex;gap:10px;flex-wrap:wrap}.dash .pill{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;min-width:96px}.dash .pill.hot{background:#e95b2b}.dash .pill small{display:block;font-size:11px;opacity:.85}.dash .pill b{font-size:22px;font-weight:500}
 .dash .c{background:var(--card,#fff);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
@@ -278,7 +332,11 @@ const PSTATUS = {planning: "Chuẩn bị", active: "Đang chạy", paused: "Tạ
 const PCOLOR = {planning: "", active: "blue", paused: "amber", done: "green"};
 const TSTATUS = [["todo", "Cần làm"], ["doing", "Đang làm"], ["blocked", "Bị nghẽn"], ["done", "Xong"]];
 const PRIO = {low: "Thấp", normal: "Thường", high: "Cao"};
-const ROLE = {admin: "Admin / Giám đốc", pm: "PM / Account", staff: "Nhân viên"};
+const ROLE = {admin: "Giám đốc", pm: "POD", staff: "Nhân viên"};
+// Cấp bậc (quyền): Giám đốc / POD / Nhân viên. Vai trò chuyên môn phụ thuộc cấp bậc: POD là PM hoặc Account; Nhân viên là Content creator, Media, Designer, Digital, Performance.
+const JOB = {pm: "PM", account: "Account", content_creator: "Content creator", media: "Media", designer: "Designer", digital: "Digital", performance: "Performance"};
+const JOB_OF = {admin: [], pm: ["pm", "account"], staff: ["content_creator", "media", "designer", "digital", "performance"]};
+const jobName = u => (u && JOB[u.job_role]) || "";
 let lastRoute = null, me, users = [], clients = [], contacts = [], projects = [], allTasks = [], tasks = [], pendingTasks = [], sheets = [], signup = false, dragging = null, renderId = 0;
 const canEdit = () => me && (me.role === "admin" || me.role === "pm");
 const isAdmin = () => me && me.role === "admin";
@@ -363,7 +421,7 @@ async function reload() {
 
 /* ---------- định tuyến ---------- */
 const NAV = [["#/", "Tổng quan", "admin pm staff"], ["#/projects", "Dự án", "admin pm staff"], ["#/tasks", "Bảng task", "admin pm staff"],
-  ["#/clients", "Khách hàng", "admin pm"], ["#/timesheet", "Giờ làm", "admin pm staff"], ["#/finance", "Tài chính", "admin"], ["#/team", "Nhân sự", "admin"], ["#/audit", "Lịch sử", "admin"], ["#/today", "Hôm nay", "director"], ["#/calendar", "Lịch", "director"]];
+  ["#/clients", "Khách hàng", "admin pm"], ["#/performance", "Hiệu suất", "admin pm staff"], ["#/finance", "Tài chính", "admin"], ["#/team", "Nhân sự", "admin"], ["#/today", "Hôm nay", "director"], ["#/calendar", "Lịch cá nhân", "director"]];
 window.onhashchange = () => me && render();
 async function render() {
   const id = ++renderId, h = location.hash || "#/";
@@ -378,7 +436,7 @@ async function render() {
     const m = h.match(/^#\/project\/(\d+)$/);
     if (m) view = await projectDetail(Number(m[1]));
     else view = await ({"#/": dashboard, "#/projects": projectsView, "#/tasks": tasksView, "#/clients": clientsView,
-      "#/timesheet": timesheetView, "#/finance": financeView, "#/team": teamView, "#/audit": auditView, "#/today": todayView, "#/calendar": calendarView, "#/settings": settingsView}[h] || dashboard)();
+      "#/timesheet": timesheetView, "#/performance": performanceView, "#/finance": financeView, "#/team": teamView, "#/audit": auditView, "#/today": todayView, "#/calendar": calendarView, "#/settings": settingsView}[h] || dashboard)();
   } catch (x) { view = el("div", {class: "panel"}, el("div", {class: "err", role: "alert", textContent: x.message}), el("button", {textContent: "Thử lại", onclick: () => render()})); }
   if (id === renderId) $("main").replaceChildren(view);
 }
@@ -659,7 +717,7 @@ const taskRow = t => el("div", {class: "item", onclick: () => openTask(t)},
 const PERIOD_KEY = "inner-agency-period";
 let period = (() => { try { const v = JSON.parse(localStorage.getItem(PERIOD_KEY)); if (v && ["all", "month", "quarter", "year"].includes(v.kind)) return v; } catch (_) { /* không có localStorage */ } return {kind: "all"}; })();
 const nowP = () => { const n = new Date(); return {kind: "month", y: n.getFullYear(), m: n.getMonth() + 1, q: Math.floor(n.getMonth() / 3) + 1}; };
-const DP = Object.fromEntries(["money", "proj"].map(k => [k, (() => { try { const v = JSON.parse(localStorage.getItem(PERIOD_KEY + "-" + k)); if (v && ["all", "month", "quarter", "year"].includes(v.kind)) return v; } catch (_) { /* bỏ qua */ } return nowP(); })()]));
+const DP = Object.fromEntries(["money", "proj", "perf"].map(k => [k, (() => { try { const v = JSON.parse(localStorage.getItem(PERIOD_KEY + "-" + k)); if (v && ["all", "month", "quarter", "year"].includes(v.kind)) return v; } catch (_) { /* bỏ qua */ } return nowP(); })()]));
 function periodRange(P = period) {
   const {kind, y, m, q} = P, p2 = n => String(n).padStart(2, "0");
   if (kind === "month") return {from: `${y}-${p2(m)}-01`, to: `${y}-${p2(m)}-${p2(new Date(y, m, 0).getDate())}`, label: `Tháng ${m}/${y}`};
@@ -804,7 +862,7 @@ async function dashboard() {
   const LM = lastMonths();
   const kpi = (l, n, hot, go, cmp, tone = "gray") => el("div", {class: "c kpi t-" + (hot && n ? "orange" : tone) + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
   // Một ô duy nhất, 4 số nổi bật, ngăn cách bằng vạch
-  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], ["Giờ làm", hrs(hoursN(pr)), "#/timesheets"]]
+  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], ["Giờ làm", hrs(hoursN(pr)), "#/performance"]]
     .map(([l, n, go]) => el("button", {type: "button", class: "b4", onclick: () => location.hash = go}, el("span", {class: "b4n", textContent: n}), el("span", {class: "b4l", textContent: l})))));
   // --- Hiện tại + pipeline: gộp một ô
   const cnt = k => projects.filter(p => (p.deal_status || "won") === k && inProj(p)), allP = projects.filter(p => inProj(p)).length;
@@ -904,7 +962,7 @@ function openProject(p, preset = {}) {
     {k: "start_date", label: "Bắt đầu", type: "date", req: true}, {k: "end_date", label: "Kết thúc", type: "date", req: true},
     {k: "client_id", label: "Khách hàng", type: "select", int: true, req: true, empty: "— Chọn khách hàng —",
       opts: () => [grp("Đã chốt", "won"), grp("Chưa chốt (dự kiến, đang chốt)", "open"), ...(clientStageOf(known) === "lost" ? [grp("Không chốt", "lost")] : [])].filter(g => g.items.length)},
-    {k: "pm_id", label: "PM / Account phụ trách", type: "select", int: true, req: true, empty: "— Chọn —", opts: optsOf(activeUsers().filter(u => u.role !== "staff"))},
+    {k: "pm_id", label: "PM / Account phụ trách", type: "select", int: true, req: true, empty: "— Chọn —", opts: activeUsers().filter(u => u.role !== "staff").map(u => [u.id, u.name + (jobName(u) ? " · " + jobName(u) : "")])},
     {k: "deal_status", label: "Tình trạng dự án", type: "select", req: true, opts: Object.entries(DEAL),
       hint: "Chỉ khi chọn “Đã chốt” hệ thống mới tính doanh thu và tạo khoản thu."},
     {k: "budget", label: "Tổng thu của dự án (đ)", type: "number", req: true},
@@ -1001,7 +1059,7 @@ async function projectDetail(id) {
 let tlGroup = "assignee", tlStatus = "", tlSearch = "", tlWho = "", tlType = "", tlAdding = null, tlNote = "", taskViewProject = null;
 const tlCollapsed = new Set();
 const STATUS_PILL = {todo: "", doing: "amber", blocked: "red", done: "green"};
-const TTYPE = [["content", "Content"], ["design", "Design"], ["video_shoot", "Quay Phim"], ["video_edit", "Dựng video"], ["photo", "Chụp & retouch"]];
+const TTYPE = [["content", "Content"], ["script", "Kịch bản"], ["video_edit", "Edit"], ["retouch", "Retouch"], ["design", "Design"], ["ads", "Ads"], ["video_shoot", "Shooting"], ["photo", "Chụp ảnh"], ["plan", "Plan"], ["other", "Khác"]];
 const ttypeName = v => (TTYPE.find(x => x[0] === v) || [0, ""])[1];
 function taskListSection(pid) {
   const opt = ([v, l]) => el("option", {value: v, textContent: l});
@@ -1396,6 +1454,64 @@ function openSheet(s) {
     {k: "hours", label: "Số giờ", type: "number", req: true}, {k: "note", label: "Ghi chú", max: 300}],
     onSave: b => api(s ? "PATCH" : "POST", s ? "timesheets/" + s.id : "timesheets", b), onDelete: s ? () => api("DELETE", "timesheets/" + s.id) : null});
 }
+/* ---------- hiệu suất ---------- */
+// Định nghĩa: "task trong kỳ" = task đã duyệt có hạn (hoặc ngày bắt đầu / ngày tạo nếu chưa có hạn) rơi vào kỳ.
+// % hiệu suất = số task hoàn thành ÷ số task trong kỳ; % đúng hạn = hoàn thành trước hoặc đúng hạn ÷ số task hoàn thành có hạn.
+async function performanceView() {
+  const staffView = me.role === "staff", td = today(), now = new Date(), dayOfTs = ts => ymd(new Date(ts * 1000));
+  const range = periodRange(DP.perf) || {from: `${now.getFullYear()}-01-01`, to: `${now.getFullYear()}-12-31`, label: "Năm " + now.getFullYear()};
+  const kind = DP.perf.kind === "all" ? "year" : DP.perf.kind;
+  const mine = tasks.filter(t => !staffView || t.assignee_id === me.id);
+  const keyDay = t => t.due_date || t.start_date || dayOfTs(t.created_at);
+  const inTask = (t, r) => inR(keyDay(t), r), doneAt = t => t.status === "done" && t.completed_at ? dayOfTs(t.completed_at) : "";
+  const onTime = t => t.status === "done" && (!t.due_date || (t.completed_at && dayOfTs(t.completed_at) <= t.due_date));
+  const doneIn = (arr, r) => arr.filter(t => t.status === "done" && t.completed_at && inR(doneAt(t), r)).length;
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const R = {day: {from: td, to: td}, month: {from: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), to: ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0))},
+    quarter: {from: ymd(new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1)), to: ymd(new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + 3, 0))}, year: {from: `${now.getFullYear()}-01-01`, to: `${now.getFullYear()}-12-31`}};
+  const scope = mine.filter(t => inTask(t, range)), done = scope.filter(t => t.status === "done"), doneT = done.filter(t => t.due_date), late = scope.filter(t => t.status !== "done" && t.due_date && t.due_date < td);
+  const doing = scope.filter(t => t.status === "doing").length, todo = scope.filter(t => t.status === "todo").length, blocked = scope.filter(t => t.status === "blocked").length;
+  const eff = pct(done.length, scope.length), ontime = pct(doneT.filter(onTime).length, doneT.length);
+  const v = el("div", {class: "dash perf"}, head("Hiệu suất", periodPicker("perf")));
+  // --- Ô lớn 1: tổng số task trong kỳ
+  v.append(el("div", {class: "c pf-big t-green"}, el("div", {class: "pf-t"}, el("h3", {textContent: `Tổng số task · ${range.label}`}), el("small", {textContent: staffView ? "Chỉ tính việc của bạn" : "Toàn bộ nhân viên"})),
+    el("div", {class: "pf-nums"}, ...[["Tổng task", scope.length], ["Hoàn thành", done.length], ["Đang làm", doing], ["Cần làm", todo], ["Nghẽn", blocked], ["Trễ hạn", late.length]].map(([l, n]) =>
+      el("div", {class: "b4" + (l === "Trễ hạn" && n || l === "Nghẽn" && n ? " hot" : "")}, el("span", {class: "b4n", textContent: String(n)}), el("span", {class: "b4l", textContent: l})))),
+    el("div", {class: "pf-eff"}, el("div", {}, el("small", {textContent: "% hiệu suất công việc (hoàn thành ÷ tổng task)"}), el("b", {textContent: eff + "%"})),
+      el("div", {class: "pf-meter", role: "img", "aria-label": `Hiệu suất ${eff}%`}, el("i", {style: `width:${eff}%`})),
+      el("div", {}, el("small", {textContent: "% đúng hạn (xong trước hoặc đúng hạn)"}), el("b", {textContent: doneT.length ? ontime + "%" : "—"})))));
+  // --- Ô lớn 2: task theo hạng mục
+  const cats = [...TTYPE, ["", "Chưa phân loại"]].map(([k, l]) => { const a = scope.filter(t => (t.task_type || "") === k), d = a.filter(t => t.status === "done").length; return {k, l, n: a.length, d, late: a.filter(t => t.status !== "done" && t.due_date && t.due_date < td).length}; }).filter(c => c.n || c.k);
+  const mxC = Math.max(1, ...cats.map(c => c.n));
+  v.append(el("div", {class: "c pf-cat"}, el("h3", {}, "Task theo hạng mục", el("small", {textContent: `${range.label} · tổng ${scope.length} task`})),
+    ...cats.map(c => el("div", {class: "pf-row" + (c.n ? "" : " zero")}, el("span", {class: "pf-k", textContent: c.l}), el("span", {class: "pf-bar", title: `${c.d}/${c.n} hoàn thành`}, el("i", {class: "d", style: `width:${c.d / mxC * 100}%`}), el("i", {class: "r", style: `width:${(c.n - c.d) / mxC * 100}%`})),
+      el("b", {textContent: String(c.n)}), el("small", {textContent: c.n ? `${c.d} xong · ${pct(c.d, c.n)}%` + (c.late ? ` · ${c.late} trễ` : "") : "—"}))),
+    el("div", {class: "pf-leg"}, el("span", {}, el("s", {style: "background:#005a50"}), "Đã hoàn thành"), el("span", {}, el("s", {style: "background:#8fbab3"}), "Chưa xong"))));
+  // --- Bảng nhân viên: số task xong theo ngày / tháng / quý / năm và hiệu suất trong kỳ chọn
+  const ids = staffView ? [me.id] : [...new Set([...activeUsers().filter(u => u.role === "staff").map(u => u.id), ...scope.map(t => t.assignee_id || 0)])];
+  const ppl = ids.map(id => { const own = mine.filter(t => (t.assignee_id || 0) === id), sc = own.filter(t => inTask(t, range)), dn = sc.filter(t => t.status === "done"), dt = dn.filter(t => t.due_date);
+    return {id, own, d1: doneIn(own, R.day), d2: doneIn(own, R.month), d3: doneIn(own, R.quarter), d4: doneIn(own, R.year), n: sc.length, dn: dn.length, eff: pct(dn.length, sc.length), ot: dt.length ? pct(dt.filter(onTime).length, dt.length) : null, lt: sc.filter(t => t.status !== "done" && t.due_date && t.due_date < td).length}; })
+    .filter(x => x.id || x.n).sort((a, b) => b.d2 - a.d2 || b.n - a.n);
+  const tot = k => ppl.reduce((a, x) => a + x[k], 0);
+  v.append(el("div", {class: "c pf-tbl"}, el("h3", {}, "Nhân viên: số task đã hoàn thành", el("small", {textContent: "Hôm nay · tháng · quý · năm là tính từ hôm nay; cột hiệu suất theo kỳ đang chọn"})),
+    el("div", {class: "tw"}, el("table", {}, el("thead", {}, el("tr", {}, ["Nhân viên", "Hôm nay", "Tháng này", "Quý này", "Năm nay", `Task (${range.label})`, "Hoàn thành", "% hiệu suất", "% đúng hạn", "Trễ"].map((h, i) => el("th", {textContent: h, class: i > 0 && i !== 7 ? "num" : ""})))),
+      el("tbody", {}, ...ppl.map(x => el("tr", {}, el("td", {}, el("span", {class: "nm"}, x.id ? dav(x.id) : avatar("?", 28), el("span", {}, el("span", {textContent: x.id ? uname(x.id) : "Chưa giao"}), jobName(users.find(u => u.id === x.id)) ? el("small", {style: "display:block;color:var(--mute);font-size:11px", textContent: jobName(users.find(u => u.id === x.id))}) : ""))),
+        ...["d1", "d2", "d3", "d4", "n", "dn"].map(k => el("td", {class: "num", textContent: String(x[k])})),
+        el("td", {}, el("span", {class: "pf-mini"}, el("span", {class: "pf-meter s"}, el("i", {style: `width:${x.eff}%`})), el("b", {textContent: x.eff + "%"}))),
+        el("td", {class: "num", textContent: x.ot === null ? "—" : x.ot + "%"}), el("td", {class: "num" + (x.lt ? " bad" : ""), textContent: String(x.lt)}))),
+        ppl.length > 1 ? el("tr", {class: "tot"}, el("td", {textContent: "Tổng"}), ...["d1", "d2", "d3", "d4", "n", "dn"].map(k => el("td", {class: "num", textContent: String(tot(k))})), el("td", {}, el("b", {textContent: pct(tot("dn"), tot("n")) + "%"})), el("td", {}), el("td", {class: "num", textContent: String(tot("lt"))})) : "")))));
+  // --- Bản đồ nhiệt: task hoàn thành theo ngày (kỳ tháng) hoặc theo tháng (quý, năm)
+  const cols = []; if (kind === "month") { const [yy, mm] = range.from.split("-").map(Number), last = new Date(yy, mm, 0).getDate(); for (let d = 1; d <= last; d++) { const ds = `${yy}-${String(mm).padStart(2, "0")}-${String(d).padStart(2, "0")}`; cols.push({l: String(d), r: {from: ds, to: ds}}); } }
+  else { let [y0, m0] = range.from.split("-").map(Number); const [y1, m1] = range.to.split("-").map(Number); for (; y0 < y1 || (y0 === y1 && m0 <= m1); m0 === 12 ? (y0++, m0 = 1) : m0++) cols.push({l: "T" + m0, r: {from: ymd(new Date(y0, m0 - 1, 1)), to: ymd(new Date(y0, m0, 0))}}); }
+  const mat = ppl.map(x => ({id: x.id, c: cols.map(c => doneIn(x.own, c.r))})), mx = Math.max(1, ...mat.flatMap(m => m.c));
+  v.append(el("div", {class: "c pf-heat"}, el("h3", {}, kind === "month" ? "Task hoàn thành mỗi ngày" : "Task hoàn thành mỗi tháng", el("small", {textContent: range.label})),
+    el("div", {class: "tw"}, el("table", {class: "heat"}, el("thead", {}, el("tr", {}, el("th", {textContent: "Nhân viên"}), ...cols.map(c => el("th", {class: "num", textContent: c.l})), el("th", {class: "num", textContent: "Tổng"}))),
+      el("tbody", {}, ...mat.map(m => el("tr", {}, el("td", {}, el("span", {class: "nm"}, m.id ? dav(m.id) : avatar("?", 28), el("span", {textContent: m.id ? uname(m.id) : "Chưa giao"}))),
+        ...m.c.map((n, i) => el("td", {class: "hc", title: `${m.id ? uname(m.id) : "Chưa giao"} · ${cols[i].l}: ${n} task`, style: n ? `background:rgba(0,90,80,${(.15 + .85 * n / mx).toFixed(2)});color:${n / mx > .45 ? "#fff" : "inherit"}` : ""}, n ? String(n) : "")),
+        el("td", {class: "num", textContent: String(m.c.reduce((a, b) => a + b, 0))})))))),
+    ppl.length ? "" : el("div", {class: "empty", textContent: "Chưa có dữ liệu trong kỳ này."})));
+  return v;
+}
 async function timesheetView() {
   const month = el("input", {type: "month", value: today().slice(0, 7), onchange: draw, style: "width:auto"});
   const who = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi người"}), ...optsOf(users).map(([v, l]) => el("option", {value: v, textContent: l})));
@@ -1428,31 +1544,50 @@ function openEvent(e, dayStr) {
     note: "Lịch này chỉ mình bạn xem được.",
     onSave: b => api(e ? "PATCH" : "POST", e ? "events/" + e.id : "events", e ? {...b, _ver: e.updated_at} : b), onDelete: e ? () => api("DELETE", "events/" + e.id) : null});
 }
+let calMode = "month", calMonth = null, calSel = null;
+const FULL_WD = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 async function calendarView() {
-  weekStart = weekStart || mondayOf(new Date());
   let events;
-  let fin = [];
-  try { events = await api("GET", "events"); } catch (x) { return el("div", {}, head("Lịch"), loadErr(x)); }
-  try { fin = await api("GET", "finance"); } catch (_) { fin = []; }
-  const days = [...Array(7)].map((_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; });
-  const shift = n => { weekStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + n); render(); };
-  const todayS = today();
-  const grid = el("div", {class: "week"}, days.map((d, i) => {
-    const ds = ymd(d), items = [];
-    events.filter(e => e.start_at.slice(0, 10) === ds).forEach(e => items.push(el("div", {class: "ev me", tabIndex: 0, onclick: () => openEvent(e, ds), onkeydown: k => { if (k.key === "Enter") openEvent(e, ds); }},
-      el("b", {textContent: e.start_at.slice(11, 16)}), " " + e.title, e.remind_min ? el("small", {textContent: "Nhắc trước " + e.remind_min + " phút"}) : "")));
-    tasks.filter(t => t.status !== "done" && t.due_date === ds).forEach(t => items.push(el("div", {class: "ev task", onclick: () => openTask(t)}, "Hạn việc: " + t.title, el("small", {textContent: pname(t.project_id)}))));
-    projects.filter(p => p.end_date === ds && p.status !== "done").forEach(p => items.push(el("div", {class: "ev proj", onclick: () => { location.hash = "#/project/" + p.id; }}, "Hết hạn dự án: " + p.name)));
-    fin.filter(e => e.status === "planned" && e.due_date === ds).forEach(e => items.push(el("div", {class: "ev fin", onclick: () => openEntry(e)}, `Đến hạn ${e.kind === "income" ? "thu" : "chi"}: ${money(e.amount)}`, el("small", {textContent: e.project_id ? pname(e.project_id) : "Chung"}))));
-    clients.filter(c => c.next_contact === ds && (c.stage === "prospect" || c.stage === "negotiating")).forEach(c => items.push(el("div", {class: "ev cli", onclick: () => openClientDetail(c.id)}, "Liên hệ khách: " + c.name)));
-    return el("section", {class: "day" + (ds === todayS ? " today" : "")}, el("div", {class: "row", style: "justify-content:space-between;margin-bottom:6px"},
-      el("b", {textContent: `${WD[i]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`}), el("button", {class: "link", textContent: "+", "aria-label": "Thêm sự kiện ngày " + ds, onclick: () => openEvent(null, ds)})),
-      ...(items.length ? items : [el("div", {class: "empty", textContent: "Trống"})]));
-  }));
-  const last = days[6];
-  return el("div", {}, head("Lịch của tôi", el("button", {textContent: "‹ Tuần trước", onclick: () => shift(-7)}), el("button", {textContent: "Tuần này", onclick: () => { weekStart = null; render(); }}),
-    el("button", {textContent: "Tuần sau ›", onclick: () => shift(7)}), el("button", {class: "primary", textContent: "+ Sự kiện", onclick: () => openEvent(null, todayS)})),
-    el("div", {style: "color:var(--mute);margin:-6px 0 10px", textContent: `${pad2(days[0].getDate())}/${pad2(days[0].getMonth() + 1)} – ${pad2(last.getDate())}/${pad2(last.getMonth() + 1)}/${last.getFullYear()} · Lịch riêng của bạn, cùng hạn việc, hạn dự án và ngày hẹn khách.`}), grid);
+  try { events = await api("GET", "events"); } catch (x) { return el("div", {}, head("Lịch cá nhân"), loadErr(x)); }
+  const todayS = today(), now = new Date();
+  calMonth = calMonth || new Date(now.getFullYear(), now.getMonth(), 1); calSel = calSel || todayS; weekStart = weekStart || mondayOf(new Date());
+  // Lịch riêng của Giám đốc: chỉ có sự kiện cá nhân, không gồm task, dự án, thu chi hay khách hàng của công ty
+  const items = ds => {
+    const out = [];
+    events.filter(e => e.start_at.slice(0, 10) === ds).sort((x, y) => x.start_at < y.start_at ? -1 : 1).forEach(e => out.push({k: "ev", time: e.start_at.slice(11, 16), t: e.title, sub: e.remind_min ? "Nhắc trước " + e.remind_min + " phút" : "", go: () => openEvent(e, ds)}));
+    return out;
+  };
+  const chip = (it, full) => el("div", {class: "cal-i k-" + it.k, tabIndex: 0, title: it.t + (it.sub ? " · " + it.sub : ""), onclick: e => { e.stopPropagation(); it.go(); }, onkeydown: k => { if (k.key === "Enter") it.go(); }},
+    it.time ? el("b", {textContent: it.time}) : "", el("span", {textContent: (it.time ? " " : "") + it.t}), full && it.sub ? el("small", {textContent: it.sub}) : "");
+  const mode = el("div", {class: "segc", role: "group", "aria-label": "Kiểu xem lịch"}, ...[["month", "Tháng"], ["week", "Tuần"]].map(([k, l]) => el("button", {type: "button", textContent: l, class: calMode === k ? "on" : "", onclick: () => { calMode = k; render(); }})));
+  let titleTxt, prev, next, grid;
+  if (calMode === "month") {
+    const y = calMonth.getFullYear(), m = calMonth.getMonth(), first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate(), weeks = Math.ceil((lead + dim) / 7), start = new Date(y, m, 1 - lead);
+    titleTxt = `Tháng ${m + 1}/${y}`;
+    prev = () => { calMonth = new Date(y, m - 1, 1); calSel = ymd(calMonth); render(); }; next = () => { calMonth = new Date(y, m + 1, 1); calSel = ymd(calMonth); render(); };
+    const cells = [...Array(weeks * 7)].map((_, i) => { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), ds = ymd(d), its = items(ds), other = d.getMonth() !== m;
+      return el("div", {class: "cal-c" + (other ? " other" : "") + (ds === todayS ? " today" : "") + (ds === calSel ? " sel" : ""), tabIndex: 0, role: "button", "aria-label": `${d.getDate()}/${d.getMonth() + 1}: ${its.length} mục`,
+        onclick: () => { calSel = ds; if (other) calMonth = new Date(d.getFullYear(), d.getMonth(), 1); render(); }, onkeydown: k => { if (k.key === "Enter") { calSel = ds; render(); } }},
+        el("div", {class: "cal-n"}, el("span", {textContent: String(d.getDate()) + (d.getDate() === 1 ? "/" + (d.getMonth() + 1) : "")}), el("button", {type: "button", class: "cal-add", textContent: "+", "aria-label": "Thêm sự kiện ngày " + ds, onclick: e => { e.stopPropagation(); openEvent(null, ds); }})),
+        ...its.slice(0, 3).map(it => chip(it)), its.length > 3 ? el("div", {class: "cal-more", textContent: `+${its.length - 3} mục nữa`}) : "",
+        its.length ? el("div", {class: "cal-dots", "aria-hidden": "true"}, ...its.slice(0, 5).map(it => el("i", {class: "k-" + it.k}))) : ""); });
+    grid = el("div", {class: "cal"}, el("div", {class: "cal-h"}, WD.map(w => el("div", {textContent: w}))), el("div", {class: "cal-g"}, cells));
+  } else {
+    const days = [...Array(7)].map((_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; }), last = days[6];
+    titleTxt = `${pad2(days[0].getDate())}/${pad2(days[0].getMonth() + 1)} – ${pad2(last.getDate())}/${pad2(last.getMonth() + 1)}/${last.getFullYear()}`;
+    prev = () => { weekStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() - 7); render(); }; next = () => { weekStart = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7); render(); };
+    grid = el("div", {class: "week"}, days.map((d, i) => { const ds = ymd(d), its = items(ds);
+      return el("section", {class: "day" + (ds === todayS ? " today" : "")}, el("div", {class: "row", style: "justify-content:space-between;margin-bottom:6px"}, el("b", {textContent: `${WD[i]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`}),
+        el("button", {class: "link", textContent: "+", "aria-label": "Thêm sự kiện ngày " + ds, onclick: () => openEvent(null, ds)})), ...(its.length ? its.map(it => chip(it, true)) : [el("div", {class: "empty", textContent: "Trống"})])); }));
+  }
+  // chi tiết ngày đang chọn
+  const sd = new Date(calSel + "T00:00:00"), sits = items(calSel);
+  const detail = el("div", {class: "c cal-d"}, el("div", {class: "cal-dh"}, el("div", {}, el("small", {textContent: calSel === todayS ? "Hôm nay" : ""}), el("h3", {textContent: `${FULL_WD[sd.getDay()]}, ${pad2(sd.getDate())}/${pad2(sd.getMonth() + 1)}/${sd.getFullYear()}`})), el("button", {class: "primary", type: "button", textContent: "+ Thêm sự kiện", onclick: () => openEvent(null, calSel)})),
+    ...(sits.length ? sits.map(it => el("div", {class: "cal-r k-" + it.k, onclick: it.go, tabIndex: 0, role: "button", onkeydown: k => { if (k.key === "Enter") it.go(); }}, el("span", {class: "cal-t", textContent: it.time || "Cả ngày"}), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: it.t}), it.sub ? el("small", {textContent: it.sub}) : ""))) : [el("div", {class: "empty", textContent: "Ngày này chưa có sự kiện. Bấm “+ Thêm sự kiện” để tạo."})]));
+  const legend = el("div", {class: "cal-lg"}, el("span", {}, el("i", {class: "k-ev"}), "Sự kiện cá nhân"), el("span", {style: "margin-left:auto"}, "Chỉ mình Giám đốc xem được"));
+  return el("div", {class: "dash calp"}, head("Lịch cá nhân", mode, el("button", {textContent: "‹", "aria-label": "Kỳ trước", onclick: prev}), el("button", {textContent: "Hôm nay", onclick: () => { calMonth = null; weekStart = null; calSel = todayS; render(); }}), el("button", {textContent: "›", "aria-label": "Kỳ sau", onclick: next}),
+      el("button", {class: "primary", textContent: "+ Sự kiện", onclick: () => openEvent(null, calSel)})),
+    el("div", {class: "cal-title"}, el("h2", {textContent: titleTxt}), el("small", {textContent: "Lịch riêng của Giám đốc. Không hiển thị task hay dữ liệu của công ty."})), legend, grid, detail);
 }
 function renderBrief(box, b) {
   box.replaceChildren(el("h2", {style: "color:var(--text);font-size:15px"}, b.title, b.partial ? tag(" cập nhật đến hiện tại", "amber") : ""),
@@ -1651,42 +1786,132 @@ function openSchedule(p, entries) {
   if (dlg.open) dlg.close();
   dlg.showModal();
 }
+let FIN_OTHER = "cat";
+const FIN_OPEN = new Set();
 async function financeView() {
-  const [s, entries] = await Promise.all([api("GET", "finance/summary" + periodQS()), api("GET", "finance")]);
+  const [s, entries, tstats] = await Promise.all([api("GET", "finance/summary" + periodQS()), api("GET", "finance"), api("GET", "team/stats" + periodQS())]);
   const range = periodRange(), inLedger = e => !range || (e.status === "paid" ? inPeriod(e.entry_date) : inPeriod(e.due_date));
-  const tot = sumFin(s.by_project), v = el("div", {}, head("Tài chính", periodPicker(), el("button", {class: "primary", textContent: "+ Khoản thu/chi", onclick: () => openEntry()})));
+  const tot = sumFin(s.by_project), v = el("div", {class: "dash fin"}, head("Tài chính", periodPicker(), el("button", {class: "primary", textContent: "+ Khoản thu/chi", onclick: () => openEntry()})));
   const planned = s.by_project.reduce((a, r) => [a[0] + r.income_planned, a[1] + r.expense_planned], [0, 0]);
-  v.append(el("div", {class: "grid"}, stat("Đã thu", money(tot.ip)), stat("Đã chi", money(tot.ep)), stat("Chi phí nhân sự (giờ × giá giờ)", money(tot.labor)),
-    stat("Lãi thực tế (đã thu − đã chi − nhân sự)", money(tot.actual), tot.actual < 0), stat("Lãi dự tính (gồm khoản dự kiến)", money(tot.profit), tot.profit < 0),
-    stat("Thu dự kiến", money(planned[0])), stat("Chi dự kiến", money(planned[1])), stat("Thu đang trễ hạn", money(tot.late), tot.late > 0)));
-  const lim = new Date(); lim.setDate(lim.getDate() + 14);
-  const watch = entries.filter(e => e.status === "planned" && e.due_date && e.due_date <= ymd(lim)).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
-  v.append(el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Cần theo dõi (trễ hạn và 14 ngày tới)"}), ...(watch.length ? watch.map(e => el("div", {class: "item", onclick: () => openEntry(e)},
-    el("div", {}, el("div", {textContent: `${e.kind === "income" ? "Thu" : "Chi"} ${money(e.amount)} · ${e.project_id ? pname(e.project_id) : "Chung"}`}), el("small", {textContent: e.category || ""})),
-    el("div", {class: "row"}, finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : el("small", {textContent: "Hạn " + fdate(e.due_date)}),
-      el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }})))) : [el("div", {class: "empty", textContent: "Không có khoản nào đến hạn hoặc trễ hạn."})])));
+  // --- khoá tháng cho biểu đồ
   let keys;
   if (range && period.kind === "year") keys = [...Array(12)].map((_, i) => `${period.y}-${pad2(i + 1)}`);
   else if (range && period.kind === "quarter") keys = [0, 1, 2].map(i => `${period.y}-${pad2((period.q - 1) * 3 + 1 + i)}`);
   else { const end = range && period.kind === "month" ? new Date(period.y, period.m - 1, 1) : new Date(); keys = [...Array(6)].map((_, i) => { const d = new Date(end.getFullYear(), end.getMonth() - 5 + i, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; }); }
-  const chartTitle = range && period.kind !== "month" ? `Thu chi đã thực hiện theo tháng, ${range.label}` : range ? `Thu chi đã thực hiện, 6 tháng tính đến ${range.label}` : "Thu chi đã thực hiện, 6 tháng gần nhất";
   const mv = {}; s.months.forEach(m => { (mv[m.m] = mv[m.m] || {})[m.kind] = m.s; });
-  const max = Math.max(1, ...keys.flatMap(k => [(mv[k] || {}).income || 0, (mv[k] || {}).expense || 0]));
-  v.append(el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: chartTitle}),
-    el("div", {class: "bars"}, keys.map(k => el("div", {title: `${k}: thu ${money((mv[k] || {}).income)}, chi ${money((mv[k] || {}).expense)}`},
-      el("div", {class: "pair"}, el("i", {style: `height:${((mv[k] || {}).income || 0) / max * 100}%;background:var(--green)`}), el("i", {style: `height:${((mv[k] || {}).expense || 0) / max * 100}%;background:var(--amber)`})), el("small", {textContent: k.slice(5) + "/" + k.slice(2, 4)})))),
-    el("div", {class: "legend"}, el("i", {style: "background:var(--green);margin-left:0"}), "Thu", el("i", {style: "background:var(--amber)"}), "Chi")));
-  v.append(el("h2", {textContent: "Theo dự án", style: "font-size:15px"}), tbl(["Dự án", "Hợp đồng", "Thu", "Thu trễ", "Chi", "Nhân sự", "Lãi thực tế", "Lãi dự tính", "Biên"], s.by_project.map(r => {
+  const labOf = k => ((s.labor_months || []).find(x => x.m === k) || {}).s || 0;
+  const inc = keys.map(k => (mv[k] || {}).income || 0), exp = keys.map(k => (mv[k] || {}).expense || 0), pl = keys.map((k, i) => inc[i] - exp[i] - labOf(k));
+  const chartTitle = range && period.kind !== "month" ? `Theo tháng · ${range.label}` : range ? `6 tháng tính đến ${range.label}` : "6 tháng gần nhất";
+  const margin = tot.ip ? Math.round(tot.actual / tot.ip * 100) : null, margin2 = tot.income ? Math.round(tot.profit / tot.income * 100) : null;
+  // --- thẻ nổi bật: kết quả kỳ
+  const cell = (l, val, sub, bad) => el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(val), style: bad ? "color:#ffb59a" : ""}), sub ? el("small", {class: "pl-sub", textContent: sub}) : "");
+  const chart = el("div", {class: "lchart"}); chart.innerHTML = lineSvg([{name: "Đã thu", vals: inc, color: "#ffffff", fmt: money}, {name: "Đã chi", vals: exp, color: "#ff8a5c", fmt: money}, {name: "Lãi thực tế", vals: pl, color: "#9ef0c4", dash: true, fmt: money}], keys.map(k => "T" + Number(k.slice(5))), 560, 130, true);
+  const go = id => () => { const t = document.getElementById(id); if (t) t.scrollIntoView({behavior: "smooth", block: "start"}); };
+  v.append(el("div", {class: "fin-nav", role: "navigation", "aria-label": "Các khối của trang Tài chính"}, ...[["Kết quả", "fin-top"], ["Công nợ", "fin-debt"], ["Nhân sự", "fin-labor"], ["Chi phí khác", "fin-other"], ["Theo dự án", "fin-proj"], ["Sổ thu chi", "fin-ledger"]].map(([l, id]) => el("button", {type: "button", textContent: l, onclick: go(id)}))));
+  v.append(el("div", {class: "hero", id: "fin-top"}, el("div", {class: "hl"},
+    el("div", {class: "cap", textContent: "Kết quả " + (range ? range.label : "tất cả thời gian")}),
+    el("div", {class: "big"}, el("span", {textContent: money(tot.actual).replace(" đ", ""), style: tot.actual < 0 ? "color:#ffb59a" : ""}), el("span", {class: "u", textContent: "đ lãi thực tế (đã thu − đã chi − nhân sự)"})),
+    el("div", {class: "tc"}, el("span", {}, "Biên thực tế ", el("b", {textContent: margin === null ? "—" : margin + "%"})), el("span", {}, "Lãi dự tính ", el("b", {textContent: short(tot.profit) + (margin2 === null ? "" : ` (${margin2}%)`)}))),
+    el("div", {class: "mg"}, cell("Đã thu", tot.ip, `Thu dự kiến ${short(planned[0])}` + (tot.late ? ` · trễ ${short(tot.late)}` : "")), cell("Đã chi", tot.ep, `Chi dự kiến ${short(planned[1])}`),
+      cell("Chi phí nhân sự", tot.labor, "cố định theo tháng"), cell("Lãi dự tính", tot.profit, "gồm khoản dự kiến", tot.profit < 0)),
+    el("div", {class: "cap", textContent: chartTitle, style: "margin-top:14px"}), chart,
+    el("div", {class: "lgd"}, el("span", {}, el("s", {style: "background:#fff"}), "Đã thu"), el("span", {}, el("s", {style: "background:#ff8a5c"}), "Đã chi"), el("span", {}, el("s", {style: "background:#9ef0c4"}), "Lãi thực tế (nét đứt)")))));
+  // --- cần theo dõi: dạng lưới ngang
+  const lim = new Date(); lim.setDate(lim.getDate() + 14);
+  const watch = entries.filter(e => e.status === "planned" && e.due_date && e.due_date <= ymd(lim)).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
+  v.append(el("div", {class: "c t-orange urg-h"}, el("h3", {}, "Cần theo dõi ", el("small", {style: "font-weight:400;color:var(--mute)", textContent: "(trễ hạn và 14 ngày tới)"}), watch.length ? el("span", {class: "chip red solid", textContent: String(watch.length)}) : ""),
+    watch.length ? el("div", {class: "urg-grid"}, ...watch.map(e => el("div", {class: "urg-it fw", role: "button", tabindex: "0", onclick: () => openEntry(e), onkeydown: ev => { if (ev.key === "Enter") openEntry(e); }},
+      el("span", {class: "ic" + (e.kind === "income" ? "" : " hot"), "aria-hidden": "true", textContent: e.kind === "income" ? "↙" : "↗"}),
+      el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: `${e.kind === "income" ? "Thu" : "Chi"} ${money(e.amount)}`}), el("small", {textContent: `${e.project_id ? pname(e.project_id) : "Chung"} · ${e.category || "—"}`}),
+        el("div", {class: "fw-r"}, finLate(e) ? el("span", {class: "cc o", textContent: `Trễ ${dayDiff(today(), e.due_date)} ngày`}) : el("small", {textContent: "Hạn " + fdate(e.due_date)}),
+          el("button", {type: "button", textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }})))))) : el("div", {class: "empty", textContent: "Không có khoản nào đến hạn hoặc trễ hạn."})));
+  // --- CÔNG NỢ phải thu / phải chi: toàn bộ khoản dự kiến chưa thu, chưa trả tại thời điểm xem
+  const td = today(), outstanding = k => entries.filter(e => e.kind === k && e.status === "planned");
+  const BK = [["ok", "Chưa đến hạn", "#8fbab3"], ["o30", "Quá hạn 1–30 ngày", "#f2a07f"], ["o60", "Quá hạn 31–60 ngày", "#e95b2b"], ["o60p", "Quá hạn trên 60 ngày", "#a0360f"], ["none", "Chưa có hạn", "#c9d6d4"]];
+  const bucket = e => { if (!e.due_date) return "none"; const d = dayDiff(td, e.due_date); return d <= 0 ? "ok" : d <= 30 ? "o30" : d <= 60 ? "o60" : "o60p"; };
+  const sumA = a => a.reduce((t, e) => t + e.amount, 0);
+  const clientOf = e => { const p = e.project_id ? projects.find(x => x.id === e.project_id) : null; return p && p.client_id ? cname(p.client_id) : "Không gắn khách hàng"; };
+  const debtPanel = (k) => {
+    const arr = outstanding(k), isIn = k === "income", tt = sumA(arr), od = arr.filter(finLate), keyOf = isIn ? clientOf : e => e.category || "Chưa phân loại";
+    const groups = new Map(); arr.forEach(e => { const g = keyOf(e); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e); });
+    const gl = [...groups.entries()].map(([name, list]) => ({name, list, amt: sumA(list), late: sumA(list.filter(finLate)), key: k + "|" + name})).sort((a, b) => b.late - a.late || b.amt - a.amt);
+    const bk = BK.map(([id, l, col]) => ({id, l, col, n: sumA(arr.filter(e => bucket(e) === id))}));
+    const mx = Math.max(1, ...gl.map(g => g.amt));
+    return el("div", {class: "c debt-p " + (isIn ? "t-green" : "t-orange")}, el("div", {class: "dp-h"}, el("span", {class: "ic", "aria-hidden": "true", textContent: isIn ? "↙" : "↗"}),
+        el("div", {}, el("small", {textContent: isIn ? "Công nợ phải thu (khách chưa trả)" : "Công nợ phải chi (chưa trả)"}), el("b", {textContent: money(tt)}),
+          el("small", {class: od.length ? "bad" : "", textContent: od.length ? `Quá hạn ${money(sumA(od))} · ${od.length} khoản` : `${arr.length} khoản, không có khoản quá hạn`}))),
+      tt ? el("div", {class: "age", role: "img", "aria-label": "Tuổi nợ"}, ...bk.filter(b => b.n).map(b => el("i", {style: `flex:${b.n};background:${b.col}`, title: `${b.l}: ${money(b.n)}`}))) : "",
+      tt ? el("div", {class: "age-l"}, ...bk.filter(b => b.n).map(b => el("span", {}, el("s", {style: "background:" + b.col}), `${b.l} ${short(b.n)}`))) : "",
+      el("div", {class: "dp-g"}, el("small", {style: "color:var(--mute)", textContent: isIn ? "Theo khách hàng" : "Theo hạng mục chi"}),
+        ...(gl.length ? gl.map(g => { const open = FIN_OPEN.has(g.key);
+          return el("div", {class: "dg" + (open ? " open" : "")}, el("button", {type: "button", class: "dg-h", "aria-expanded": String(open), onclick: () => { open ? FIN_OPEN.delete(g.key) : FIN_OPEN.add(g.key); render(); }},
+            el("span", {class: "dg-n", textContent: g.name}), el("span", {class: "dg-b"}, el("i", {style: `width:${g.amt / mx * 100}%`})), g.late ? el("span", {class: "cc o", textContent: "quá hạn " + short(g.late)}) : "", el("b", {textContent: short(g.amt)}), el("span", {class: "arr", "aria-hidden": "true", textContent: "▸"})),
+            open ? el("div", {class: "dg-body"}, ...g.list.sort((a, b) => (a.due_date || "9") < (b.due_date || "9") ? -1 : 1).map(e => el("div", {class: "dg-e", onclick: () => openEntry(e)},
+              el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: `${e.project_id ? pname(e.project_id) : "Chung"} · ${e.category || "—"}`}), el("small", {textContent: e.due_date ? (finLate(e) ? `Trễ ${dayDiff(td, e.due_date)} ngày (hạn ${fdate(e.due_date)})` : "Hạn " + fdate(e.due_date)) : "Chưa có hạn"})),
+              el("b", {textContent: money(e.amount)}), el("button", {type: "button", textContent: isIn ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }}))) ) : "");
+        }) : [el("div", {class: "empty", textContent: isIn ? "Không có khoản nào đang chờ thu." : "Không có khoản nào đang chờ trả."})]))); };
+  v.append(el("div", {id: "fin-debt", class: "fin-sec"}, el("h2", {}, "Công nợ", el("small", {textContent: "toàn bộ khoản dự kiến chưa thu, chưa trả tại thời điểm xem"})), el("div", {class: "fin-2"}, debtPanel("income"), debtPanel("expense"))));
+  // --- CHI PHÍ NHÂN SỰ chi tiết: chi phí cố định theo tháng của từng người, số tháng tính trong kỳ, phân bổ vào dự án
+  const ld = s.labor_detail || [], byU = new Map(); ld.forEach(x => { if (!byU.has(x.user_id)) byU.set(x.user_id, []); byU.get(x.user_id).push(x); });
+  const ts = new Map(tstats.map(x => [x.user_id, x]));
+  const staffRows = [...byU.entries()].map(([uid, list]) => { const u = users.find(x => x.id === uid) || {}, cost = list.reduce((a, x) => a + x.cost, 0), months = u.monthly_cost ? cost / u.monthly_cost : 0, done = (ts.get(uid) || {}).tasks_done || 0;
+    return {uid, u, list, cost, months, done}; }).sort((a, b) => b.cost - a.cost);
+  const laborTotal = staffRows.reduce((a, x) => a + x.cost, 0), mxL = Math.max(1, ...staffRows.map(x => x.cost));
+  v.append(el("div", {id: "fin-labor", class: "c fin-sec2"}, el("h3", {}, "Chi phí nhân sự chi tiết", el("small", {textContent: `${range ? range.label : "tất cả thời gian"} · chi phí cố định theo tháng, nhập ở mục Nhân sự`})),
+    staffRows.length ? el("div", {}, el("div", {class: "tw"}, el("table", {}, el("thead", {}, el("tr", {}, ["Nhân viên", "Chi phí cố định / tháng", "Số tháng tính", "Chi phí trong kỳ", "Tỷ trọng", "Task xong", "Chi phí / task"].map((h, i) => el("th", {textContent: h, class: i > 0 && i !== 4 ? "num" : ""})))),
+      el("tbody", {}, ...staffRows.flatMap(x => { const key = "L|" + x.uid, open = FIN_OPEN.has(key);
+        return [el("tr", {class: "click", onclick: () => { open ? FIN_OPEN.delete(key) : FIN_OPEN.add(key); render(); }}, el("td", {}, el("span", {class: "nm"}, dav(x.uid), el("b", {textContent: x.u.name || "—"}), el("span", {class: "arr" + (open ? " o" : ""), "aria-hidden": "true", textContent: "▸"}))),
+          el("td", {class: "num", textContent: money(x.u.monthly_cost || 0)}), el("td", {class: "num", textContent: (Math.round(x.months * 10) / 10).toString().replace(".", ",")}), el("td", {class: "num"}, el("b", {textContent: money(x.cost)})),
+          el("td", {}, el("span", {class: "mbw"}, el("span", {class: "mb"}, el("i", {style: `width:${x.cost / mxL * 100}%;background:#005a50`})), el("b", {textContent: Math.round(x.cost / laborTotal * 100) + "%"}))), el("td", {class: "num", textContent: String(x.done)}), el("td", {class: "num", textContent: x.done ? money(x.cost / x.done) : "—"})),
+          ...(open ? x.list.sort((a, b) => b.cost - a.cost).map(l => el("tr", {class: "sub"}, el("td", {colspan: "3"}, el("span", {style: "padding-left:34px", textContent: l.project_id ? "→ " + pname(l.project_id) : "→ Chi phí chung (tháng không có task xong hay giờ làm)"})), el("td", {class: "num", textContent: money(l.cost)}), el("td", {colspan: "3"}))) : [])]; }),
+        el("tr", {class: "tot"}, el("td", {textContent: "Tổng chi phí nhân sự"}), el("td", {class: "num", textContent: money(users.filter(u => u.active).reduce((a, u) => a + (u.monthly_cost || 0), 0))}), el("td", {}), el("td", {class: "num", textContent: money(laborTotal)}), el("td", {}), el("td", {class: "num", textContent: String(staffRows.reduce((a, x) => a + x.done, 0))}), el("td", {}))))),
+      el("div", {class: "legend", textContent: "Chi phí mỗi người trong tháng được chia cho các dự án theo số task người đó hoàn thành; tháng không có task xong thì chia theo giờ làm, nếu cũng không có thì tính vào chi phí chung. Bấm tên để xem phân bổ."}))
+      : el("div", {class: "empty", textContent: "Chưa có chi phí nhân sự trong kỳ. Nhập chi phí cố định theo tháng của từng người ở mục Nhân sự."})));
+  // --- CHI PHÍ KHÁC: theo hạng mục hoặc theo dự án, tách lãi vay và thuế
+  const exps = entries.filter(e => e.kind === "expense" && inLedger(e));
+  const grp = (by) => { const m = new Map(); exps.forEach(e => { const k = by === "cat" ? (e.category || "Chưa phân loại") : (e.project_id ? pname(e.project_id) : "Chi phí chung"); const o = m.get(k) || {k, n: 0, paid: 0, plan: 0, types: new Set()}; o.n++; if (e.status === "paid") o.paid += e.amount; else o.plan += e.amount; if (e.exp_type) o.types.add(e.exp_type); m.set(k, o); }); return [...m.values()].sort((a, b) => (b.paid + b.plan) - (a.paid + a.plan)); };
+  const typeSum = t => exps.filter(e => (e.exp_type || "") === t).reduce((a, e) => a + e.amount, 0), allE = sumA(exps);
+  const holder = el("div"), modeSeg = el("div", {class: "segc", role: "group"});
+  const drawO = () => { [...modeSeg.children].forEach((b, i) => b.classList.toggle("on", ["cat", "proj"][i] === FIN_OTHER));
+    const rows = grp(FIN_OTHER), mx = Math.max(1, ...rows.map(r => r.paid + r.plan));
+    holder.replaceChildren(rows.length ? el("div", {class: "tw"}, el("table", {}, el("thead", {}, el("tr", {}, [FIN_OTHER === "cat" ? "Hạng mục" : "Dự án", "Số khoản", "Đã chi", "Dự kiến", "Tổng", "Tỷ trọng"].map((h, i) => el("th", {textContent: h, class: i > 0 && i < 5 ? "num" : ""})))),
+      el("tbody", {}, ...rows.map(r => el("tr", {}, el("td", {}, el("b", {textContent: r.k}), ...[...r.types].map(t => [" ", tag(t === "tax" ? "Thuế" : "Lãi vay", "amber")]).flat()), el("td", {class: "num", textContent: String(r.n)}), el("td", {class: "num", textContent: money(r.paid)}), el("td", {class: "num", textContent: money(r.plan)}),
+        el("td", {class: "num"}, el("b", {textContent: money(r.paid + r.plan)})), el("td", {}, el("span", {class: "mbw"}, el("span", {class: "mb"}, el("i", {style: `width:${(r.paid + r.plan) / mx * 100}%;background:#e95b2b`})), el("b", {textContent: Math.round((r.paid + r.plan) / allE * 100) + "%"}))))),
+        el("tr", {class: "tot"}, el("td", {textContent: "Tổng chi phí khác"}), el("td", {class: "num", textContent: String(exps.length)}), el("td", {class: "num", textContent: money(sumA(exps.filter(e => e.status === "paid")))}), el("td", {class: "num", textContent: money(sumA(exps.filter(e => e.status !== "paid")))}), el("td", {class: "num", textContent: money(allE)}), el("td", {}))))) : el("div", {class: "empty", textContent: "Không có khoản chi nào trong kỳ này."})); };
+  [["cat", "Theo hạng mục"], ["proj", "Theo dự án"]].forEach(([k, l]) => modeSeg.append(el("button", {type: "button", textContent: l, onclick: () => { FIN_OTHER = k; drawO(); }})));
+  drawO();
+  v.append(el("div", {id: "fin-other", class: "c fin-sec2"}, el("h3", {}, "Chi phí khác chi tiết", el("small", {textContent: `${range ? range.label : "tất cả thời gian"} · gồm đã chi và dự kiến (ngoài chi phí nhân sự)`})),
+    el("div", {class: "fin-kpis"}, ...[["Chi phí khác (vận hành, dự án)", typeSum("")], ["Lãi vay", typeSum("interest")], ["Thuế", typeSum("tax")], ["Tổng", allE]].map(([l, n]) => el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(n)})))),
+    modeSeg, holder));
+  // --- theo dự án
+  const rowsP = s.by_project.map(r => {
     const t = finTotals(r), p = projects.find(x => x.id === r.project_id);
     if (!p && !t.income && !t.expense) return null;
     if (range && !t.income && !t.expense && !r.labor) return null;  // trong kỳ không phát sinh gì thì ẩn dự án
-    const gap = p && p.deal_status === "won" && p.budget > 0 && Math.round(p.budget) !== Math.round(r.contract_total || 0);
-    return {click: p ? () => location.hash = "#/project/" + p.id : null, cells: [el("span", {}, p ? p.name : "Chi phí chung", gap ? " " : "", gap ? tag("Lệch hợp đồng", "amber") : "", p && s.closings.some(c => c.project_id === p.id) ? " " : "", p && s.closings.some(c => c.project_id === p.id) ? tag("Đã chốt", "green") : ""),
-      p ? money(p.budget) : "—", money(t.income), r.overdue_income ? el("span", {style: "color:var(--red)", textContent: money(r.overdue_income)}) : "—", money(t.expense), money(r.labor),
-      el("span", {style: t.actual < 0 ? "color:var(--red)" : "", textContent: money(t.actual)}), el("span", {style: t.profit < 0 ? "color:var(--red)" : "", textContent: money(t.profit)}), t.income ? Math.round(t.profit / t.income * 100) + "%" : "—"]};
-  }).filter(Boolean), [1, 2, 3, 4, 5, 6, 7, 8]));
-  v.append(el("h2", {textContent: "Sổ thu chi", style: "font-size:15px;margin-top:20px"}), entriesTable(entries.filter(inLedger)));
-  v.append(el("div", {class: "legend", textContent: "Lãi thực tế = đã thu − đã chi − chi phí nhân sự. Lãi dự tính = (thu + chi, gồm khoản dự kiến) − chi phí nhân sự. Chi phí nhân sự tự tính từ giờ làm × giá giờ công (đặt ở mục Nhân sự). Khoản thu theo hợp đồng tự sinh khi dự án có giá trị hợp đồng và tự điều chỉnh khi giá trị đổi. Khi chọn một kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn thu/chi (khoản chưa có hạn chỉ hiện ở \"Tất cả thời gian\"), chi phí nhân sự theo ngày ghi giờ. Ô \"Cần theo dõi\" và \"Thu đang trễ hạn\" luôn là tình trạng hiện tại."}));
+    const gap = p && p.deal_status === "won" && p.budget > 0 && Math.round(p.budget) !== Math.round(r.contract_total || 0), mg = t.income ? Math.round(t.profit / t.income * 100) : null;
+    return {click: p ? () => location.hash = "#/project/" + p.id : null, cells: [el("span", {}, el("b", {textContent: p ? p.name : "Chi phí chung"}), gap ? " " : "", gap ? tag("Lệch hợp đồng", "amber") : "", p && s.closings.some(c => c.project_id === p.id) ? " " : "", p && s.closings.some(c => c.project_id === p.id) ? tag("Đã chốt số liệu", "green") : ""),
+      p ? money(p.budget) : "—", money(t.income), r.overdue_income ? el("span", {style: "color:var(--red);font-weight:600", textContent: money(r.overdue_income)}) : "—", money(t.expense), money(r.labor),
+      el("span", {style: t.actual < 0 ? "color:var(--red);font-weight:600" : "font-weight:600", textContent: money(t.actual)}), el("span", {style: t.profit < 0 ? "color:var(--red);font-weight:600" : "font-weight:600", textContent: money(t.profit)}),
+      mg === null ? "—" : el("span", {class: "mbw"}, el("span", {class: "mb"}, el("i", {style: `width:${Math.max(2, Math.min(100, Math.abs(mg)))}%;background:${mg < 0 ? "#e95b2b" : "#005a50"}`})), el("b", {textContent: mg + "%"}))]};
+  }).filter(Boolean);
+  v.append(el("div", {id: "fin-proj", class: "c fin-p"}, el("h3", {}, "Theo dự án", el("small", {style: "font-weight:400;color:var(--mute)", textContent: `${rowsP.length} dòng · bấm để mở dự án`})),
+    tbl(["Dự án", "Hợp đồng", "Thu", "Thu trễ", "Chi", "Nhân sự", "Lãi thực tế", "Lãi dự tính", "Biên"], rowsP, [1, 2, 3, 4, 5, 6, 7])));
+  // --- sổ thu chi có bộ lọc
+  let fk = "all", fs = "all", fq = "";
+  const led = el("div"), bar = el("div", {class: "fin-bar"});
+  const seg = (items, get, set) => { const g = el("div", {class: "segc", role: "group"}, ...items.map(([k, l]) => el("button", {type: "button", textContent: l, onclick: () => { set(k); drawL(); }}))); g.sync = () => [...g.children].forEach((b, i) => b.classList.toggle("on", items[i][0] === get())); return g; };
+  const sk = seg([["all", "Tất cả"], ["income", "Thu"], ["expense", "Chi"]], () => fk, k => { fk = k; }), ss = seg([["all", "Mọi tình trạng"], ["paid", "Đã thực hiện"], ["planned", "Dự kiến"]], () => fs, k => { fs = k; });
+  const sq = el("input", {type: "search", placeholder: "Tìm hạng mục, dự án, ghi chú…", "aria-label": "Tìm trong sổ thu chi", oninput: () => { fq = sq.value.trim().toLowerCase(); drawL(); }, style: "width:240px"});
+  bar.append(sk, ss, sq);
+  function drawL() {
+    sk.sync(); ss.sync();
+    const list = entries.filter(inLedger).filter(e => (fk === "all" || e.kind === fk) && (fs === "all" || e.status === fs) && (!fq || [e.category, e.note, e.project_id ? pname(e.project_id) : "Chung"].some(x => (x || "").toLowerCase().includes(fq))));
+    const sum = k => list.filter(e => e.kind === k).reduce((a, e) => a + e.amount, 0);
+    led.replaceChildren(el("div", {class: "fin-sum"}, el("span", {}, "Thu ", el("b", {textContent: money(sum("income"))})), el("span", {}, "Chi ", el("b", {textContent: money(sum("expense"))})), el("span", {style: "color:var(--mute)", textContent: `${list.length} khoản`})), list.length ? entriesTable(list) : el("div", {class: "empty", textContent: "Không có khoản nào khớp bộ lọc."}));
+  }
+  drawL();
+  v.append(el("div", {id: "fin-ledger", class: "c fin-l"}, el("h3", {}, "Sổ thu chi", el("small", {style: "font-weight:400;color:var(--mute)", textContent: range ? range.label : "tất cả thời gian"})), bar, led));
+  v.append(el("div", {class: "legend", textContent: "Lãi thực tế = đã thu − đã chi − chi phí nhân sự. Lãi dự tính = (thu + chi, gồm khoản dự kiến) − chi phí nhân sự. Chi phí nhân sự là chi phí cố định theo tháng của từng người (đặt ở mục Nhân sự), cộng theo các tháng trong kỳ và chia cho các dự án theo số task người đó hoàn thành. Khoản thu theo hợp đồng tự sinh khi dự án có giá trị hợp đồng và tự điều chỉnh khi giá trị đổi. Khi chọn một kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn thu/chi (khoản chưa có hạn chỉ hiện ở \"Tất cả thời gian\"), chi phí nhân sự theo ngày ghi giờ. Ô \"Cần theo dõi\" và \"Thu đang trễ hạn\" luôn là tình trạng hiện tại."}));
   return v;
 }
 
@@ -1697,15 +1922,18 @@ async function teamView() {
   const patch = async (u, body) => { try { await api("PATCH", "users/" + u.id, body); if (body.is_director) me = (await api("GET", "me")).user; await reload(); } catch (x) { alert(x.message); await reload(); } };
   const rows = users.map(u => ({cells: [
     el("span", {style: "display:inline-flex;align-items:center;gap:8px"}, avatar(u.name, 26), el("b", {textContent: u.name + (u.id === me.id ? " (bạn)" : "")})), u.email,
-    (() => { const s = el("select", {style: "width:auto", onchange: () => patch(u, {role: s.value})}, Object.entries(ROLE).map(([v, l]) => el("option", {value: v, textContent: l}))); s.value = u.role; return s; })(),
+    (() => { const s = el("select", {style: "width:auto", "aria-label": "Cấp bậc của " + u.name, onchange: () => patch(u, {role: s.value})}, Object.entries(ROLE).map(([v, l]) => el("option", {value: v, textContent: l}))); s.value = u.role; return s; })(),
+    (() => { const opts = JOB_OF[u.role] || [];
+      if (!opts.length) return el("span", {style: "color:var(--mute)", textContent: "—"});
+      const j = el("select", {style: "width:auto;min-width:150px", "aria-label": "Vai trò của " + u.name, onchange: () => patch(u, {job_role: j.value})}, el("option", {value: "", textContent: "— Chưa chọn —"}), ...opts.map(v => el("option", {value: v, textContent: JOB[v]}))); j.value = u.job_role || ""; return j; })(),
     hrs((st[u.id] || {}).hours || 0), (st[u.id] || {}).tasks_done || 0, money((st[u.id] || {}).cost || 0),
-    (() => { const i = el("input", {type: "number", min: "0", step: "any", value: u.hourly_cost, style: "width:120px", onchange: () => patch(u, {hourly_cost: i.value})}); return i; })(),
+    (() => { const i = el("input", {type: "number", min: "0", step: "any", value: u.monthly_cost || 0, style: "width:150px", title: "Chi phí cố định mỗi tháng của người này (lương, bảo hiểm, phụ cấp…)", onchange: () => patch(u, {monthly_cost: i.value})}); return i; })(),
     (() => { const c = el("input", {type: "checkbox", checked: !!u.active, style: "width:auto", onchange: () => patch(u, {active: c.checked})}); return c; })(),
     u.is_director ? tag("Giám đốc", "blue") : u.role === "admin" && u.active ? el("button", {textContent: "Đặt làm Giám đốc", onclick: () => { if (confirm(`Đặt ${u.name} làm Giám đốc? Người này sẽ xem lịch riêng và nhận nhắc Telegram; lịch của Giám đốc hiện tại không chuyển sang.`)) patch(u, {is_director: true}); }}) : "",
     el("button", {textContent: "Đặt mật khẩu", onclick: () => { const pw = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`); if (pw) patch(u, {password: pw}); }})]}));
-  return el("div", {}, head("Nhân sự", periodPicker()), el("div", {class: "caption", textContent: `Số liệu theo kỳ: ${periodLabel()} (giờ làm theo ngày ghi giờ, task xong theo ngày hoàn thành)`}), el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Mời người mới"}),
-    el("div", {}, "Mã công ty để đăng ký: ", el("code", {textContent: info.code}), ` · ${users.length}/${info.max} tài khoản. Người mới vào với vai trò Nhân viên, bạn đổi vai trò ở bảng dưới.`)),
-    tbl(["Tên", "Email", "Vai trò", "Giờ làm", "Task xong", "Chi phí giờ công", "Giá giờ công (đ/giờ)", "Hoạt động", "Giám đốc", ""], rows, [3, 4, 5]));
+  return el("div", {}, head("Nhân sự", periodPicker()), el("div", {class: "caption", textContent: `Số liệu theo kỳ: ${periodLabel()} (task xong theo ngày hoàn thành; chi phí nhân sự = chi phí cố định theo tháng, tính theo tỷ lệ ngày trong kỳ)`}), el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Mời người mới"}),
+    el("div", {}, "Mã công ty để đăng ký: ", el("code", {textContent: info.code}), ` · ${users.length}/${info.max} tài khoản. Người mới vào với cấp bậc Nhân viên; bạn đổi cấp bậc (POD / Nhân viên) và chọn vai trò chuyên môn ở bảng dưới.`)),
+    tbl(["Tên", "Email", "Cấp bậc", "Vai trò", "Giờ làm", "Task xong", "Chi phí nhân sự (kỳ)", "Chi phí cố định / tháng (đ)", "Hoạt động", "Giám đốc", ""], rows, [4, 5, 6]));
 }
 
 setInterval(() => { const a = document.activeElement; if (me && !$("dlg").open && !dragging && !(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) reload().catch(() => {}); }, 20000);

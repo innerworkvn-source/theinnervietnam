@@ -57,7 +57,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS users(
           id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
           salt BLOB NOT NULL, pw BLOB NOT NULL, role TEXT NOT NULL DEFAULT 'staff',
-          hourly_cost REAL NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+          hourly_cost REAL NOT NULL DEFAULT 0, monthly_cost REAL NOT NULL DEFAULT 0, job_role TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1,
           is_director INTEGER NOT NULL DEFAULT 0, telegram_chat_id TEXT);
         CREATE TABLE IF NOT EXISTS sessions(
           token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -165,7 +165,7 @@ def init_db():
         if "exp_type" not in {r["name"] for r in c.execute("PRAGMA table_info(finance)")}:
             c.execute("ALTER TABLE finance ADD COLUMN exp_type TEXT NOT NULL DEFAULT ''")  # '' = chi phí khác; interest = lãi vay; tax = thuế
         have = {r["name"] for r in c.execute("PRAGMA table_info(users)")}
-        for col, ddl in (("is_director", "INTEGER NOT NULL DEFAULT 0"), ("telegram_chat_id", "TEXT")):
+        for col, ddl in (("is_director", "INTEGER NOT NULL DEFAULT 0"), ("telegram_chat_id", "TEXT"), ("monthly_cost", "REAL NOT NULL DEFAULT 0"), ("job_role", "TEXT NOT NULL DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
         ensure_director(c)
@@ -242,7 +242,7 @@ T = {
         "project_id": fk("projects", True), "title": txt(200, True), "description": txt(2000),
         "assignee_id": fk("users"), "status": enum(("todo", "doing", "blocked", "done")),
         "priority": enum(("normal", "low", "high")), "due_date": dt(), "start_date": dt(),
-        "task_type": enum(("", "content", "design", "video_shoot", "video_edit", "photo")), "blocked_reason": txt(500),
+        "task_type": enum(("", "content", "script", "design", "video_edit", "video_shoot", "photo", "retouch", "ads", "plan", "other")), "blocked_reason": txt(500),
         "link": txt(500)}},
     "timesheets": {"w": ("admin", "pm", "staff"), "order": "work_date DESC, id DESC", "f": {
         "project_id": fk("projects", True), "task_id": fk("tasks"), "work_date": dt(True),
@@ -861,12 +861,12 @@ class H(BaseHTTPRequestHandler):
 
         if p == ["users"] and method == "GET":
             with db() as c:
-                rows = c.execute("SELECT id,name,email,role,hourly_cost,active,is_director FROM users ORDER BY name").fetchall()
+                rows = c.execute("SELECT id,name,email,role,job_role,monthly_cost,active,is_director FROM users ORDER BY name").fetchall()
             out = []
             for r in rows:
                 d = dict(r)
                 if not admin:
-                    d.pop("hourly_cost"); d.pop("email"); d.pop("is_director")
+                    d.pop("monthly_cost"); d.pop("email"); d.pop("is_director")
                 out.append(d)
             return self.send_json(out)
 
@@ -1026,9 +1026,18 @@ class H(BaseHTTPRequestHandler):
             name = str(d.get("name", r["name"])).strip()[:60]
             if not name:
                 raise Err(400, "Tên không được để trống")
-            cost = clean(c, {"hourly_cost": num()}, d, False).get("hourly_cost", r["hourly_cost"])
-            c.execute("UPDATE users SET name=?,role=?,active=?,hourly_cost=? WHERE id=?",
-                      (name, role, active, cost, uid))
+            allowed = H.JOB_ROLES[role]
+            if "job_role" in d:
+                job = str(d["job_role"] or "")
+                if job and job not in allowed:
+                    raise Err(400, "Vai trò này không thuộc cấp bậc đã chọn")
+            else:
+                job = r["job_role"] if r["job_role"] in allowed else ""  # đổi cấp bậc thì bỏ vai trò không còn hợp lệ
+            cost = clean(c, {"monthly_cost": num()}, d, False).get("monthly_cost", r["monthly_cost"])
+            if cost < 0:
+                raise Err(400, "Chi phí cố định theo tháng không được âm")
+            c.execute("UPDATE users SET name=?,role=?,active=?,monthly_cost=?,job_role=? WHERE id=?",
+                      (name, role, active, cost, job, uid))
             make_dir = bool(d.get("is_director"))
             if make_dir and (role != "admin" or not active):
                 raise Err(400, "Giám đốc phải là admin đang hoạt động")
@@ -1155,12 +1164,76 @@ class H(BaseHTTPRequestHandler):
             c.execute("DELETE FROM project_closings WHERE project_id=?", (pid,))
             self.log(c, me, "finance", pid, "reopen", new["name"], {"project_id": pid})
 
+    @staticmethod
+    def labor_span(c):
+        """Khoảng thời gian tính chi phí nhân sự khi chọn "Tất cả": từ dữ liệu sớm nhất đến hôm nay (tối đa 36 tháng)."""
+        today = vn_now().date()
+        cand = [today]
+        for q in ("SELECT MIN(entry_date) d FROM finance WHERE entry_date!=''", "SELECT MIN(work_date) d FROM timesheets",
+                  "SELECT date(MIN(created_at),'unixepoch') d FROM tasks", "SELECT date(MIN(created_at),'unixepoch') d FROM projects"):
+            d = c.execute(q).fetchone()["d"]
+            if d:
+                try:
+                    cand.append(date.fromisoformat(d))
+                except ValueError:
+                    pass
+        return max(min(cand), today - timedelta(days=1095)), today
+
+    @classmethod
+    def labor_window(cls, c, rng=None):
+        """Khoảng tính chi phí nhân sự: không tính trước ngày có dữ liệu đầu tiên và không tính các tháng chưa tới."""
+        s_lo, today = cls.labor_span(c)
+        end_m = date(today.year + (today.month == 12), today.month % 12 + 1, 1) - timedelta(days=1)
+        lo, hi = (date.fromisoformat(rng[0]), date.fromisoformat(rng[1])) if rng else (s_lo, end_m)
+        return max(lo, s_lo), min(hi, end_m)
+
+    @staticmethod
+    def labor_cost(c, lo, hi):
+        """Chi phí nhân sự = chi phí CỐ ĐỊNH THEO THÁNG của từng nhân viên (Giám đốc nhập), cộng theo các tháng trong kỳ
+        (tháng chỉ nằm một phần trong kỳ thì tính theo tỷ lệ ngày). Phân bổ vào dự án theo số task đã hoàn thành của người đó
+        trong tháng (không có task thì theo giờ làm; không có cả hai thì thành chi phí chung)."""
+        out = {"by_project": {}, "unalloc": 0.0, "by_user": {}, "total": 0.0, "by_user_project": {}}
+        users = c.execute("SELECT id,monthly_cost FROM users WHERE active=1 AND monthly_cost>0").fetchall()
+        if lo > hi:
+            return out
+        y, m = lo.year, lo.month
+        while users and (y, m) <= (hi.year, hi.month):
+            first = date(y, m, 1)
+            last = date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+            f = ((min(last, hi) - max(first, lo)).days + 1) / last.day
+            a = datetime(y, m, 1, tzinfo=VN).timestamp()
+            b = a + last.day * 86400
+            for u in users:
+                cost = u["monthly_cost"] * f
+                w = {r["project_id"]: r["n"] for r in c.execute(
+                    "SELECT project_id,COUNT(*) n FROM tasks WHERE assignee_id=? AND approval='approved' AND status='done' "
+                    "AND completed_at>=? AND completed_at<? GROUP BY project_id", (u["id"], a, b))}
+                if not w:
+                    w = {r["project_id"]: r["h"] for r in c.execute(
+                        "SELECT project_id,SUM(hours) h FROM timesheets WHERE user_id=? AND work_date BETWEEN ? AND ? "
+                        "GROUP BY project_id", (u["id"], first.isoformat(), last.isoformat()))}
+                tot = sum(w.values())
+                if tot > 0:
+                    for pid, n in w.items():
+                        out["by_project"][pid] = out["by_project"].get(pid, 0) + cost * n / tot
+                        k = (u["id"], pid)
+                        out["by_user_project"][k] = out["by_user_project"].get(k, 0) + cost * n / tot
+                else:
+                    out["unalloc"] += cost
+                    k = (u["id"], None)
+                    out["by_user_project"][k] = out["by_user_project"].get(k, 0) + cost
+                out["by_user"][u["id"]] = out["by_user"].get(u["id"], 0) + cost
+                out["total"] += cost
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        return out
+
     def snapshot(self, c, me, pr):
         pid = pr["id"]
         f = {(r["kind"], r["status"]): r["s"] for r in c.execute(
             "SELECT kind,status,SUM(amount) s FROM finance WHERE project_id=? GROUP BY kind,status", (pid,))}
-        lab = c.execute("SELECT COALESCE(SUM(t.hours*u.hourly_cost),0) cost,COALESCE(SUM(t.hours),0) h FROM timesheets t "
-                        "JOIN users u ON u.id=t.user_id WHERE t.project_id=?", (pid,)).fetchone()
+        lo, hi = self.labor_window(c)
+        lab = {"cost": self.labor_cost(c, lo, hi)["by_project"].get(pid, 0),
+               "h": c.execute("SELECT COALESCE(SUM(hours),0) h FROM timesheets WHERE project_id=?", (pid,)).fetchone()["h"]}
         vals = (pid, time.time(), pr["budget"], f.get(("income", "paid"), 0), f.get(("income", "planned"), 0),
                 f.get(("expense", "paid"), 0), f.get(("expense", "planned"), 0), lab["cost"], lab["h"])
         c.execute("INSERT OR REPLACE INTO project_closings(project_id,closed_at,budget,income_paid,income_planned,"
@@ -1217,8 +1290,9 @@ class H(BaseHTTPRequestHandler):
         with db() as c:
             where, args = (" WHERE t.work_date BETWEEN ? AND ?", rng) if rng else ("", ())
             hours = {r["user_id"]: r for r in c.execute(
-                "SELECT t.user_id,SUM(t.hours) h,SUM(t.hours*u.hourly_cost) cost FROM timesheets t "
-                "JOIN users u ON u.id=t.user_id" + where + " GROUP BY t.user_id", args)}
+                "SELECT t.user_id,SUM(t.hours) h FROM timesheets t" + where + " GROUP BY t.user_id", args)}
+            lo, hi = self.labor_window(c, rng)
+            lcost = self.labor_cost(c, lo, hi)["by_user"]
             w2, a2 = "", ()
             if rng:
                 lo = datetime.fromisoformat(rng[0]).replace(tzinfo=VN).timestamp()
@@ -1231,7 +1305,7 @@ class H(BaseHTTPRequestHandler):
                 "SELECT assignee_id,COUNT(*) n FROM tasks WHERE approval='approved' AND status!='done' "
                 "AND assignee_id IS NOT NULL GROUP BY assignee_id")}
             users = [r["id"] for r in c.execute("SELECT id FROM users")]
-        return [{"user_id": u, "hours": (hours[u]["h"] if u in hours else 0) or 0, "cost": (hours[u]["cost"] if u in hours else 0) or 0,
+        return [{"user_id": u, "hours": (hours[u]["h"] if u in hours else 0) or 0, "cost": lcost.get(u, 0),
                  "tasks_done": done.get(u, 0), "tasks_open": opened.get(u, 0)} for u in users]
 
     def finance_summary(self):
@@ -1243,12 +1317,17 @@ class H(BaseHTTPRequestHandler):
             lw, la = (" WHERE t.work_date BETWEEN ? AND ?", rng) if rng else ("", ())
             fin = c.execute("SELECT project_id,kind,status,SUM(amount) s FROM finance" + fw +
                             " GROUP BY project_id,kind,status", fa).fetchall()
-            lab = c.execute("SELECT t.project_id,SUM(t.hours*u.hourly_cost) cost,SUM(t.hours) hours "
-                            "FROM timesheets t JOIN users u ON u.id=t.user_id" + lw + " GROUP BY t.project_id", la).fetchall()
+            lab = c.execute("SELECT t.project_id,SUM(t.hours) hours FROM timesheets t" + lw + " GROUP BY t.project_id", la).fetchall()
+            lo, hi = self.labor_window(c, rng)
+            lc = self.labor_cost(c, lo, hi)
+            span_lo, span_hi = self.labor_span(c)
+            tot_month = c.execute("SELECT COALESCE(SUM(monthly_cost),0) s FROM users WHERE active=1 AND monthly_cost>0").fetchone()["s"]
+            lm, (yy, mm) = [], (span_lo.year, span_lo.month)
+            while (yy, mm) <= (span_hi.year, span_hi.month):
+                lm.append({"m": f"{yy}-{mm:02d}", "s": tot_month})
+                yy, mm = (yy + 1, 1) if mm == 12 else (yy, mm + 1)
             mon = c.execute("SELECT substr(entry_date,1,7) m,kind,SUM(amount) s FROM finance "
                             "WHERE status='paid' AND entry_date!='' GROUP BY m,kind ORDER BY m").fetchall()
-            lm = c.execute("SELECT substr(t.work_date,1,7) m,SUM(t.hours*u.hourly_cost) s FROM timesheets t "
-                           "JOIN users u ON u.id=t.user_id WHERE t.work_date!='' GROUP BY m ORDER BY m").fetchall()
             projs = c.execute("SELECT id FROM projects").fetchall()
             today = vn_now().date().isoformat()
             con = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE source='contract' AND project_id IS NOT NULL GROUP BY project_id").fetchall()
@@ -1261,14 +1340,17 @@ class H(BaseHTTPRequestHandler):
         for r in fin:
             rows.setdefault(r["project_id"], rows[None].copy())[f"{r['kind']}_{r['status']}"] = r["s"]
         for r in lab:
-            rows[r["project_id"]]["labor"] = r["cost"] or 0
             rows[r["project_id"]]["hours"] = r["hours"] or 0
+        for pid, cost in lc["by_project"].items():
+            rows.setdefault(pid, dict(zero))["labor"] = cost
+        rows[None]["labor"] = rows[None].get("labor", 0) + lc["unalloc"]
         for r in con:
             rows.setdefault(r["project_id"], dict(zero))["contract_total"] = r["s"] or 0
         for r in late:
             rows.setdefault(r["project_id"], dict(zero))["overdue_income"] = r["s"] or 0
         return {"by_project": [dict(project_id=k, **v) for k, v in rows.items()],
-                "months": [dict(r) for r in mon], "labor_months": [dict(r) for r in lm], "today": today, "closings": closings,
+                "months": [dict(r) for r in mon], "labor_months": [dict(r) for r in lm],
+                "labor_detail": [{"user_id": k[0], "project_id": k[1], "cost": v} for k, v in lc["by_user_project"].items()], "today": today, "closings": closings,
                 "period": {"from": rng[0], "to": rng[1]} if rng else None}
 
     LOGGED = {"clients": "client", "projects": "project", "tasks": "task", "finance": "finance"}
@@ -1645,7 +1727,9 @@ class H(BaseHTTPRequestHandler):
                 rows = c.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
         return self.send_json([dict(r, detail=json.loads(r["detail"])) for r in rows])
 
-    WORK_TYPES = ("content", "design", "video_shoot", "video_edit", "photo")
+    WORK_TYPES = ("content", "script", "design", "video_edit", "video_shoot", "photo", "retouch", "ads", "plan", "other")
+    # Cấp bậc (role): admin = Giám đốc, pm = POD, staff = Nhân viên. Vai trò chuyên môn (job_role) phụ thuộc cấp bậc.
+    JOB_ROLES = {"admin": (), "pm": ("pm", "account"), "staff": ("content_creator", "media", "designer", "digital", "performance")}
     REQUIRED_PROJECT = (("client_id", "khách hàng"), ("pm_id", "PM/Account phụ trách"), ("start_date", "ngày bắt đầu"),
                         ("end_date", "ngày kết thúc"), ("duration_type", "loại dự án (ngắn hạn/dài hạn)"), ("scope", "Scope of work"))
 

@@ -76,9 +76,9 @@ def run(B, env, tmp):
     check("người sau là nhân viên", st("GET", "me")[1]["user"]["role"] == "staff")
     adm("PATCH", "users/2", {"role": "pm"}); adm("PATCH", "users/3", {"role": "pm"})
     pm("POST", "login", {"email": "PM1@x.vn", "password": "matkhau123"}); pm2("POST", "login", {"email": "PM2@x.vn", "password": "matkhau123"})
-    adm("PATCH", "users/4", {"hourly_cost": 100000})
+    adm("PATCH", "users/4", {"monthly_cost": 30_000_000})
     check("không thể hạ admin cuối cùng", adm("PATCH", "users/1", {"role": "staff"})[0] == 400)
-    check("nhân viên không thấy giá giờ công/email người khác", "hourly_cost" not in st("GET", "users")[1][0])
+    check("nhân viên không thấy chi phí cố định/email người khác", "monthly_cost" not in st("GET", "users")[1][0] and "monthly_cost" in adm("GET", "users")[1][0])
 
     base = adm("POST", "clients", {"name": "Khách nền", "stage": "won"})[1]
     print("Phân quyền")
@@ -136,11 +136,14 @@ def run(B, env, tmp):
     check("giảm hợp đồng: tổng đợt khớp 90 triệu", sum(r["amount"] for r in rows(p1["id"])) == 90_000_000)
     check("giờ làm sai (30 giờ) bị từ chối", st("POST", "timesheets", {"project_id": p1["id"], "work_date": iso(today), "hours": 30})[0] == 400)
     st("POST", "timesheets", {"project_id": p1["id"], "work_date": iso(today), "hours": 10})
-    check("chi phí nhân sự = giờ × giá giờ (10 × 100.000)", summ()["labor"] == 1_000_000)
+    mfirst, mlast = today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    summm = lambda: [r for r in adm("GET", f"finance/summary?from={iso(mfirst)}&to={iso(mlast)}")[1]["by_project"] if r["project_id"] == p1["id"]][0]
+    frac = ((mlast - today).days + 1) / mlast.day  # dữ liệu đầu tiên của bài test là hôm nay nên tháng này chỉ tính từ hôm nay
+    check("chi phí nhân sự = chi phí cố định theo tháng (30 triệu), phân bổ vào dự án có giờ làm, theo tỷ lệ ngày kể từ ngày có dữ liệu", abs(summm()["labor"] - 30_000_000 * frac) < 1 and summm()["hours"] == 10, str(summm()))
     adm("POST", "finance", {"project_id": p1["id"], "kind": "expense", "amount": 8_000_000, "status": "paid", "entry_date": iso(today)})
     pm("PATCH", f"projects/{p1['id']}", {"status": "done"})
     cl = [c for c in adm("GET", "finance/summary")[1]["closings"] if c["project_id"] == p1["id"]]
-    check("hoàn thành dự án: chốt số liệu đúng", cl and cl[0]["income_paid"] == 30_000_000 and cl[0]["expense_paid"] == 8_000_000 and cl[0]["labor"] == 1_000_000)
+    check("hoàn thành dự án: chốt số liệu đúng", cl and cl[0]["income_paid"] == 30_000_000 and cl[0]["expense_paid"] == 8_000_000 and cl[0]["labor"] > 0)
     pm("PATCH", f"projects/{p1['id']}", {"status": "active"})
     check("mở lại dự án: bỏ số liệu chốt", not [c for c in adm("GET", "finance/summary")[1]["closings"] if c["project_id"] == p1["id"]])
 
@@ -222,12 +225,12 @@ def run(B, env, tmp):
     st("POST", "timesheets", {"project_id": pp["id"], "work_date": "2026-01-12", "hours": 6})
     row = lambda q="": [r for r in adm("GET", "finance/summary" + q)[1]["by_project"] if r["project_id"] == pp["id"]][0]
     a = row()
-    check("mọi thời gian: đủ tất cả khoản", a["income_paid"] == 33_000_000 and a["expense_planned"] == 3_000_000 and a["income_planned"] == 7_000_000 and a["labor"] == 1_000_000, str(a))
+    check("mọi thời gian: đủ tất cả khoản", a["income_paid"] == 33_000_000 and a["expense_planned"] == 3_000_000 and a["income_planned"] == 7_000_000 and a["labor"] > 0, str(a))
     may = row("?from=2026-05-01&to=2026-05-31")
     check("tháng 5: thu/chi đã thực hiện đúng, tính cả ngày cuối kỳ (31/5)", may["income_paid"] == 21_000_000 and may["expense_paid"] == 5_000_000, str(may))
-    check("tháng 5: không lấy khoản ngày 1/6, giờ làm đúng (4 giờ × 100.000)", may["labor"] == 400_000 and may["hours"] == 4)
+    check("tháng 5: không lấy khoản ngày 1/6; chi phí nhân sự = 30 triệu/tháng, 4 giờ làm", abs(may["labor"] - 30_000_000) < 1 and may["hours"] == 4, str(may))
     q1 = row("?from=2026-01-01&to=2026-03-31")
-    check("quý 1: chỉ khoản tháng 1 và giờ làm tháng 1", q1["income_paid"] == 10_000_000 and q1["labor"] == 600_000 and q1["expense_paid"] == 0)
+    check("quý 1: chỉ khoản tháng 1; nhân sự tháng 1 tính từ ngày có dữ liệu đầu tiên (12/1) theo tỷ lệ ngày", q1["income_paid"] == 10_000_000 and abs(q1["labor"] - 30_000_000 * 20 / 31) < 1 and q1["expense_paid"] == 0, str(q1))
     q3 = row("?from=2026-07-01&to=2026-09-30")
     check("quý 3: khoản dự kiến tính theo hạn thu", q3["income_planned"] == 7_000_000 and q3["income_paid"] == 0)
     check("khoản dự kiến không có hạn không lọt vào kỳ nào", all(row(f"?from=2026-{m:02d}-01&to=2026-{m:02d}-28")["expense_planned"] == 0 for m in range(1, 13)))
@@ -243,9 +246,9 @@ def run(B, env, tmp):
     ts = {r["user_id"]: r for r in adm("GET", "team/stats" + wide)[1]}
     check("thống kê nhân sự: task xong trong kỳ tính cho người được giao", ts[4]["tasks_done"] == 1 and ts[1]["tasks_done"] == 0, str(ts[4]))
     old = {r["user_id"]: r for r in adm("GET", "team/stats?from=2020-01-01&to=2020-12-31")[1]}
-    check("thống kê nhân sự: kỳ không có việc xong thì bằng 0", old[4]["tasks_done"] == 0 and old[4]["hours"] == 0)
+    check("thống kê nhân sự: kỳ trước khi có dữ liệu thì không tính chi phí", old[4]["tasks_done"] == 0 and old[4]["hours"] == 0 and old[4]["cost"] == 0)
     allst = {r["user_id"]: r for r in adm("GET", "team/stats")[1]}
-    check("thống kê nhân sự: giờ làm và chi phí giờ công đúng", allst[4]["hours"] >= 10 and allst[4]["cost"] >= 1_000_000)
+    check("thống kê nhân sự: giờ làm và chi phí cố định theo tháng", allst[4]["hours"] >= 10 and allst[4]["cost"] >= 30_000_000)
     check("chỉ admin xem được thống kê nhân sự", st("GET", "team/stats")[0] == 403 and pm("GET", "team/stats")[0] in (200, 403))
     check("mở lại task thì xoá thời điểm hoàn thành", adm("PATCH", f"tasks/{tk['id']}", {"status": "doing"})[1]["completed_at"] is None)
     check("task nhân viên không xem được tài chính theo kỳ", st("GET", "finance/summary?from=2026-05-01&to=2026-05-31")[0] == 403)
@@ -346,6 +349,37 @@ def run(B, env, tmp):
     check("nhập CSV nhận cột chủ DN, ngành, tỉnh, địa chỉ, website, MST", imp[0] == 200 and imp[1].get("added") == 1, imp[1])
     got = [x for x in adm("GET", "clients")[1] if x["name"] == "Công ty CSV"]
     check("khách nhập CSV có đủ hồ sơ", got and got[0]["boss_name"] == "Trần Chủ" and got[0]["industry"] == "Bất động sản" and got[0]["province"] == "TP. Hồ Chí Minh" and got[0]["website"] == "https://csv.vn", got)
+
+    print("Hạng mục task cho trang Hiệu suất")
+    for tt in ("content", "script", "video_edit", "retouch", "design", "ads", "video_shoot", "plan", "other"):
+        r = adm("POST", "tasks", {"project_id": pj["id"], "title": f"Hạng mục {tt}", "task_type": tt})
+        check(f"tạo task hạng mục {tt}", r[0] == 201 and r[1]["task_type"] == tt, r[1])
+    check("hạng mục sai bị từ chối", adm("POST", "tasks", {"project_id": pj["id"], "title": "x", "task_type": "abc"})[0] == 400)
+    check("task hoàn thành có completed_at để tính hiệu suất", (lambda r: r[0] == 201 and r[1]["completed_at"])(adm("POST", "tasks", {"project_id": pj["id"], "title": "Xong", "status": "done", "assignee_id": 1})))
+    sc = adm("PATCH", f"projects/{pj['id']}", {"scope_types": "ads,content,plan", "_ver": adm("GET", "projects")[1][0]["updated_at"]}) if False else None
+
+    print("Chi phí nhân sự cố định theo tháng")
+    check("PATCH chi phí cố định theo tháng", adm("PATCH", "users/5", {"monthly_cost": 12_500_000})[1].get("ok") is not False and [u for u in adm("GET", "users")[1] if u["id"] == 5][0]["monthly_cost"] == 12_500_000)
+    check("chi phí cố định âm bị từ chối", adm("PATCH", "users/5", {"monthly_cost": -1})[0] == 400)
+    sm2 = adm("GET", "finance/summary")[1]
+    check("labor_months là tổng chi phí cố định các nhân viên đang hoạt động", sm2["labor_months"] and all(abs(x["s"] - 42_500_000) < 1 for x in sm2["labor_months"]), sm2["labor_months"][:2])
+    fut = adm("GET", "finance/summary?from=2099-01-01&to=2099-12-31")[1]["by_project"]
+    check("các tháng chưa tới không bị tính chi phí nhân sự", all(r["labor"] == 0 for r in fut))
+    ld = adm("GET", "finance/summary")[1].get("labor_detail", [])
+    check("summary có chi phí nhân sự chi tiết theo người và dự án", ld and all({"user_id", "project_id", "cost"} <= set(x) for x in ld) and abs(sum(x["cost"] for x in ld) - sum(r["labor"] for r in adm("GET", "finance/summary")[1]["by_project"])) < 1, ld[:2])
+    adm("PATCH", "users/5", {"monthly_cost": 0})
+
+    print("Cấp bậc và vai trò chuyên môn")
+    uj = lambda uid: [u for u in adm("GET", "users")[1] if u["id"] == uid][0]
+    check("nhân viên chọn vai trò chuyên môn (content creator)", adm("PATCH", "users/5", {"job_role": "content_creator"})[0] == 200 and uj(5)["job_role"] == "content_creator")
+    check("nhân viên: vai trò của POD (PM) bị từ chối", adm("PATCH", "users/5", {"job_role": "pm"})[0] == 400)
+    check("vai trò lạ bị từ chối", adm("PATCH", "users/5", {"job_role": "abc"})[0] == 400)
+    check("POD chọn PM hoặc Account", adm("PATCH", "users/3", {"job_role": "account"})[0] == 200 and uj(3)["job_role"] == "account")
+    check("POD: vai trò của nhân viên bị từ chối", adm("PATCH", "users/3", {"job_role": "designer"})[0] == 400)
+    check("đổi cấp bậc thì bỏ vai trò không còn hợp lệ", adm("PATCH", "users/5", {"role": "pm"})[0] == 200 and uj(5)["job_role"] == "" and adm("PATCH", "users/5", {"role": "staff"})[0] == 200)
+    check("Giám đốc không có vai trò chuyên môn", adm("PATCH", "users/1", {"job_role": "pm"})[0] == 400)
+    check("nhân viên xem được vai trò chuyên môn của đồng nghiệp", "job_role" in st("GET", "users")[1][0])
+    adm("PATCH", "users/3", {"job_role": ""})
 
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")

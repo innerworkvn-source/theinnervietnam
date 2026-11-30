@@ -8,7 +8,7 @@ Một file `server.py` (Python 3, chỉ thư viện chuẩn) + một file `index
 python3 server.py
 ```
 
-Mở http://localhost:8000. Server in ra **mã công ty**. Người đăng ký đầu tiên là **Admin / Giám đốc**; những người sau đăng ký bằng mã công ty (vai trò Nhân viên), admin đổi vai trò ở mục Nhân sự.
+Mở http://localhost:8000. Server in ra **mã công ty**. Người đăng ký đầu tiên là **Giám đốc (Admin)**; những người sau đăng ký bằng mã công ty (vai trò Nhân viên), admin đổi vai trò ở mục Nhân sự.
 
 Cho cả công ty dùng trong mạng nội bộ: `HOST=0.0.0.0 python3 server.py`, rồi mọi người mở `http://<IP máy chủ>:8000`.
 
@@ -68,7 +68,7 @@ App chưa tự có HTTPS. Nếu truy cập từ ngoài văn phòng, đặt sau m
 
 ## Phân quyền
 
-| | Admin / Giám đốc | PM / Account | Nhân viên |
+| | Giám đốc (Admin) | POD (PM hoặc Account) | Nhân viên |
 |---|---|---|---|
 | Khách hàng, dự án | tạo/sửa/xoá | tạo/sửa | chỉ thấy tên khách đã chốt |
 | Task | tất cả | tạo/sửa/xoá, duyệt task của dự án mình phụ trách | đề xuất task (chờ duyệt), cập nhật task được giao, không xoá |
