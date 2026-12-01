@@ -435,6 +435,24 @@ def run(B, env, tmp):
     check("nhân viên nhận thông báo khi được đặt mục tiêu", any(n["kind"] == "goal" for n in st("GET", "notifications")[1]["items"]))
     check("đặt lại mục tiêu khi chưa đọc thì chỉ còn một thông báo", len([n for n in st("GET", "notifications")[1]["items"] if n["kind"] == "goal"]) == 1)
 
+    # báo xong + duyệt kết quả
+    tr = adm("POST", "tasks", {"project_id": pj["id"], "title": "Kết quả cần duyệt", "assignee_id": 4, "status": "doing", "due_date": today.isoformat()})[1]
+    check("nhân viên báo xong mà chưa có link bị từ chối", st("PATCH", f"tasks/{tr['id']}", {"status": "done"})[0] == 400)
+    ok = st("PATCH", f"tasks/{tr['id']}", {"status": "done", "link": "https://docs.google.com/document/d/abc"})
+    check("báo xong kèm link thì chờ duyệt", ok[0] == 200 and ok[1]["done_review"] == "pending", ok)
+    check("Giám đốc và PM dự án nhận thông báo kết quả", any(n["kind"] == "result" for n in pm("GET", "notifications")[1]["items"]) and any(n["kind"] == "result" for n in adm("GET", "notifications")[1]["items"]))
+    check("nhân viên không tự duyệt kết quả", st("POST", f"tasks/{tr['id']}/accept", {})[0] == 403)
+    check("yêu cầu sửa cần lý do", pm("POST", f"tasks/{tr['id']}/redo", {})[0] == 400)
+    rd = pm("POST", f"tasks/{tr['id']}/redo", {"note": "Sai font"})
+    check("yêu cầu sửa đưa task về đang làm kèm ghi chú", rd[0] == 200 and rd[1]["status"] == "doing" and rd[1]["done_review"] == "rejected" and rd[1]["review_note"] == "Sai font", rd)
+    check("nhân viên nhận thông báo yêu cầu sửa", any(n["kind"] == "result" and "Sai font" in n["text"] for n in st("GET", "notifications")[1]["items"]))
+    st("PATCH", f"tasks/{tr['id']}", {"status": "done"})
+    ac = adm("POST", f"tasks/{tr['id']}/accept", {})
+    check("Giám đốc duyệt kết quả", ac[0] == 200 and ac[1]["done_review"] == "approved" and ac[1]["status"] == "done", ac)
+    check("duyệt lại task đã duyệt bị từ chối", adm("POST", f"tasks/{tr['id']}/accept", {})[0] == 400)
+    tq = adm("POST", "tasks", {"project_id": pj["id"], "title": "Giám đốc tự xong", "assignee_id": 4, "status": "doing"})[1]
+    check("Giám đốc đánh dấu xong thì không cần duyệt", adm("PATCH", f"tasks/{tq['id']}", {"status": "done"})[1]["done_review"] == "")
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)

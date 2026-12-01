@@ -112,7 +112,7 @@ a.pillbtn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .dash .extc h3,.dash .goalc h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:15px}.dash .goalc h3 small{font-weight:400;color:var(--mute);font-size:12px}
 .dash .ex-r{display:flex;gap:10px;align-items:center;padding:8px 4px;border-top:1px solid var(--line)}.dash .ex-r .tt{white-space:normal;font-weight:600}.dash .ex-r small{color:var(--mute);font-size:12px;display:block}
 .dash .exs{font-size:11px;padding:3px 10px;border-radius:10px;white-space:nowrap;background:var(--line)}.dash .exs.s-approved{background:#005a50;color:#fff}.dash .exs.s-rejected{background:#FAECE7;color:#a0360f}.dash .exs.s-pending{background:#fff3d6;color:#7a5200}
-.dash .extc{margin-bottom:12px}.dash .goalc{margin-bottom:12px}.dash .goal-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}.dash .goal-g small{display:block;color:var(--mute);font-size:12px}.dash .goal-g b{display:block;font-size:26px;font-weight:800;color:var(--accent);margin:2px 0 6px}.dash .goal-g .pf-meter{display:block;margin-bottom:4px}
+.rv-b{background:#fff4e8;border:1px solid #f3c9a8;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:13px}.rv-b.red{background:#fdecea;border-color:#f1b7b0;color:#8a2a1f}.dash .extc{margin-bottom:12px}.dash .goalc{margin-bottom:12px}.dash .goal-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}.dash .goal-g small{display:block;color:var(--mute);font-size:12px}.dash .goal-g b{display:block;font-size:26px;font-weight:800;color:var(--accent);margin:2px 0 6px}.dash .goal-g .pf-meter{display:block;margin-bottom:4px}
 .perf .goal-in{width:70px;padding:5px 8px;font-size:13px;text-align:right;border-radius:10px}
 .hidden{display:none!important}
 .lnk{display:inline-block;font-size:11px;line-height:1;padding:4px 9px;border-radius:999px;background:var(--accbg);color:var(--accent);text-decoration:none;font-weight:600;white-space:nowrap;border:1px solid var(--line)}.lnk:hover{background:var(--accent);color:var(--solid)}.lnk.big{font-size:13px;padding:8px 14px}
@@ -567,6 +567,17 @@ const optsOf = (list, label = x => x.name) => list.map(x => [x.id, label(x)]);
 const activeUsers = () => users.filter(u => u.active);
 
 /* ---------- task ---------- */
+function canReview(t) { const p = projects.find(x => x.id === t.project_id); return me.role === "admin" || (me.role === "pm" && p && p.pm_id === me.id); }
+function finishTask(t) {
+  formDialog({title: "Báo xong · " + t.title, values: {link: t.link || ""}, note: "Dán link sản phẩm đã làm xong. Giám đốc và PM của dự án sẽ nhận thông báo để vào kiểm tra và duyệt.", fields: [
+    {k: "link", label: "Link sản phẩm / tài liệu", req: true, max: 500, placeholder: "https://drive.google.com/…", hint: "Google Drive, Docs, Sheets, Figma… đã mở quyền xem cho người duyệt."}],
+    onSave: b => api("PATCH", "tasks/" + t.id, {link: b.link, status: "done", _ver: t.updated_at})});
+}
+async function resultAct(t, accept) {
+  let note = "";
+  if (!accept) { note = prompt(`Cần sửa gì ở “${t.title}”?`); if (!note || !note.trim()) return false; }
+  try { await api("POST", `tasks/${t.id}/${accept ? "accept" : "redo"}`, {note: note.trim()}); await reload(); return true; } catch (x) { alert(x.message); return false; }
+}
 function openExtend(t) {
   const d0 = t.due_date ? new Date(t.due_date + "T00:00:00") : new Date(); d0.setDate(d0.getDate() + 2);
   formDialog({title: "Xin dời hạn · " + t.title, values: {new_date: ymd(d0)}, note: `Hạn hiện tại: ${t.due_date ? fdate(t.due_date) : "chưa có"}. POD hoặc Giám đốc sẽ duyệt, bạn sẽ nhận thông báo kết quả.`, fields: [
@@ -601,7 +612,7 @@ function openTask(t, preset = {}) {
   formDialog({
     title: !t ? (staff ? "Đề xuất việc" : "Tạo việc") : mine ? t.title : canEdit() ? "Sửa việc" : own ? "Việc bạn đề xuất" : "Chi tiết việc",
     note, fields, values: t || {status: "todo", priority: "normal", assignee_id: canEdit() ? null : me.id, ...preset}, readonly,
-    extra: t ? el("div", {}, t.link ? el("div", {class: "lnkrow"}, linkChip(t.link, true)) : "",
+    extra: t ? el("div", {}, t.done_review === "pending" ? el("div", {class: "rv-b"}, el("b", {textContent: "Đã báo xong, chờ duyệt kết quả"}), el("span", {textContent: t.link ? " · kiểm tra link ở dưới rồi duyệt." : ""}), canReview(t) ? el("div", {class: "row", style: "gap:8px;margin-top:8px"}, el("button", {type: "button", class: "primary", textContent: "Duyệt kết quả", onclick: async () => { if (await resultAct(t, true)) document.querySelector("dialog[open]")?.close(); }}), el("button", {type: "button", textContent: "Yêu cầu sửa", onclick: async () => { if (await resultAct(t, false)) document.querySelector("dialog[open]")?.close(); }})) : "") : t.done_review === "rejected" && t.status !== "done" && t.review_note ? el("div", {class: "rv-b red"}, el("b", {textContent: "Cần sửa lại: "}), el("span", {textContent: t.review_note})) : "", t.link ? el("div", {class: "lnkrow"}, linkChip(t.link, true)) : "",
       t.approval === "approved" && t.status !== "done" && t.assignee_id === me.id ? el("div", {class: "row", style: "margin:10px 0 0;gap:8px;flex-wrap:wrap"}, el("button", {type: "button", textContent: "Xin dời hạn", onclick: () => openExtend(t)}), el("button", {type: "button", textContent: "Cần hỗ trợ", onclick: () => openHelp(t)})) : "", taskExtras(t)) : null,
     onSave: b => api(t ? "PATCH" : "POST", t ? "tasks/" + t.id : "tasks", t ? {...b, _ver: t.updated_at} : b),
     onDelete: t && canEdit() ? () => api("DELETE", "tasks/" + t.id) : null});
@@ -641,7 +652,7 @@ function checklistInto(body, t) {
       ...a.map((x, i) => el("div", {class: "cl-i" + (x.d ? " done" : "")}, el("label", {}, el("input", {type: "checkbox", checked: !!x.d, disabled: !editable, onchange: e => save(a.map((y, j) => j === i ? {...y, d: e.target.checked ? 1 : 0} : y))}), el("span", {textContent: x.t})),
         editable ? el("button", {type: "button", class: "link", textContent: "✕", "aria-label": "Xoá bước", onclick: () => save(a.filter((_, j) => j !== i))}) : "")),
       editable ? el("div", {class: "row", style: "margin-top:8px;gap:6px"}, inp, el("button", {type: "button", textContent: "Thêm", onclick: add}), !a.length ? el("button", {type: "button", textContent: `Dùng mẫu ${ttypeName(cur.task_type) || "chung"}`, onclick: () => save(tpl.map(t0 => ({t: t0, d: 0})))}) : "") : "",
-      a.length && d === a.length && cur.status !== "done" && editable ? el("div", {class: "cl-fin"}, "Đã xong mọi bước. ", el("button", {type: "button", class: "primary", textContent: "Đánh dấu task hoàn thành", onclick: async () => { try { cur = await api("PATCH", "tasks/" + cur.id, {status: "done", _ver: cur.updated_at}); await reload(); draw(); } catch (x) { alert(x.message); } }})) : "");
+      a.length && d === a.length && cur.status !== "done" && editable ? el("div", {class: "cl-fin"}, "Đã xong mọi bước. ", el("button", {type: "button", class: "primary", textContent: "Đánh dấu task hoàn thành", onclick: async () => { if (me.role === "staff") { finishTask(cur); return; } try { cur = await api("PATCH", "tasks/" + cur.id, {status: "done", _ver: cur.updated_at}); await reload(); draw(); } catch (x) { alert(x.message); } }})) : "");
   }
   draw();
 }
@@ -803,11 +814,12 @@ async function moveTask(id, status) {
   if (!t || t.status === status) return;
   if (me.role === "staff" && t.assignee_id !== me.id) return alert("Bạn chỉ chuyển được task được giao cho mình.");
   if (status === "blocked") return openTask({...t, status: "blocked"});
+  if (status === "done" && me.role === "staff") return finishTask(t);
   try { await api("PATCH", "tasks/" + id, {status}); await reload(); } catch (x) { alert(x.message); }
 }
 const taskRow = t => el("div", {class: "item", onclick: () => openTask(t)},
   el("div", {}, el("div", {}, t.title, t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t)), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`})),
-  el("div", {style: "text-align:right"}, t.status === "blocked" ? tag("Nghẽn", "red") : overdue(t) ? tag("Trễ " + fdate(t.due_date), "red") : t.due_date ? el("small", {textContent: fdate(t.due_date)}) : ""));
+  el("div", {style: "text-align:right"}, t.done_review === "pending" ? tag("Chờ duyệt", "amber") : t.done_review === "rejected" && t.status !== "done" ? tag("Cần sửa", "red") : t.status === "blocked" ? tag("Nghẽn", "red") : overdue(t) ? tag("Trễ " + fdate(t.due_date), "red") : t.due_date ? el("small", {textContent: fdate(t.due_date)}) : ""));
 
 /* ---------- bộ chọn thời gian (tháng, quý, năm) dùng chung ---------- */
 const PERIOD_KEY = "inner-agency-period";
@@ -967,7 +979,7 @@ async function dashboard() {
     const myOpen = tasks.filter(t => t.assignee_id === me.id && t.status !== "done");
     const groups = [["Trễ hạn", "orange", myOpen.filter(overdue)], ["Hôm nay", "green", myOpen.filter(t => !overdue(t) && (t.due_date === td || (t.start_date && t.start_date <= td && (!t.due_date || t.due_date >= td))))],
       ["7 ngày tới", "gray", myOpen.filter(t => t.due_date > td && t.due_date <= ymd(lim))]];
-    const act = t => t.status === "todo" ? ["Bắt đầu", () => patchStatus(t, "doing")] : t.status === "doing" ? ["Xong", () => patchStatus(t, "done")] : ["Mở lại", () => patchStatus(t, "doing")];
+    const act = t => t.status === "todo" ? ["Bắt đầu", () => patchStatus(t, "doing")] : t.status === "doing" ? ["Xong", () => me.role === "staff" ? finishTask(t) : patchStatus(t, "done")] : ["Mở lại", () => patchStatus(t, "doing")];
     v.append(el("div", {class: "mywork"}, ...groups.map(([label, tone, arr]) => el("div", {class: "c mw t-" + tone}, el("h3", {}, label, el("span", {class: "mw-n", textContent: String(arr.length)})),
       ...(arr.length ? arr.sort(byDue).slice(0, 6).map(t => { const [bl, bf] = act(t); return el("div", {class: "mw-r", role: "button", tabindex: "0", onclick: () => openTask(t), onkeydown: k => { if (k.key === "Enter") openTask(t); }},
         el("div", {style: "min-width:0;flex:1"}, el("div", {class: "tt", textContent: t.title}), el("small", {}, pname(t.project_id), " · ", el("span", {class: overdue(t) ? "late" : "", textContent: myDue(t)}), t.status === "blocked" ? " · nghẽn" : "", t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t))),
@@ -985,6 +997,10 @@ async function dashboard() {
           el("div", {}, el("small", {textContent: "Đúng hạn (mục tiêu từ " + goal.ontime_target + "%)"}), el("b", {textContent: otPct === null ? "—" : otPct + "%"}), el("span", {class: "pf-meter"}, el("i", {style: `width:${otPct || 0}%;background:${otPct !== null && otPct < goal.ontime_target ? "#e95b2b" : ""}`})), el("small", {textContent: otPct === null ? "Chưa có task xong có hạn" : otPct >= goal.ontime_target ? "Đang đạt" : "Chưa đạt, cố lên"})))));
     }
     // Yêu cầu dời hạn của tôi
+    const redo = tasks.filter(t => t.assignee_id === me.id && t.done_review === "rejected" && t.status !== "done"), waitRes = tasks.filter(t => t.assignee_id === me.id && t.done_review === "pending" && t.status === "done");
+    if (redo.length || waitRes.length) v.append(el("div", {class: "c extc t-orange"}, el("h3", {}, "Kết quả đã báo"),
+      ...redo.map(t => el("div", {class: "ex-r", style: "cursor:pointer", onclick: () => openTask(t)}, el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: t.title}), el("small", {textContent: "Cần sửa: " + t.review_note})), tag("Cần sửa", "red"))),
+      ...waitRes.map(t => el("div", {class: "ex-r", style: "cursor:pointer", onclick: () => openTask(t)}, el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: t.title}), el("small", {textContent: "Đã báo xong, chờ Giám đốc/PM duyệt"})), tag("Chờ duyệt", "amber")))));
     if (exts.length) v.append(el("div", {class: "c extc"}, el("h3", {}, "Yêu cầu dời hạn của tôi"), ...exts.slice(0, 4).map(e => el("div", {class: "ex-r"}, el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: e.task_title}), el("small", {textContent: `${e.old_date ? fdate(e.old_date) : "chưa có hạn"} → ${fdate(e.new_date)} · ${e.reason}` + (e.status === "rejected" && e.decision_note ? " · lý do từ chối: " + e.decision_note : "")})),
       el("span", {class: "exs s-" + e.status, textContent: {pending: "Chờ duyệt", approved: "Đã đồng ý", rejected: "Bị từ chối"}[e.status]})))));
   }
@@ -1069,6 +1085,10 @@ async function dashboard() {
   if (!staff && pendEx.length) v.append(el("div", {class: "c extc t-orange", style: "margin-top:12px"}, el("h3", {}, "Yêu cầu dời hạn chờ duyệt ", el("span", {class: "chip red solid", textContent: String(pendEx.length)})),
     ...pendEx.map(e => el("div", {class: "ex-r"}, dav(e.user_id), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: `${e.user_name} xin dời hạn: ${e.task_title}`}), el("small", {textContent: `${pname(e.project_id)} · ${e.old_date ? fdate(e.old_date) : "chưa có hạn"} → ${fdate(e.new_date)} · ${e.reason}`})),
       el("div", {class: "row", style: "gap:6px"}, el("button", {type: "button", class: "primary", textContent: "Đồng ý", onclick: () => doEx(e, "approve")}), el("button", {type: "button", textContent: "Từ chối", onclick: () => doEx(e, "reject")}))))));
+  const pendRes = tasks.filter(t => t.done_review === "pending" && t.status === "done" && canReview(t));
+  if (!staff && pendRes.length) v.append(el("div", {class: "c extc t-orange", style: "margin-top:12px"}, el("h3", {}, "Kết quả chờ bạn kiểm tra ", el("span", {class: "chip red solid", textContent: String(pendRes.length)})),
+    ...pendRes.map(t => el("div", {class: "ex-r"}, dav(t.assignee_id), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: `${uname(t.assignee_id)} báo xong: ${t.title}`}), el("small", {textContent: pname(t.project_id) + " · "}, linkChip(t.link))),
+      el("div", {class: "row", style: "gap:6px"}, el("button", {type: "button", class: "primary", textContent: "Duyệt", onclick: () => resultAct(t, true)}), el("button", {type: "button", textContent: "Yêu cầu sửa", onclick: () => resultAct(t, false)}), el("button", {type: "button", textContent: "Mở task", onclick: () => openTask(t)}))))));
   if (!staff) v.append(urgCard, el("div", {style: "height:12px"}), tkCard);
   else {
     const mineT = tasks.filter(t => t.assignee_id === me.id), inP = t => !pr || inR(t.due_date || t.start_date || dayOf(t.created_at), pr);

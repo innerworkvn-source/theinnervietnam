@@ -115,6 +115,7 @@ def init_db():
           created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
           approval TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, reject_reason TEXT NOT NULL DEFAULT '',
           completed_at REAL, link TEXT NOT NULL DEFAULT '', checklist TEXT NOT NULL DEFAULT '[]',
+          done_review TEXT NOT NULL DEFAULT '', review_note TEXT NOT NULL DEFAULT '',
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS comments(
           id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -206,6 +207,9 @@ def init_db():
             c.execute("ALTER TABLE tasks ADD COLUMN start_date TEXT NOT NULL DEFAULT ''")
         if "task_type" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN task_type TEXT NOT NULL DEFAULT ''")
+        if "done_review" not in have:
+            c.execute("ALTER TABLE tasks ADD COLUMN done_review TEXT NOT NULL DEFAULT ''")
+            c.execute("ALTER TABLE tasks ADD COLUMN review_note TEXT NOT NULL DEFAULT ''")
         if "completed_at" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN completed_at REAL")
             c.execute("UPDATE tasks SET completed_at=updated_at WHERE status='done'")
@@ -915,6 +919,8 @@ class H(BaseHTTPRequestHandler):
             return self.set_schedule(me, int(p[1]), self.body())
         if len(p) == 3 and p[0] == "tasks" and p[1].isdigit() and p[2] in ("approve", "reject") and method == "POST":
             return self.review_task(me, int(p[1]), p[2] == "approve", self.body())
+        if len(p) == 3 and p[0] == "tasks" and p[1].isdigit() and p[2] in ("accept", "redo") and method == "POST":
+            return self.review_result(me, int(p[1]), p[2] == "accept", self.body())
         if p == ["notifications"] and method == "GET":
             return self.list_notifications(me)
         if p == ["notifications", "read"] and method == "POST":
@@ -1553,6 +1559,17 @@ class H(BaseHTTPRequestHandler):
                     self.link_rule(v)
                     self.checklist_rule(v)
                     self.task_blocked(v, dict(r), now)
+                    if v.get("status") == "done" and r["status"] != "done":
+                        if role == "staff":  # nhân viên báo xong: bắt buộc có link sản phẩm, chờ Giám đốc/PM duyệt
+                            if not (v.get("link", r["link"]) or "").strip():
+                                raise Err(400, "Cần dán link sản phẩm trước khi báo xong")
+                            v["done_review"], v["review_note"] = "pending", ""
+                        else:
+                            v["done_review"], v["review_note"] = "", ""
+                    elif v.get("status") and v["status"] != "done":
+                        v["done_review"] = ""
+                        if r["done_review"] != "rejected":
+                            v["review_note"] = ""
                     if resubmit:
                         v.update(approval="pending", reject_reason="", approved_by=None)
                 if not v:
@@ -1565,6 +1582,9 @@ class H(BaseHTTPRequestHandler):
                     self.log_change(c, me, tbl, new, r, "update")
                 if tbl == "tasks" and new["assignee_id"] and new["assignee_id"] != r["assignee_id"] and new["assignee_id"] != me["id"] and new["approval"] == "approved":
                     self.notify(c, new["assignee_id"], "assigned", f"{me['name']} giao việc cho bạn: {new['title']}", "#/tasks")
+                if tbl == "tasks" and new["done_review"] == "pending" and r["done_review"] != "pending":
+                    for uid in self.reviewers(c, new["project_id"], me["id"]):
+                        self.notify(c, uid, "result", f"{me['name']} báo xong: {new['title']}. Vào kiểm tra link và duyệt", "#/")
                 if tbl == "projects":
                     self.sync_contract(c, me, new, r)
             return self.send_json(dict(new))
@@ -1603,6 +1623,30 @@ class H(BaseHTTPRequestHandler):
                      {} if approve else {"reason": reason}, t["project_id"])
             if t["created_by"]:
                 self.notify(c, t["created_by"], "review", (f"{me['name']} đã duyệt task bạn đề xuất: {t['title']}" if approve else f"{me['name']} từ chối task bạn đề xuất: {t['title']} ({reason})"), "#/")
+            r = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        return self.send_json(dict(r))
+
+    def review_result(self, me, tid, accept, d):
+        note = str(d.get("note", "")).strip()[:500]
+        if not accept and not note:
+            raise Err(400, "Cần ghi lý do yêu cầu sửa")
+        with db() as c:
+            t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+            if not t:
+                raise Err(404, "Không tìm thấy task")
+            if t["done_review"] != "pending":
+                raise Err(400, "Task này không ở trạng thái chờ duyệt kết quả")
+            pr = c.execute("SELECT pm_id FROM projects WHERE id=?", (t["project_id"],)).fetchone()
+            if not (me["role"] == "admin" or (me["role"] == "pm" and pr and pr["pm_id"] == me["id"])):
+                raise Err(403, "Chỉ Giám đốc hoặc PM của dự án này được duyệt kết quả")
+            now = time.time()
+            if accept:
+                c.execute("UPDATE tasks SET done_review='approved',review_note=?,updated_at=? WHERE id=?", (note, now, tid))
+            else:
+                c.execute("UPDATE tasks SET status='doing',completed_at=NULL,done_review='rejected',review_note=?,updated_at=? WHERE id=?", (note, now, tid))
+            self.log(c, me, "task", tid, "result_ok" if accept else "result_redo", t["title"], {} if accept else {"reason": note}, t["project_id"])
+            if t["assignee_id"] and t["assignee_id"] != me["id"]:
+                self.notify(c, t["assignee_id"], "result", (f"{me['name']} đã duyệt kết quả: {t['title']}" if accept else f"{me['name']} yêu cầu sửa: {t['title']} ({note})"), "#/tasks")
             r = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
         return self.send_json(dict(r))
 
