@@ -75,6 +75,21 @@ def init_db():
           address TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', company_size TEXT NOT NULL DEFAULT '',
           tax_code TEXT NOT NULL DEFAULT '',
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS notifications(
+          id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, link TEXT NOT NULL DEFAULT '',
+          is_read INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, is_read, id);
+        CREATE TABLE IF NOT EXISTS extensions(
+          id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          old_date TEXT NOT NULL DEFAULT '', new_date TEXT NOT NULL, reason TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending', decided_by INTEGER, decision_note TEXT NOT NULL DEFAULT '',
+          created_at REAL NOT NULL, decided_at REAL);
+        CREATE TABLE IF NOT EXISTS goals(
+          id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          month TEXT NOT NULL, tasks_target INTEGER NOT NULL DEFAULT 0, ontime_target INTEGER NOT NULL DEFAULT 0,
+          UNIQUE(user_id, month));
         CREATE TABLE IF NOT EXISTS client_contacts(
           id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
           user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -99,7 +114,7 @@ def init_db():
           blocked_reason TEXT NOT NULL DEFAULT '', blocked_since REAL,
           created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
           approval TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, reject_reason TEXT NOT NULL DEFAULT '',
-          completed_at REAL, link TEXT NOT NULL DEFAULT '',
+          completed_at REAL, link TEXT NOT NULL DEFAULT '', checklist TEXT NOT NULL DEFAULT '[]',
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS comments(
           id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -176,7 +191,8 @@ def init_db():
                 c.execute(f"ALTER TABLE finance ADD COLUMN {col} {ddl}")
         have = {r["name"] for r in c.execute("PRAGMA table_info(tasks)")}
         for col, ddl in (("approval", "TEXT NOT NULL DEFAULT 'approved'"), ("approved_by", "INTEGER"),
-                         ("reject_reason", "TEXT NOT NULL DEFAULT ''"), ("link", "TEXT NOT NULL DEFAULT ''")):
+                         ("reject_reason", "TEXT NOT NULL DEFAULT ''"), ("link", "TEXT NOT NULL DEFAULT ''"),
+                         ("checklist", "TEXT NOT NULL DEFAULT '[]'")):
             if col not in have:
                 c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
         pcols = {r["name"] for r in c.execute("PRAGMA table_info(projects)")}
@@ -243,7 +259,7 @@ T = {
         "assignee_id": fk("users"), "status": enum(("todo", "doing", "blocked", "done")),
         "priority": enum(("normal", "low", "high")), "due_date": dt(), "start_date": dt(),
         "task_type": enum(("", "content", "script", "design", "video_edit", "video_shoot", "photo", "retouch", "ads", "plan", "other")), "blocked_reason": txt(500),
-        "link": txt(500)}},
+        "link": txt(500), "checklist": txt(6000)}},
     "timesheets": {"w": ("admin", "pm", "staff"), "order": "work_date DESC, id DESC", "f": {
         "project_id": fk("projects", True), "task_id": fk("tasks"), "work_date": dt(True),
         "hours": num(True), "note": txt(300)}},
@@ -748,6 +764,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self): self.route("GET")
     def do_POST(self): self.route("POST")
     def do_PATCH(self): self.route("PATCH")
+    def do_PUT(self): self.route("PUT")
     def do_DELETE(self): self.route("DELETE")
 
     def route(self, method):
@@ -898,6 +915,22 @@ class H(BaseHTTPRequestHandler):
             return self.set_schedule(me, int(p[1]), self.body())
         if len(p) == 3 and p[0] == "tasks" and p[1].isdigit() and p[2] in ("approve", "reject") and method == "POST":
             return self.review_task(me, int(p[1]), p[2] == "approve", self.body())
+        if p == ["notifications"] and method == "GET":
+            return self.list_notifications(me)
+        if p == ["notifications", "read"] and method == "POST":
+            return self.read_notifications(me, self.body())
+        if len(p) == 3 and p[0] == "tasks" and p[1].isdigit() and p[2] == "extend" and method == "POST":
+            return self.request_extension(me, int(p[1]), self.body())
+        if len(p) == 3 and p[0] == "tasks" and p[1].isdigit() and p[2] == "help" and method == "POST":
+            return self.ask_help(me, int(p[1]), self.body())
+        if p == ["extensions"] and method == "GET":
+            return self.list_extensions(me)
+        if len(p) == 3 and p[0] == "extensions" and p[1].isdigit() and p[2] in ("approve", "reject") and method == "POST":
+            return self.decide_extension(me, int(p[1]), p[2] == "approve", self.body())
+        if p == ["goals"] and method == "GET":
+            return self.list_goals(me)
+        if p == ["goals"] and method in ("PUT", "POST"):
+            return self.set_goal(me, self.body())
         if p == ["comments"] and method == "GET":
             return self.list_comments(me)
         if p == ["comments"] and method == "POST":
@@ -1425,6 +1458,7 @@ class H(BaseHTTPRequestHandler):
                     self.project_rules(v, None)
                 if tbl == "tasks":
                     self.link_rule(v)
+                    self.checklist_rule(v)
                 if tbl == "finance":
                     self.fin_rules(v, None)
                 if tbl == "clients":
@@ -1444,6 +1478,8 @@ class H(BaseHTTPRequestHandler):
                 r = c.execute(f"SELECT * FROM {tbl} WHERE id=?", (cur.lastrowid,)).fetchone()
                 if tbl in self.LOGGED:
                     self.log_change(c, me, tbl, r, None, "create")
+                if tbl == "tasks" and r["assignee_id"] and r["assignee_id"] != me["id"] and r["approval"] == "approved":
+                    self.notify(c, r["assignee_id"], "assigned", f"{me['name']} giao việc cho bạn: {r['title']}", "#/tasks")
                 if tbl == "projects":
                     self.sync_contract(c, me, r, None)
             return self.send_json(dict(r), 201)
@@ -1464,9 +1500,9 @@ class H(BaseHTTPRequestHandler):
                     if method == "DELETE":
                         raise Err(403, "Nhân viên không được xoá task")
                     if r["created_by"] == me["id"] and r["approval"] in ("pending", "rejected"):
-                        allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date", "task_type", "link"}, r["approval"] == "rejected"
+                        allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date", "task_type", "link", "checklist"}, r["approval"] == "rejected"
                     elif r["assignee_id"] == me["id"] and r["approval"] == "approved":
-                        allowed_keys = {"status", "blocked_reason", "link"}
+                        allowed_keys = {"status", "blocked_reason", "link", "checklist"}
                     else:
                         raise Err(403, "Bạn chỉ cập nhật được task được giao cho mình hoặc task bạn đề xuất")
                 elif role not in T[tbl]["w"]:
@@ -1515,6 +1551,7 @@ class H(BaseHTTPRequestHandler):
                     self.fin_rules(v, dict(r))
                 if tbl == "tasks":
                     self.link_rule(v)
+                    self.checklist_rule(v)
                     self.task_blocked(v, dict(r), now)
                     if resubmit:
                         v.update(approval="pending", reject_reason="", approved_by=None)
@@ -1526,6 +1563,8 @@ class H(BaseHTTPRequestHandler):
                 new = c.execute(f"SELECT * FROM {tbl} WHERE id=?", (rid,)).fetchone()
                 if tbl in self.LOGGED:
                     self.log_change(c, me, tbl, new, r, "update")
+                if tbl == "tasks" and new["assignee_id"] and new["assignee_id"] != r["assignee_id"] and new["assignee_id"] != me["id"] and new["approval"] == "approved":
+                    self.notify(c, new["assignee_id"], "assigned", f"{me['name']} giao việc cho bạn: {new['title']}", "#/tasks")
                 if tbl == "projects":
                     self.sync_contract(c, me, new, r)
             return self.send_json(dict(new))
@@ -1562,7 +1601,177 @@ class H(BaseHTTPRequestHandler):
                       ("approved" if approve else "rejected", me["id"], "" if approve else reason, time.time(), tid))
             self.log(c, me, "task", tid, "approve" if approve else "reject", t["title"],
                      {} if approve else {"reason": reason}, t["project_id"])
+            if t["created_by"]:
+                self.notify(c, t["created_by"], "review", (f"{me['name']} đã duyệt task bạn đề xuất: {t['title']}" if approve else f"{me['name']} từ chối task bạn đề xuất: {t['title']} ({reason})"), "#/")
             r = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        return self.send_json(dict(r))
+
+    # ---- thông báo, xin dời hạn, gọi hỗ trợ, mục tiêu tháng
+    def list_notifications(self, me):
+        with db() as c:
+            rows = c.execute("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 40", (me["id"],)).fetchall()
+            unread = c.execute("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND is_read=0", (me["id"],)).fetchone()["n"]
+        return self.send_json({"items": [dict(r) for r in rows], "unread": unread})
+
+    def read_notifications(self, me, d):
+        with db() as c:
+            ids = d.get("ids")
+            if d.get("all"):
+                c.execute("UPDATE notifications SET is_read=1 WHERE user_id=?", (me["id"],))
+            elif isinstance(ids, list) and ids and all(isinstance(i, int) and not isinstance(i, bool) for i in ids[:200]):
+                c.executemany("UPDATE notifications SET is_read=1 WHERE user_id=? AND id=?", [(me["id"], i) for i in ids[:200]])
+            else:
+                raise Err(400, "Cần ids hoặc all")
+        return self.send_json({"ok": True})
+
+    @staticmethod
+    def reviewers(c, project_id, exclude):
+        """Người duyệt: mọi admin đang hoạt động và PM của dự án."""
+        ids = {r["id"] for r in c.execute("SELECT id FROM users WHERE role='admin' AND active=1")}
+        pr = c.execute("SELECT pm_id FROM projects WHERE id=?", (project_id,)).fetchone()
+        if pr and pr["pm_id"]:
+            ids.add(pr["pm_id"])
+        ids.discard(exclude)
+        return ids
+
+    def own_task(self, c, me, tid):
+        t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        if not t or t["approval"] != "approved":
+            raise Err(404, "Không tìm thấy task")
+        if t["assignee_id"] != me["id"] and me["role"] == "staff":
+            raise Err(403, "Chỉ người được giao mới thực hiện được")
+        return t
+
+    def request_extension(self, me, tid, d):
+        new_date, reason = str(d.get("new_date", "")).strip(), str(d.get("reason", "")).strip()[:500]
+        try:
+            nd = date.fromisoformat(new_date)
+        except ValueError:
+            raise Err(400, "Ngày hạn mới không hợp lệ")
+        if not reason:
+            raise Err(400, "Cần ghi lý do xin dời hạn")
+        with db() as c:
+            t = self.own_task(c, me, tid)
+            if t["status"] == "done":
+                raise Err(400, "Task đã xong, không cần dời hạn")
+            if t["due_date"] and nd <= date.fromisoformat(t["due_date"]):
+                raise Err(400, "Hạn mới phải sau hạn hiện tại")
+            if c.execute("SELECT 1 FROM extensions WHERE task_id=? AND status='pending'", (tid,)).fetchone():
+                raise Err(409, "Task này đã có yêu cầu dời hạn đang chờ duyệt")
+            cur = c.execute("INSERT INTO extensions(task_id,user_id,old_date,new_date,reason,created_at) VALUES(?,?,?,?,?,?)",
+                            (tid, me["id"], t["due_date"], nd.isoformat(), reason, time.time()))
+            self.log(c, me, "task", tid, "extend_request", t["title"], {"from": t["due_date"], "to": nd.isoformat(), "reason": reason}, t["project_id"])
+            for uid in self.reviewers(c, t["project_id"], me["id"]):
+                self.notify(c, uid, "extension", f"{me['name']} xin dời hạn “{t['title']}” sang {nd.strftime('%d/%m/%Y')}: {reason[:80]}", "#/")
+            r = c.execute("SELECT * FROM extensions WHERE id=?", (cur.lastrowid,)).fetchone()
+        return self.send_json(dict(r), 201)
+
+    def list_extensions(self, me):
+        with db() as c:
+            q = ("SELECT e.*,t.title task_title,t.project_id,u.name user_name FROM extensions e JOIN tasks t ON t.id=e.task_id "
+                 "JOIN users u ON u.id=e.user_id")
+            if me["role"] == "staff":
+                rows = c.execute(q + " WHERE e.user_id=? ORDER BY e.id DESC LIMIT 50", (me["id"],)).fetchall()
+            elif me["role"] == "admin":
+                rows = c.execute(q + " ORDER BY (e.status='pending') DESC, e.id DESC LIMIT 100").fetchall()
+            else:
+                rows = c.execute(q + " JOIN projects p ON p.id=t.project_id WHERE p.pm_id=? OR e.user_id=? ORDER BY (e.status='pending') DESC, e.id DESC LIMIT 100",
+                                 (me["id"], me["id"])).fetchall()
+        return self.send_json([dict(r) for r in rows])
+
+    def decide_extension(self, me, eid, approve, d):
+        note = str(d.get("note", "")).strip()[:500]
+        if not approve and not note:
+            raise Err(400, "Cần ghi lý do từ chối")
+        with db() as c:
+            e = c.execute("SELECT * FROM extensions WHERE id=?", (eid,)).fetchone()
+            if not e:
+                raise Err(404, "Không tìm thấy yêu cầu")
+            if e["status"] != "pending":
+                raise Err(400, "Yêu cầu này đã được xử lý")
+            t = c.execute("SELECT * FROM tasks WHERE id=?", (e["task_id"],)).fetchone()
+            pr = c.execute("SELECT pm_id FROM projects WHERE id=?", (t["project_id"],)).fetchone()
+            if not (me["role"] == "admin" or (me["role"] == "pm" and pr and pr["pm_id"] == me["id"])):
+                raise Err(403, "Chỉ Giám đốc hoặc PM của dự án này được duyệt")
+            if e["user_id"] == me["id"]:
+                raise Err(403, "Không được tự duyệt yêu cầu của mình")
+            now = time.time()
+            c.execute("UPDATE extensions SET status=?,decided_by=?,decision_note=?,decided_at=? WHERE id=?",
+                      ("approved" if approve else "rejected", me["id"], note, now, eid))
+            if approve:
+                c.execute("UPDATE tasks SET due_date=?,updated_at=? WHERE id=?", (e["new_date"], now, t["id"]))
+            self.log(c, me, "task", t["id"], "extend_" + ("approve" if approve else "reject"), t["title"],
+                     {"from": e["old_date"], "to": e["new_date"], **({} if approve else {"reason": note})}, t["project_id"])
+            nd = date.fromisoformat(e["new_date"]).strftime("%d/%m/%Y")
+            self.notify(c, e["user_id"], "extension", (f"{me['name']} đã đồng ý dời hạn “{t['title']}” sang {nd}" if approve else f"{me['name']} từ chối dời hạn “{t['title']}”: {note}"), "#/tasks")
+            r = c.execute("SELECT * FROM extensions WHERE id=?", (eid,)).fetchone()
+        return self.send_json(dict(r))
+
+    def ask_help(self, me, tid, d):
+        msg = str(d.get("message", "")).strip()[:300]
+        if not msg:
+            raise Err(400, "Cần ghi nội dung cần hỗ trợ")
+        with db() as c:
+            t = self.own_task(c, me, tid)
+            to = d.get("to_user_id")
+            if to is not None:
+                if isinstance(to, bool) or not isinstance(to, int) or not c.execute("SELECT 1 FROM users WHERE id=? AND active=1", (to,)).fetchone():
+                    raise Err(400, "Người nhận không hợp lệ")
+                targets = {to}
+            else:
+                targets = self.reviewers(c, t["project_id"], me["id"])
+                pr = c.execute("SELECT pm_id FROM projects WHERE id=?", (t["project_id"],)).fetchone()
+                if pr and pr["pm_id"]:  # ưu tiên PM của dự án; không có PM thì báo Giám đốc
+                    targets = {pr["pm_id"]} - {me["id"]} or targets
+            targets.discard(me["id"])
+            if not targets:
+                raise Err(400, "Không có ai để gửi yêu cầu hỗ trợ")
+            names = ", ".join(r["name"] for r in c.execute(f"SELECT name FROM users WHERE id IN ({','.join('?' * len(targets))})", tuple(targets)))
+            body = f"[Cần hỗ trợ] {msg} (gửi: {names})"
+            c.execute("INSERT INTO comments(task_id,user_id,body,mentions,created_at) VALUES(?,?,?,?,?)", (tid, me["id"], body, json.dumps(sorted(targets)), time.time()))
+            self.log(c, me, "task", tid, "help", t["title"], {"snippet": msg[:120]}, t["project_id"])
+            for uid in targets:
+                self.notify(c, uid, "help", f"{me['name']} cần hỗ trợ ở “{t['title']}”: {msg[:100]}", "#/tasks")
+        return self.send_json({"ok": True, "sent_to": sorted(targets)}, 201)
+
+    @staticmethod
+    def _month(v):
+        v = str(v or "")
+        try:
+            datetime.strptime(v, "%Y-%m")
+        except ValueError:
+            raise Err(400, "Tháng phải có dạng YYYY-MM")
+        return v
+
+    def list_goals(self, me):
+        month = self._month(self.qs("month") or vn_now().strftime("%Y-%m"))
+        with db() as c:
+            if me["role"] == "staff":
+                rows = c.execute("SELECT * FROM goals WHERE month=? AND user_id=?", (month, me["id"])).fetchall()
+            else:
+                rows = c.execute("SELECT * FROM goals WHERE month=?", (month,)).fetchall()
+        return self.send_json([dict(r) for r in rows])
+
+    def set_goal(self, me, d):
+        if me["role"] == "staff":
+            raise Err(403, "Chỉ Giám đốc hoặc POD đặt mục tiêu")
+        month = self._month(d.get("month"))
+        uid, tt, ot = d.get("user_id"), d.get("tasks_target", 0), d.get("ontime_target", 0)
+        for x in (uid, tt, ot):
+            if isinstance(x, bool) or not isinstance(x, int):
+                raise Err(400, "Dữ liệu mục tiêu không hợp lệ")
+        if not 0 <= tt <= 1000 or not 0 <= ot <= 100:
+            raise Err(400, "Số task 0–1000, % đúng hạn 0–100")
+        with db() as c:
+            if not c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
+                raise Err(404, "Không có người dùng này")
+            c.execute("INSERT INTO goals(user_id,month,tasks_target,ontime_target) VALUES(?,?,?,?) "
+                      "ON CONFLICT(user_id,month) DO UPDATE SET tasks_target=excluded.tasks_target,ontime_target=excluded.ontime_target", (uid, month, tt, ot))
+            if uid != me["id"]:
+                # đặt lại nhiều lần trong khi người nhận chưa đọc: giữ một thông báo mới nhất
+                c.execute("DELETE FROM notifications WHERE user_id=? AND kind='goal' AND is_read=0 AND text LIKE ?", (uid, f"%tháng {month[5:]}/{month[:4]}%"))
+                self.notify(c, uid, "goal", f"{me['name']} đặt mục tiêu tháng {month[5:]}/{month[:4]} cho bạn: {tt} task, đúng hạn từ {ot}%", "#/")
+            r = c.execute("SELECT * FROM goals WHERE user_id=? AND month=?", (uid, month)).fetchone()
         return self.send_json(dict(r))
 
     def list_comments(self, me):
@@ -1590,6 +1799,9 @@ class H(BaseHTTPRequestHandler):
             cur = c.execute("INSERT INTO comments(task_id,user_id,body,mentions,created_at) VALUES(?,?,?,?,?)",
                             (tid, me["id"], body, json.dumps(ments), now))
             self.log(c, me, "task", tid, "comment", t["title"], {"snippet": body[:120], "mentions": ments}, t["project_id"])
+            for uid in set(ments) | ({t["assignee_id"]} if t["assignee_id"] else set()):
+                if uid != me["id"]:
+                    self.notify(c, uid, "comment", f"{me['name']} bình luận ở “{t['title']}”: {body[:80]}", "#/tasks")
             r = c.execute("SELECT * FROM comments WHERE id=?", (cur.lastrowid,)).fetchone()
         return self.send_json(dict(r, mentions=ments), 201)
 
@@ -1739,6 +1951,30 @@ class H(BaseHTTPRequestHandler):
         m = {**(dict(old) if old else {}), **v}
         if m.get("kind") == "income" and m.get("exp_type"):
             raise Err(400, "Lãi vay và thuế chỉ áp dụng cho khoản chi")
+
+    @staticmethod
+    def checklist_rule(v):
+        """Checklist của task: danh sách tối đa 30 bước {t: nội dung ≤120 ký tự, d: 0|1}."""
+        if "checklist" not in v:
+            return
+        raw = v["checklist"] or "[]"
+        try:
+            items = json.loads(raw)
+        except ValueError:
+            raise Err(400, "Checklist không hợp lệ")
+        if not isinstance(items, list) or len(items) > 30:
+            raise Err(400, "Checklist tối đa 30 bước")
+        out = []
+        for it in items:
+            if not isinstance(it, dict) or not isinstance(it.get("t"), str) or not it["t"].strip():
+                raise Err(400, "Mỗi bước checklist cần có nội dung")
+            out.append({"t": it["t"].strip()[:120], "d": 1 if it.get("d") else 0})
+        v["checklist"] = json.dumps(out, ensure_ascii=False)
+
+    @staticmethod
+    def notify(c, uid, kind, text, link=""):
+        if uid:
+            c.execute("INSERT INTO notifications(user_id,kind,text,link,created_at) VALUES(?,?,?,?,?)", (uid, kind, text[:300], link, time.time()))
 
     @staticmethod
     def link_rule(v):

@@ -87,6 +87,33 @@ button.link{background:none;border:0;color:var(--accent);padding:0;border-radius
 a.pillbtn,a.pillbtn:visited{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--brand);font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
 a.pillbtn:hover{background:var(--brand);border-color:var(--brand);color:#fff}a.pillbtn span{transition:transform .15s}a.pillbtn:hover span{transform:translateX(3px)}
 a.pillbtn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.dash .mywork{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.dash .mw h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font-size:15px}.dash .mw-n{background:var(--line);border-radius:999px;padding:1px 10px;font-size:12px}.dash .mw.t-orange .mw-n{background:#e95b2b;color:#fff}.dash .mw.t-green .mw-n{background:var(--brand);color:#fff}
+.dash .mw-r{display:flex;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);cursor:pointer;border-radius:10px}.dash .mw-r:hover{background:var(--line)}
+.dash .mw-r .tt{white-space:normal;font-weight:600;line-height:1.3}.dash .mw-r small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.dash .mw-r small .late{color:#e95b2b;font-weight:700}.dash .mw-r button{padding:5px 12px;font-size:12px;flex:none}
+.dash .mw a.pillbtn{margin-top:8px;font-size:12px;padding:6px 12px}
+.dash .mycat h3,.dash .myproj h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px;font-size:15px}.dash .mycat h3 small,.dash .myproj h3 small{font-weight:400;color:var(--mute);font-size:12px}
+.dash .mc-r{display:grid;grid-template-columns:minmax(100px,.7fr) minmax(0,2fr) 30px minmax(110px,.8fr);gap:10px;align-items:center;margin:7px 0;font-size:13px}.dash .mc-k{font-weight:600}.dash .mc-r b{text-align:right}.dash .mc-r small{color:var(--mute)}
+.dash .mc-b{height:10px;border-radius:5px;background:var(--line);display:flex;overflow:hidden}.dash .mc-b i{display:block;height:100%}.dash .mc-b .d{background:#005a50}.dash .mc-b .r{background:#8fbab3}
+.dash .mp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.dash .mp{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.6);text-decoration:none;color:inherit}.dash .mp:hover{border-color:var(--brand);background:#fff}
+.dash .mp small{color:var(--mute);font-size:12px}.dash .mp-m{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+@media(max-width:700px){.dash .mc-r{grid-template-columns:minmax(90px,1fr) minmax(0,1.5fr) 28px}.dash .mc-r small{display:none}}
+/* chuông thông báo */
+.bellw{position:relative;display:inline-flex}.bell{position:relative;width:40px;height:40px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--brand)}
+.bell-badge{position:absolute;top:-4px;right:-4px;background:#e95b2b;color:#fff;border-radius:999px;font-size:11px;font-weight:700;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center}
+.bell-panel{position:absolute;right:0;top:48px;width:min(360px,92vw);max-height:440px;overflow:auto;background:var(--solid);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgba(0,60,50,.2);z-index:60;padding:8px}
+.bp-h{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 8px}.bp-h button{font-size:12px}
+.bn{display:flex;gap:10px;align-items:flex-start;padding:9px 8px;border-radius:12px;cursor:pointer;border-top:1px solid var(--line)}.bn:hover{background:var(--line)}.bn-dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none;background:transparent}.bn.unread{background:rgba(29,158,117,.10)}.bn.unread .bn-dot{background:#e95b2b}.bn-t{font-size:13px;line-height:1.35}.bn small{color:var(--mute);font-size:11px}
+/* checklist */
+.clchip{display:inline-block;font-size:11px;padding:2px 7px;border-radius:9px;background:var(--line);color:var(--text);font-weight:600}
+.cl-pg{display:flex;align-items:center;gap:10px;margin:2px 0 8px}.cl-bar{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:block}.cl-bar i{display:block;height:100%;background:var(--brand);border-radius:5px}
+.cl-i{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 2px;border-top:1px solid var(--line)}.cl-i label{display:flex;align-items:center;gap:10px;margin:0;flex:1;cursor:pointer}.cl-i input{width:auto;margin:0}.cl-i.done span{text-decoration:line-through;color:var(--mute)}.cl-fin{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(29,158,117,.12);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* dời hạn, mục tiêu */
+.dash .extc h3,.dash .goalc h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:15px}.dash .goalc h3 small{font-weight:400;color:var(--mute);font-size:12px}
+.dash .ex-r{display:flex;gap:10px;align-items:center;padding:8px 4px;border-top:1px solid var(--line)}.dash .ex-r .tt{white-space:normal;font-weight:600}.dash .ex-r small{color:var(--mute);font-size:12px;display:block}
+.dash .exs{font-size:11px;padding:3px 10px;border-radius:10px;white-space:nowrap;background:var(--line)}.dash .exs.s-approved{background:#005a50;color:#fff}.dash .exs.s-rejected{background:#FAECE7;color:#a0360f}.dash .exs.s-pending{background:#fff3d6;color:#7a5200}
+.dash .extc{margin-bottom:12px}.dash .goalc{margin-bottom:12px}.dash .goal-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}.dash .goal-g small{display:block;color:var(--mute);font-size:12px}.dash .goal-g b{display:block;font-size:26px;font-weight:800;color:var(--accent);margin:2px 0 6px}.dash .goal-g .pf-meter{display:block;margin-bottom:4px}
+.perf .goal-in{width:70px;padding:5px 8px;font-size:13px;text-align:right;border-radius:10px}
 .hidden{display:none!important}
 .lnk{display:inline-block;font-size:11px;line-height:1;padding:4px 9px;border-radius:999px;background:var(--accbg);color:var(--accent);text-decoration:none;font-weight:600;white-space:nowrap;border:1px solid var(--line)}.lnk:hover{background:var(--accent);color:var(--solid)}.lnk.big{font-size:13px;padding:8px 14px}
 .lnkrow{margin:6px 0 4px;display:flex}
@@ -407,7 +434,30 @@ $("pwBtn").onclick = openPassword;
 $("logout").onclick = async () => { await api("POST", "logout"); me = null; showShell(); };
 function showShell() {
   $("auth").classList.toggle("hidden", !!me); $("app").classList.toggle("hidden", !me);
-  if (!me) setMode(false);
+  if (!me) setMode(false); else { initBell(); refreshBell(); }
+}
+/* ---------- chuông thông báo ---------- */
+let bellData = {items: [], unread: 0}, bellTimer = null;
+const ago = ts => { const s = Math.max(0, Date.now() / 1000 - ts); return s < 60 ? "vừa xong" : s < 3600 ? Math.floor(s / 60) + " phút trước" : s < 86400 ? Math.floor(s / 3600) + " giờ trước" : Math.floor(s / 86400) + " ngày trước"; };
+async function refreshBell() { if (!me) return; try { bellData = await api("GET", "notifications"); } catch (_) { return; } drawBell(); }
+function drawBell() {
+  const b = $("bellBadge"), p = $("bellPanel"); if (!b || !p) return;
+  b.textContent = bellData.unread > 99 ? "99+" : String(bellData.unread); b.classList.toggle("hidden", !bellData.unread);
+  if (p.classList.contains("hidden")) return;
+  const mark = async ids => { try { await api("POST", "notifications/read", ids ? {ids} : {all: true}); await refreshBell(); } catch (x) { alert(x.message); } };
+  p.replaceChildren(el("div", {class: "bp-h"}, el("b", {textContent: "Thông báo"}), bellData.unread ? el("button", {type: "button", class: "link", textContent: "Đánh dấu đã đọc tất cả", onclick: () => mark()}) : ""),
+    ...(bellData.items.length ? bellData.items.map(n => el("div", {class: "bn" + (n.is_read ? "" : " unread"), role: "button", tabindex: "0", onclick: () => { if (!n.is_read) mark([n.id]); $("bellPanel").classList.add("hidden"); if (n.link) location.hash = n.link; },
+      onkeydown: k => { if (k.key === "Enter") k.target.click(); }}, el("span", {class: "bn-dot", "aria-hidden": "true"}), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "bn-t", textContent: n.text}), el("small", {textContent: ago(n.created_at)})))) : [el("div", {class: "empty", textContent: "Chưa có thông báo nào."})]));
+}
+function initBell() {
+  if ($("bellWrap")) return;
+  const box = document.querySelector(".meBox"); if (!box) return;
+  const btn = el("button", {type: "button", class: "bell", id: "bell", "aria-label": "Thông báo", "aria-haspopup": "true", onclick: e => { e.stopPropagation(); const pn = $("bellPanel"); pn.classList.toggle("hidden"); if (!pn.classList.contains("hidden")) { refreshBell(); drawBell(); } }});
+  btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellBadge" class="bell-badge hidden"></span>';
+  const wrap = el("div", {id: "bellWrap", class: "bellw"}, btn, el("div", {id: "bellPanel", class: "bell-panel hidden", role: "region", "aria-label": "Danh sách thông báo"}));
+  box.insertBefore(wrap, $("logout"));
+  document.addEventListener("click", e => { if (!wrap.contains(e.target)) $("bellPanel").classList.add("hidden"); });
+  if (!bellTimer) bellTimer = setInterval(() => { if (me) refreshBell(); }, 30000);
 }
 async function boot() {
   lastRoute = null;
@@ -420,7 +470,7 @@ async function boot() {
 async function reload() {
   [users, clients, projects, allTasks, sheets, contacts] = await Promise.all(["users", "clients", "projects", "tasks", "timesheets"].map(x => api("GET", x)).concat([canEdit() ? api("GET", "client_contacts") : []]));
   tasks = allTasks.filter(t => t.approval === "approved"); pendingTasks = allTasks.filter(t => t.approval !== "approved");
-  render();
+  render(); refreshBell();
 }
 
 /* ---------- định tuyến ---------- */
@@ -517,6 +567,18 @@ const optsOf = (list, label = x => x.name) => list.map(x => [x.id, label(x)]);
 const activeUsers = () => users.filter(u => u.active);
 
 /* ---------- task ---------- */
+function openExtend(t) {
+  const d0 = t.due_date ? new Date(t.due_date + "T00:00:00") : new Date(); d0.setDate(d0.getDate() + 2);
+  formDialog({title: "Xin dời hạn · " + t.title, values: {new_date: ymd(d0)}, note: `Hạn hiện tại: ${t.due_date ? fdate(t.due_date) : "chưa có"}. POD hoặc Giám đốc sẽ duyệt, bạn sẽ nhận thông báo kết quả.`, fields: [
+    {k: "new_date", label: "Hạn mới", type: "date", req: true}, {k: "reason", label: "Lý do xin dời hạn", type: "textarea", req: true, max: 500}],
+    onSave: b => api("POST", "tasks/" + t.id + "/extend", b)});
+}
+function openHelp(t) {
+  formDialog({title: "Cần hỗ trợ · " + t.title, note: "Người nhận sẽ có thông báo, nội dung cũng được ghi vào bình luận của task.", fields: [
+    {k: "to_user_id", label: "Gửi cho", type: "select", int: true, empty: "— PM của dự án (mặc định) —", opts: activeUsers().filter(u => u.id !== me.id).map(u => [u.id, u.name + (jobName(u) ? " · " + jobName(u) : "")])},
+    {k: "message", label: "Bạn đang vướng gì, cần ai giúp gì", type: "textarea", req: true, max: 300}],
+    onSave: b => api("POST", "tasks/" + t.id + "/help", {message: b.message, ...(b.to_user_id ? {to_user_id: b.to_user_id} : {})})});
+}
 function openTask(t, preset = {}) {
   const staff = me.role === "staff";
   const mine = t && staff && t.assignee_id === me.id && t.approval === "approved";
@@ -539,7 +601,8 @@ function openTask(t, preset = {}) {
   formDialog({
     title: !t ? (staff ? "Đề xuất việc" : "Tạo việc") : mine ? t.title : canEdit() ? "Sửa việc" : own ? "Việc bạn đề xuất" : "Chi tiết việc",
     note, fields, values: t || {status: "todo", priority: "normal", assignee_id: canEdit() ? null : me.id, ...preset}, readonly,
-    extra: t ? el("div", {}, t.link ? el("div", {class: "lnkrow"}, linkChip(t.link, true)) : "", taskExtras(t)) : null,
+    extra: t ? el("div", {}, t.link ? el("div", {class: "lnkrow"}, linkChip(t.link, true)) : "",
+      t.approval === "approved" && t.status !== "done" && t.assignee_id === me.id ? el("div", {class: "row", style: "margin:10px 0 0;gap:8px;flex-wrap:wrap"}, el("button", {type: "button", textContent: "Xin dời hạn", onclick: () => openExtend(t)}), el("button", {type: "button", textContent: "Cần hỗ trợ", onclick: () => openHelp(t)})) : "", taskExtras(t)) : null,
     onSave: b => api(t ? "PATCH" : "POST", t ? "tasks/" + t.id : "tasks", t ? {...b, _ver: t.updated_at} : b),
     onDelete: t && canEdit() ? () => api("DELETE", "tasks/" + t.id) : null});
 }
@@ -553,10 +616,39 @@ function mentionNodes(text) {
   if (!names.length) return [text];
   return text.split(new RegExp("(@(?:" + names.join("|") + "))", "gi")).map((part, i) => i % 2 ? el("b", {style: "color:var(--accent)", textContent: part}) : part);
 }
+const CL_TPL = {content: ["Nhận brief và làm rõ yêu cầu", "Viết bản nháp", "Tự soát lỗi", "Nội bộ duyệt", "Gửi khách và chỉnh theo góp ý", "Bàn giao bản cuối"],
+  script: ["Nhận brief", "Lên ý tưởng", "Viết kịch bản", "Nội bộ duyệt", "Gửi khách duyệt", "Chốt bản quay"],
+  video_edit: ["Nhận footage", "Dựng thô", "Chỉnh màu, âm thanh", "Nội bộ duyệt", "Gửi khách duyệt", "Xuất file bàn giao"],
+  retouch: ["Chọn ảnh", "Retouch cơ bản", "Chỉnh màu", "Khách chọn lại", "Xuất file bàn giao"],
+  design: ["Nhận brief", "Moodboard", "Thiết kế bản 1", "Nội bộ duyệt", "Chỉnh theo góp ý", "Xuất file bàn giao"],
+  ads: ["Thiết lập chiến dịch", "Duyệt nội dung quảng cáo", "Chạy thử", "Tối ưu", "Báo cáo kết quả"],
+  video_shoot: ["Chốt lịch quay", "Chuẩn bị thiết bị", "Quay", "Kiểm tra footage", "Bàn giao footage"],
+  photo: ["Chốt lịch chụp", "Chuẩn bị thiết bị", "Chụp", "Chọn ảnh", "Bàn giao ảnh"],
+  plan: ["Phân tích mục tiêu", "Lên kế hoạch", "Duyệt kế hoạch", "Triển khai"], other: ["Bước 1", "Bước 2", "Bước 3"]};
+const clOf = t => { try { const a = JSON.parse(t.checklist || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
+const clChip = t => { const a = clOf(t); return a.length ? el("span", {class: "clchip", title: "Checklist", textContent: `${a.filter(x => x.d).length}/${a.length}`}) : ""; };
+function checklistInto(body, t) {
+  let cur = t;
+  const editable = canEdit() || t.assignee_id === me.id || t.created_by === me.id;
+  const save = async arr => { try { cur = await api("PATCH", "tasks/" + cur.id, {checklist: JSON.stringify(arr), _ver: cur.updated_at}); await reload(); } catch (x) { alert(x.message); try { cur = (await api("GET", "tasks")).find(z => z.id === cur.id) || cur; } catch (_) { /* bỏ qua */ } } draw(); };
+  function draw() {
+    const a = clOf(cur), d = a.filter(x => x.d).length, pc = a.length ? Math.round(d / a.length * 100) : 0, inp = el("input", {type: "text", placeholder: "Thêm bước mới…", maxLength: 120, "aria-label": "Bước mới"});
+    const add = () => { const v = inp.value.trim(); if (v) save([...a, {t: v, d: 0}]); };
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+    const tpl = CL_TPL[cur.task_type || "other"] || CL_TPL.other;
+    body.replaceChildren(
+      a.length ? el("div", {class: "cl-pg"}, el("span", {class: "cl-bar"}, el("i", {style: `width:${pc}%`})), el("b", {textContent: `${d}/${a.length} · ${pc}%`})) : el("div", {class: "empty", textContent: "Chưa có checklist. Thêm bước hoặc dùng mẫu theo hạng mục."}),
+      ...a.map((x, i) => el("div", {class: "cl-i" + (x.d ? " done" : "")}, el("label", {}, el("input", {type: "checkbox", checked: !!x.d, disabled: !editable, onchange: e => save(a.map((y, j) => j === i ? {...y, d: e.target.checked ? 1 : 0} : y))}), el("span", {textContent: x.t})),
+        editable ? el("button", {type: "button", class: "link", textContent: "✕", "aria-label": "Xoá bước", onclick: () => save(a.filter((_, j) => j !== i))}) : "")),
+      editable ? el("div", {class: "row", style: "margin-top:8px;gap:6px"}, inp, el("button", {type: "button", textContent: "Thêm", onclick: add}), !a.length ? el("button", {type: "button", textContent: `Dùng mẫu ${ttypeName(cur.task_type) || "chung"}`, onclick: () => save(tpl.map(t0 => ({t: t0, d: 0})))}) : "") : "",
+      a.length && d === a.length && cur.status !== "done" && editable ? el("div", {class: "cl-fin"}, "Đã xong mọi bước. ", el("button", {type: "button", class: "primary", textContent: "Đánh dấu task hoàn thành", onclick: async () => { try { cur = await api("PATCH", "tasks/" + cur.id, {status: "done", _ver: cur.updated_at}); await reload(); draw(); } catch (x) { alert(x.message); } }})) : "");
+  }
+  draw();
+}
 function taskExtras(t) {
   const tabs = el("div", {class: "row", style: "margin-bottom:8px"}), body = el("div");
-  const names = ["Bình luận", "File", "Timeline"];
-  const load = [commentsInto, (b, x) => filesInto(b, "task_id", x.id), (b, x) => timelineInto(b, "task", x.id)];
+  const nc = clOf(t), names = ["Bình luận", nc.length ? `Checklist ${nc.filter(x => x.d).length}/${nc.length}` : "Checklist", "File", "Timeline"];
+  const load = [commentsInto, checklistInto, (b, x) => filesInto(b, "task_id", x.id), (b, x) => timelineInto(b, "task", x.id)];
   function show(i) {
     tabs.replaceChildren(...names.map((n, j) => el("button", {type: "button", class: j === i ? "primary" : "", textContent: n, onclick: () => show(j)})));
     body.replaceChildren(el("div", {class: "empty", textContent: "Đang tải…"})); load[i](body, t);
@@ -714,7 +806,7 @@ async function moveTask(id, status) {
   try { await api("PATCH", "tasks/" + id, {status}); await reload(); } catch (x) { alert(x.message); }
 }
 const taskRow = t => el("div", {class: "item", onclick: () => openTask(t)},
-  el("div", {}, el("div", {}, t.title, t.link ? " " : "", linkChip(t.link)), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`})),
+  el("div", {}, el("div", {}, t.title, t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t)), el("small", {textContent: `${pname(t.project_id)} · ${uname(t.assignee_id)}`})),
   el("div", {style: "text-align:right"}, t.status === "blocked" ? tag("Nghẽn", "red") : overdue(t) ? tag("Trễ " + fdate(t.due_date), "red") : t.due_date ? el("small", {textContent: fdate(t.due_date)}) : ""));
 
 /* ---------- bộ chọn thời gian (tháng, quý, năm) dùng chung ---------- */
@@ -791,6 +883,7 @@ function lineSvg(series, labels, W = 520, H = 120, light = false) {
 const sparkEl = (vals, labels, fmt) => { const h = el("div", {class: "spark"}); h.innerHTML = lineSvg([{name: "", vals, color: "#005a50", fmt}], labels, 150, 36, false).replace(/font-size="10"/g, 'font-size="0"'); return h; };
 let TL_RANGE = (() => { try { const v = localStorage.getItem("inner-agency-tl"); if (["today", "week", "month"].includes(v)) return v; } catch (_) { /* bỏ qua */ } return "today"; })();
 const TL_OPEN = new Set();
+const pct0 = (a, b) => b ? Math.round(a / b * 100) : 0;
 async function dashboard() {
   const open = tasks.filter(t => t.status !== "done"), blocked = tasks.filter(t => t.status === "blocked"), staff = me.role === "staff";
   const late = open.filter(overdue), td = today(), lim = new Date(); lim.setDate(lim.getDate() + 7);
@@ -801,7 +894,9 @@ async function dashboard() {
   const active = projects.filter(p => p.status === "active");
   const v = el("div", {class: "dash"}, head(`Xin chào, ${me.name}`));
   // Lịch hôm nay của Giám đốc (riêng tư): chỉ Giám đốc mới lấy được dữ liệu này
-  let agenda = null;
+  let agenda = null, exts = [], goal = null;
+  try { exts = await api("GET", "extensions"); } catch (_) { exts = []; }
+  if (me.role === "staff") { try { goal = (await api("GET", "goals?month=" + td.slice(0, 7)))[0] || null; } catch (_) { goal = null; } }
   if (me.is_director) { try { agenda = (await api("GET", "events")).filter(e => e.start_at.slice(0, 10) === td).sort((x, y) => x.start_at < y.start_at ? -1 : 1); } catch (_) { agenda = null; } }
   let entries = [], labM = [], tot = null, mc = cmpOf(periodRange(DP.money), DP.money.kind), mt = new Map();
   if (isAdmin()) {
@@ -865,6 +960,34 @@ async function dashboard() {
         el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: e.title}), e.remind_min ? el("small", {textContent: "Nhắc trước " + e.remind_min + " phút"}) : ""))) : [el("div", {class: "empty", textContent: "Ngày này chưa có sự kiện. Bấm “+ Thêm sự kiện” để tạo."})]))));
   }
   v.append(hero);
+  // --- Nhân viên: "Việc của tôi" có nút đổi trạng thái nhanh
+  const patchStatus = async (t, status) => { try { await api("PATCH", "tasks/" + t.id, {status, _ver: t.updated_at}); await reload(); } catch (x) { alert(x.message); await reload(); } };
+  const myDue = t => !t.due_date ? "Chưa có hạn" : t.due_date < td ? `Trễ ${dayDiff(td, t.due_date)} ngày` : t.due_date === td ? "Hôm nay" : fdate(t.due_date).slice(0, 5);
+  if (staff) {
+    const myOpen = tasks.filter(t => t.assignee_id === me.id && t.status !== "done");
+    const groups = [["Trễ hạn", "orange", myOpen.filter(overdue)], ["Hôm nay", "green", myOpen.filter(t => !overdue(t) && (t.due_date === td || (t.start_date && t.start_date <= td && (!t.due_date || t.due_date >= td))))],
+      ["7 ngày tới", "gray", myOpen.filter(t => t.due_date > td && t.due_date <= ymd(lim))]];
+    const act = t => t.status === "todo" ? ["Bắt đầu", () => patchStatus(t, "doing")] : t.status === "doing" ? ["Xong", () => patchStatus(t, "done")] : ["Mở lại", () => patchStatus(t, "doing")];
+    v.append(el("div", {class: "mywork"}, ...groups.map(([label, tone, arr]) => el("div", {class: "c mw t-" + tone}, el("h3", {}, label, el("span", {class: "mw-n", textContent: String(arr.length)})),
+      ...(arr.length ? arr.sort(byDue).slice(0, 6).map(t => { const [bl, bf] = act(t); return el("div", {class: "mw-r", role: "button", tabindex: "0", onclick: () => openTask(t), onkeydown: k => { if (k.key === "Enter") openTask(t); }},
+        el("div", {style: "min-width:0;flex:1"}, el("div", {class: "tt", textContent: t.title}), el("small", {}, pname(t.project_id), " · ", el("span", {class: overdue(t) ? "late" : "", textContent: myDue(t)}), t.status === "blocked" ? " · nghẽn" : "", t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t))),
+        el("button", {type: "button", class: t.status === "doing" ? "primary" : "", textContent: bl, onclick: e => { e.stopPropagation(); bf(); }})); })
+        : [el("div", {class: "empty", textContent: label === "Trễ hạn" ? "Không có việc nào trễ. Tốt lắm!" : label === "Hôm nay" ? "Hôm nay chưa có việc đến hạn hay bắt đầu." : "Không có việc nào đến hạn trong 7 ngày tới."})]),
+      arr.length > 6 ? el("a", {class: "pillbtn", href: "#/tasks", textContent: `Xem thêm ${arr.length - 6} việc`}) : "")))); }
+  if (staff) {
+    // Mục tiêu tháng do POD / Giám đốc đặt
+    if (goal) {
+      const mFrom = td.slice(0, 7) + "-01", mTo = td.slice(0, 7) + "-31", myDone = tasks.filter(t => t.assignee_id === me.id && t.status === "done" && t.completed_at && ymd(new Date(t.completed_at * 1000)) >= mFrom && ymd(new Date(t.completed_at * 1000)) <= mTo);
+      const withDue = myDone.filter(t => t.due_date), okN = withDue.filter(t => ymd(new Date(t.completed_at * 1000)) <= t.due_date).length, otPct = withDue.length ? Math.round(okN / withDue.length * 100) : null;
+      const tp = goal.tasks_target ? Math.min(100, Math.round(myDone.length / goal.tasks_target * 100)) : 0;
+      v.append(el("div", {class: "c goalc t-green"}, el("h3", {}, `Mục tiêu tháng ${td.slice(5, 7)}/${td.slice(0, 4)}`, el("small", {textContent: "do POD / Giám đốc đặt"})),
+        el("div", {class: "goal-g"}, el("div", {}, el("small", {textContent: "Task hoàn thành"}), el("b", {textContent: `${myDone.length} / ${goal.tasks_target}`}), el("span", {class: "pf-meter"}, el("i", {style: `width:${tp}%`})), el("small", {textContent: tp >= 100 ? "Đã đạt mục tiêu" : `Còn ${Math.max(0, goal.tasks_target - myDone.length)} task nữa`})),
+          el("div", {}, el("small", {textContent: "Đúng hạn (mục tiêu từ " + goal.ontime_target + "%)"}), el("b", {textContent: otPct === null ? "—" : otPct + "%"}), el("span", {class: "pf-meter"}, el("i", {style: `width:${otPct || 0}%;background:${otPct !== null && otPct < goal.ontime_target ? "#e95b2b" : ""}`})), el("small", {textContent: otPct === null ? "Chưa có task xong có hạn" : otPct >= goal.ontime_target ? "Đang đạt" : "Chưa đạt, cố lên"})))));
+    }
+    // Yêu cầu dời hạn của tôi
+    if (exts.length) v.append(el("div", {class: "c extc"}, el("h3", {}, "Yêu cầu dời hạn của tôi"), ...exts.slice(0, 4).map(e => el("div", {class: "ex-r"}, el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: e.task_title}), el("small", {textContent: `${e.old_date ? fdate(e.old_date) : "chưa có hạn"} → ${fdate(e.new_date)} · ${e.reason}` + (e.status === "rejected" && e.decision_note ? " · lý do từ chối: " + e.decision_note : "")})),
+      el("span", {class: "exs s-" + e.status, textContent: {pending: "Chờ duyệt", approved: "Đã đồng ý", rejected: "Bị từ chối"}[e.status]})))));
+  }
   v.append(el("div", {class: "dsec"}, el("h2", {textContent: "Dự án và công việc"}), periodPicker("proj")));
   const pr = periodRange(DP.proj), pc = cmpOf(pr, DP.proj.kind), dayOf = ts => ymd(new Date(ts * 1000));
   const endOf = p => p.end_date || (p.status === "done" ? dayOf(p.updated_at) : "9999-12-31");
@@ -875,14 +998,14 @@ async function dashboard() {
   const LM = lastMonths();
   const kpi = (l, n, hot, go, cmp, tone = "gray") => el("div", {class: "c kpi t-" + (hot && n ? "orange" : tone) + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
   // Một ô duy nhất, 4 số nổi bật, ngăn cách bằng vạch
-  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], ["Giờ làm", hrs(hoursN(pr)), "#/performance"]]
+  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], staff ? ["Đang làm", String(mineOnly(open).filter(t => t.status === "doing").length), "#/tasks"] : ["Giờ làm", hrs(hoursN(pr)), "#/performance"]]
     .map(([l, n, go]) => el("button", {type: "button", class: "b4", onclick: () => location.hash = go}, el("span", {class: "b4n", textContent: n}), el("span", {class: "b4l", textContent: l})))));
   // --- Hiện tại + pipeline: gộp một ô
   const cnt = k => projects.filter(p => (p.deal_status || "won") === k && inProj(p)), allP = projects.filter(p => inProj(p)).length;
   const dealsD = [["won", "#005a50"], ["unsure", "#e95b2b"], ["waiting", "#7fb0a9"]].map(([k, col]) => { const arr = cnt(k); return {k, col, n: arr.length, val: arr.reduce((a, p) => a + (p.budget || 0), 0)}; });
   const nowN = [["Dự án đang chạy", active.length, "#/projects", false], ["Task đang mở", mineOnly(open).length, "#/tasks", false],
     ["Trễ hạn + nghẽn", mineOnly(late).length + mineOnly(blocked.filter(t => !overdue(t))).length, "#/tasks", true]];
-  v.append(el("div", {class: "c now t-gray"},
+  const nowCard = (el("div", {class: "c now t-gray"},
     el("div", {class: "nw-h"}, el("span", {textContent: "Hiện tại"}), el("small", {textContent: "số liệu tại thời điểm xem"})),
     el("div", {class: "nw-nums"}, ...nowN.map(([l, n, go, hot]) => el("button", {type: "button", class: "b4" + (hot && n ? " hot" : ""), onclick: () => location.hash = go}, el("span", {class: "b4n", textContent: String(n)}), el("span", {class: "b4l", textContent: l})))),
     el("div", {class: "nw-sep"}),
@@ -892,6 +1015,8 @@ async function dashboard() {
       el("span", {class: "nk"}, el("s", {style: "background:" + d.col}), DEAL[d.k]), el("b", {textContent: d.n + " dự án"}), staff ? "" : el("small", {textContent: short(d.val)}),
       cmpRow(d.n, r => projects.filter(p => (p.deal_status || "won") === d.k && inProj(p, r)).length, pc),
       sparkEl(LM.map(r => projects.filter(p => (p.deal_status || "won") === d.k && inProj(p, r)).length), LM.map(m => m.label)))))));
+  if (staff) nowCard.replaceChildren(...[...nowCard.children].slice(0, 2));  // nhân viên không xem pipeline kinh doanh
+  v.append(nowCard);
   // --- Tasklist: một mốc thời gian chung (nút nhanh) cho thanh tiến độ và danh sách task; việc trễ hạn luôn hiện
   const RNG = {today: "Hôm nay", week: "7 ngày tới", month: "Tháng này"}, nw = new Date();
   const tkr = TL_RANGE === "today" ? [td, td] : TL_RANGE === "week" ? [td, ymd(new Date(nw.getFullYear(), nw.getMonth(), nw.getDate() + 6))] : [ymd(new Date(nw.getFullYear(), nw.getMonth(), 1)), ymd(new Date(nw.getFullYear(), nw.getMonth() + 1, 0))];
@@ -939,7 +1064,23 @@ async function dashboard() {
     urgent.length ? el("div", {class: "urg-grid"}, ...urgent.slice(0, UMAX).map(u => el("div", {class: "urg-it", onclick: u.go, role: "button", tabindex: "0", onkeydown: e => { if (e.key === "Enter") u.go(); }}, el("span", {class: "ic hot", "aria-hidden": "true", textContent: "!"}),
       el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: u.t}), el("small", {textContent: u.s}), u.chip ? el("div", {style: "margin-top:6px;display:flex"}, u.chip) : "")))) : el("div", {class: "empty", textContent: "Không có việc nào cần xử lý gấp. Tốt lắm!"}),
     urgent.length > UMAX ? el("small", {style: "color:var(--mute);display:block;margin-top:8px", textContent: `…và ${urgent.length - UMAX} mục khác`}) : "");
-  v.append(urgCard, el("div", {style: "height:12px"}), tkCard);
+  const pendEx = exts.filter(e => e.status === "pending" && e.user_id !== me.id);
+  const doEx = async (e, act) => { let note = ""; if (act === "reject") { note = prompt(`Lý do từ chối dời hạn “${e.task_title}”:`); if (!note || !note.trim()) return; } try { await api("POST", `extensions/${e.id}/${act}`, {note: note.trim()}); await reload(); } catch (x) { alert(x.message); } };
+  if (!staff && pendEx.length) v.append(el("div", {class: "c extc t-orange", style: "margin-top:12px"}, el("h3", {}, "Yêu cầu dời hạn chờ duyệt ", el("span", {class: "chip red solid", textContent: String(pendEx.length)})),
+    ...pendEx.map(e => el("div", {class: "ex-r"}, dav(e.user_id), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: `${e.user_name} xin dời hạn: ${e.task_title}`}), el("small", {textContent: `${pname(e.project_id)} · ${e.old_date ? fdate(e.old_date) : "chưa có hạn"} → ${fdate(e.new_date)} · ${e.reason}`})),
+      el("div", {class: "row", style: "gap:6px"}, el("button", {type: "button", class: "primary", textContent: "Đồng ý", onclick: () => doEx(e, "approve")}), el("button", {type: "button", textContent: "Từ chối", onclick: () => doEx(e, "reject")}))))));
+  if (!staff) v.append(urgCard, el("div", {style: "height:12px"}), tkCard);
+  else {
+    const mineT = tasks.filter(t => t.assignee_id === me.id), inP = t => !pr || inR(t.due_date || t.start_date || dayOf(t.created_at), pr);
+    const catsM = [...TTYPE, ["", "Chưa phân loại"]].map(([k, l]) => { const a = mineT.filter(t => (t.task_type || "") === k && inP(t)); return {l, n: a.length, d: a.filter(t => t.status === "done").length}; }).filter(c => c.n);
+    const mxC = Math.max(1, ...catsM.map(c => c.n));
+    v.append(el("div", {class: "c mycat", style: "margin-top:12px"}, el("h3", {}, "Task của tôi theo hạng mục", el("small", {textContent: pr ? pr.label : "tất cả thời gian"})),
+      ...(catsM.length ? catsM.map(c => el("div", {class: "mc-r"}, el("span", {class: "mc-k", textContent: c.l}), el("span", {class: "mc-b"}, el("i", {class: "d", style: `width:${c.d / mxC * 100}%`}), el("i", {class: "r", style: `width:${(c.n - c.d) / mxC * 100}%`})), el("b", {textContent: String(c.n)}), el("small", {textContent: `${c.d} xong · ${pct0(c.d, c.n)}%`}))) : [el("div", {class: "empty", textContent: "Chưa có việc nào trong kỳ này."})])));
+    const myProj = projects.map(p => { const a = mineT.filter(t => t.project_id === p.id); return {p, n: a.length, d: a.filter(t => t.status === "done").length, late: a.filter(overdue).length}; }).filter(x => x.n && x.p.status !== "done").sort((a, b) => b.late - a.late || b.n - a.n);
+    v.append(el("div", {class: "c myproj", style: "margin-top:12px"}, el("h3", {}, "Dự án tôi tham gia", el("small", {textContent: `${myProj.length} dự án`})),
+      myProj.length ? el("div", {class: "mp-g"}, ...myProj.map(x => el("a", {class: "mp", href: "#/project/" + x.p.id}, el("b", {textContent: x.p.name}), el("small", {textContent: `${cname(x.p.client_id)} · PM: ${x.p.pm_id ? uname(x.p.pm_id) : "—"}`}),
+        el("span", {class: "mp-m"}, el("span", {class: "mc-b"}, el("i", {class: "d", style: `width:${pct0(x.d, x.n)}%`})), el("small", {textContent: `${x.d}/${x.n} việc xong` + (x.late ? ` · ${x.late} trễ` : "") + (x.p.end_date ? ` · hạn ${fdate(x.p.end_date).slice(0, 5)}` : "")}))))) : el("div", {class: "empty", textContent: "Bạn chưa được giao việc trong dự án nào."})));
+  }
   const ap = approvalPanel(); if (ap) v.append(ap);
   if (canEdit()) v.append(el("div", {class: "panels", style: "margin-top:12px"}, followUps()));
   return v;
@@ -1203,6 +1344,7 @@ function taskListSection(pid) {
 async function tasksView() {
   const fp = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi dự án"}), ...optsOf(projects).map(([v, l]) => el("option", {value: v, textContent: l})));
   const fu = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi người"}), el("option", {value: "me", textContent: "Việc của tôi"}), ...optsOf(activeUsers()).map(([v, l]) => el("option", {value: v, textContent: l})));
+  if (me.role === "staff") fu.value = "me";
   if (taskViewProject) { fp.value = String(taskViewProject); taskViewProject = null; }
   const box = el("div"); let only = false;
   function draw() {
@@ -1219,7 +1361,7 @@ async function tasksView() {
       if (!items.length) col.append(el("div", {class: "empty", textContent: "Trống"}));
       items.forEach(t => {
         const c = el("div", {class: "card" + (s === "blocked" ? " blocked" : ""), draggable: true, tabIndex: 0, onclick: () => openTask(t), onkeydown: e => { if (e.key === "Enter") openTask(t); }},
-          el("div", {class: "t"}, t.title, t.link ? " " : "", linkChip(t.link)), el("div", {class: "m", style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
+          el("div", {class: "t"}, t.title, t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t)), el("div", {class: "m", style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
           el("div", {class: "m"}, el("span", {style: "display:inline-flex;align-items:center;gap:6px"}, t.assignee_id ? avatar(uname(t.assignee_id), 20) : "", uname(t.assignee_id)), el("span", {style: overdue(t) ? "color:var(--red)" : "", textContent: t.due_date ? fdate(t.due_date) : ""})),
           s === "blocked" ? el("div", {class: "why", textContent: "Lý do: " + t.blocked_reason}) : "");
         c.ondragstart = () => { dragging = t.id; }; c.ondragend = () => { dragging = null; };
@@ -1485,6 +1627,8 @@ async function performanceView() {
   const scope = mine.filter(t => inTask(t, range)), done = scope.filter(t => t.status === "done"), doneT = done.filter(t => t.due_date), late = scope.filter(t => t.status !== "done" && t.due_date && t.due_date < td);
   const doing = scope.filter(t => t.status === "doing").length, todo = scope.filter(t => t.status === "todo").length, blocked = scope.filter(t => t.status === "blocked").length;
   const eff = pct(done.length, scope.length), ontime = pct(doneT.filter(onTime).length, doneT.length);
+  const gMonth = kind === "month" ? range.from.slice(0, 7) : td.slice(0, 7);
+  let goals = []; try { goals = await api("GET", "goals?month=" + gMonth); } catch (_) { goals = []; }
   const v = el("div", {class: "dash perf"}, head("Hiệu suất", periodPicker("perf")));
   // --- Ô lớn 1: tổng số task trong kỳ
   v.append(el("div", {class: "c pf-big t-green"}, el("div", {class: "pf-t"}, el("h3", {textContent: `Tổng số task · ${range.label}`}), el("small", {textContent: staffView ? "Chỉ tính việc của bạn" : "Toàn bộ nhân viên"})),
@@ -1507,12 +1651,15 @@ async function performanceView() {
     .filter(x => x.id || x.n).sort((a, b) => b.d2 - a.d2 || b.n - a.n);
   const tot = k => ppl.reduce((a, x) => a + x[k], 0);
   v.append(el("div", {class: "c pf-tbl"}, el("h3", {}, "Nhân viên: số task đã hoàn thành", el("small", {textContent: "Hôm nay · tháng · quý · năm là tính từ hôm nay; cột hiệu suất theo kỳ đang chọn"})),
-    el("div", {class: "tw"}, el("table", {}, el("thead", {}, el("tr", {}, ["Nhân viên", "Hôm nay", "Tháng này", "Quý này", "Năm nay", `Task (${range.label})`, "Hoàn thành", "% hiệu suất", "% đúng hạn", "Trễ"].map((h, i) => el("th", {textContent: h, class: i > 0 && i !== 7 ? "num" : ""})))),
+    el("div", {class: "tw"}, el("table", {}, el("thead", {}, el("tr", {}, ["Nhân viên", "Hôm nay", "Tháng này", "Quý này", "Năm nay", `Task (${range.label})`, "Hoàn thành", "% hiệu suất", "% đúng hạn", "Trễ", ...(canEdit() ? [`Mục tiêu ${gMonth.slice(5)}/${gMonth.slice(0, 4)}: task`, "Đúng hạn ≥ %"] : [])].map((h, i) => el("th", {textContent: h, class: i > 0 && i !== 7 ? "num" : ""})))),
       el("tbody", {}, ...ppl.map(x => el("tr", {}, el("td", {}, el("span", {class: "nm"}, x.id ? dav(x.id) : avatar("?", 28), el("span", {}, el("span", {textContent: x.id ? uname(x.id) : "Chưa giao"}), jobName(users.find(u => u.id === x.id)) ? el("small", {style: "display:block;color:var(--mute);font-size:11px", textContent: jobName(users.find(u => u.id === x.id))}) : ""))),
         ...["d1", "d2", "d3", "d4", "n", "dn"].map(k => el("td", {class: "num", textContent: String(x[k])})),
         el("td", {}, el("span", {class: "pf-mini"}, el("span", {class: "pf-meter s"}, el("i", {style: `width:${x.eff}%`})), el("b", {textContent: x.eff + "%"}))),
-        el("td", {class: "num", textContent: x.ot === null ? "—" : x.ot + "%"}), el("td", {class: "num" + (x.lt ? " bad" : ""), textContent: String(x.lt)}))),
-        ppl.length > 1 ? el("tr", {class: "tot"}, el("td", {textContent: "Tổng"}), ...["d1", "d2", "d3", "d4", "n", "dn"].map(k => el("td", {class: "num", textContent: String(tot(k))})), el("td", {}, el("b", {textContent: pct(tot("dn"), tot("n")) + "%"})), el("td", {}), el("td", {class: "num", textContent: String(tot("lt"))})) : "")))));
+        el("td", {class: "num", textContent: x.ot === null ? "—" : x.ot + "%"}), el("td", {class: "num" + (x.lt ? " bad" : ""), textContent: String(x.lt)}),
+        ...(canEdit() ? (x.id ? (() => { const g = goals.find(z => z.user_id === x.id) || {tasks_target: 0, ontime_target: 0}, a1 = el("input", {type: "number", min: "0", max: "1000", value: g.tasks_target, class: "goal-in", "aria-label": "Mục tiêu số task của " + uname(x.id)}), a2 = el("input", {type: "number", min: "0", max: "100", value: g.ontime_target, class: "goal-in", "aria-label": "Mục tiêu % đúng hạn của " + uname(x.id)});
+          const saveG = async () => { try { await api("PUT", "goals", {user_id: x.id, month: gMonth, tasks_target: Number(a1.value) || 0, ontime_target: Number(a2.value) || 0}); } catch (e) { alert(e.message); } };
+          a1.onchange = a2.onchange = saveG; return [el("td", {class: "num"}, a1), el("td", {class: "num"}, a2)]; })() : [el("td"), el("td")]) : []))),
+        ppl.length > 1 ? el("tr", {class: "tot"}, el("td", {textContent: "Tổng"}), ...["d1", "d2", "d3", "d4", "n", "dn"].map(k => el("td", {class: "num", textContent: String(tot(k))})), el("td", {}, el("b", {textContent: pct(tot("dn"), tot("n")) + "%"})), el("td", {}), el("td", {class: "num", textContent: String(tot("lt"))}), ...(canEdit() ? [el("td"), el("td")] : [])) : "")))));
   // --- Bản đồ nhiệt: task hoàn thành theo ngày (kỳ tháng) hoặc theo tháng (quý, năm)
   const cols = []; if (kind === "month") { const [yy, mm] = range.from.split("-").map(Number), last = new Date(yy, mm, 0).getDate(); for (let d = 1; d <= last; d++) { const ds = `${yy}-${String(mm).padStart(2, "0")}-${String(d).padStart(2, "0")}`; cols.push({l: String(d), r: {from: ds, to: ds}}); } }
   else { let [y0, m0] = range.from.split("-").map(Number); const [y1, m1] = range.to.split("-").map(Number); for (; y0 < y1 || (y0 === y1 && m0 <= m1); m0 === 12 ? (y0++, m0 = 1) : m0++) cols.push({l: "T" + m0, r: {from: ymd(new Date(y0, m0 - 1, 1)), to: ymd(new Date(y0, m0, 0))}}); }
