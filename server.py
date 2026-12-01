@@ -904,6 +904,11 @@ class H(BaseHTTPRequestHandler):
                 raise Err(403, "Chỉ admin được sửa nhân sự")
             return self.patch_user(me, int(p[1]), self.body())
 
+        if len(p) == 2 and p[0] == "users" and p[1].isdigit() and method == "DELETE":
+            if not admin:
+                raise Err(403, "Chỉ admin được xoá nhân sự")
+            return self.delete_user(me, int(p[1]))
+
         if p == ["teamcode"] and method == "GET":
             if not admin:
                 raise Err(403, "Chỉ admin")
@@ -1102,6 +1107,20 @@ class H(BaseHTTPRequestHandler):
             salt = os.urandom(16)
             c.execute("UPDATE users SET salt=?,pw=? WHERE id=?", (salt, hash_pw(new, salt), me["id"]))
             c.execute("DELETE FROM sessions WHERE user_id=? AND token!=?", (me["id"], self.token()))
+        return self.send_json({"ok": True})
+
+    def delete_user(self, me, uid):
+        with db() as c:
+            r = c.execute("SELECT id,name,role,is_director,avatar FROM users WHERE id=?", (uid,)).fetchone()
+            if not r:
+                raise Err(404, "Không có người dùng này")
+            if r["id"] == me["id"]:
+                raise Err(400, "Không thể tự xoá tài khoản của mình")
+            if r["role"] == "admin" or r["is_director"]:
+                raise Err(400, "Không xoá tài khoản admin/Giám đốc. Hãy hạ cấp bậc xuống trước, hoặc bỏ tick Hoạt động")
+            c.execute("DELETE FROM users WHERE id=?", (uid,))  # phiên, thông báo, mục tiêu… xoá theo; task/dự án giữ lại và bỏ người phụ trách
+        if r["avatar"]:
+            (UPLOADS / r["avatar"]).unlink(missing_ok=True)
         return self.send_json({"ok": True})
 
     def patch_user(self, me, uid, d):

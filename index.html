@@ -2142,7 +2142,11 @@ async function teamView() {
     (() => { const i = el("input", {type: "number", min: "0", step: "any", value: u.monthly_cost || 0, style: "width:150px", title: "Chi phí cố định mỗi tháng của người này (lương, bảo hiểm, phụ cấp…)", onchange: () => patch(u, {monthly_cost: i.value})}); return i; })(),
     (() => { const c = el("input", {type: "checkbox", checked: !!u.active, style: "width:auto", onchange: () => patch(u, {active: c.checked})}); return c; })(),
     u.is_director ? tag("Giám đốc", "blue") : u.role === "admin" && u.active ? el("button", {textContent: "Đặt làm Giám đốc", onclick: () => { if (confirm(`Đặt ${u.name} làm Giám đốc? Người này sẽ xem lịch riêng và nhận nhắc Telegram; lịch của Giám đốc hiện tại không chuyển sang.`)) patch(u, {is_director: true}); }}) : "",
-    el("button", {textContent: "Đặt mật khẩu", onclick: () => { const pw = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`); if (pw) patch(u, {password: pw}); }})]}));
+    el("span", {style: "display:inline-flex;gap:6px"}, el("button", {textContent: "Đặt mật khẩu", onclick: () => { const pw = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`); if (pw) patch(u, {password: pw}); }}),
+      u.id === me.id || u.role === "admin" || u.is_director ? "" : el("button", {class: "danger", textContent: "Xoá", onclick: async () => {
+        if (!confirm(`Xoá nhân viên ${u.name} (${u.email})?\n\nTài khoản bị xoá hẳn, kèm giờ làm, thông báo và mục tiêu của người này. Các task/dự án vẫn giữ nhưng mất người phụ trách. Không thể hoàn tác.\n\nNếu chỉ muốn người này ngừng đăng nhập, hãy bỏ tick "Hoạt động" thay vì xoá.`)) return;
+        try { await api("DELETE", "users/" + u.id); await reload(); } catch (x) { alert(x.message); }
+      }}))]}));
   return el("div", {}, head("Nhân sự", periodPicker()), el("div", {class: "caption", textContent: `Số liệu theo kỳ: ${periodLabel()} (task xong theo ngày hoàn thành; chi phí nhân sự = chi phí cố định theo tháng, tính theo tỷ lệ ngày trong kỳ)`}), el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Mời người mới"}),
     el("div", {}, "Mã công ty để đăng ký: ", el("code", {textContent: info.code}), ` · ${users.length}/${info.max} tài khoản. Người mới vào với cấp bậc Nhân viên; bạn đổi cấp bậc (POD / Nhân viên) và chọn vai trò chuyên môn ở bảng dưới.`)),
     tbl(["Tên", "Email", "Cấp bậc", "Vai trò", "Giờ làm", "Task xong", "Chi phí nhân sự (kỳ)", "Chi phí cố định / tháng (đ)", "Hoạt động", "Giám đốc", ""], rows, [4, 5, 6]));

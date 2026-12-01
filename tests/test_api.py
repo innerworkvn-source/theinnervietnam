@@ -222,7 +222,20 @@ def run(B, env, tmp):
     st("POST", "me/avatar", raw=b"\xff\xd8\xff" + b"\x00" * 16)
     av_files = [f for f in os.listdir(tmp + "/up") if f.startswith("avatar-")]
     check("thay ảnh đại diện: chỉ giữ một file", len(av_files) == 1 and av_files[0].endswith(".jpg"), str(av_files))
-    check("xoá ảnh đại diện", st("DELETE", "me/avatar")[0] == 200 and st("GET", "me/avatar")[0] == 404 and not [f for f in os.listdir(tmp + "/up") if f.startswith("avatar-")])
+    tmpc = client(B)
+    tmpc("POST", "signup", {"name": "Tạm", "email": "tam@x.vn", "password": "matkhau123", "code": "c0de"})
+    tid = tmpc("GET", "me")[1]["user"]["id"]
+    tmpc("POST", "me/avatar", raw=PNG)
+    _, tpj, _ = proj(adm, name="Dự án người bị xoá")
+    _, ttask, _ = pm("POST", "tasks", {"project_id": tpj["id"], "title": "Việc của Tạm", "assignee_id": tid})
+    check("nhân viên không xoá được người khác", st("DELETE", f"users/{tid}")[0] == 403)
+    check("không tự xoá chính mình", adm("DELETE", "users/1")[0] == 400)
+    check("không xoá được admin/Giám đốc", adm("DELETE", "users/1")[0] == 400 and adm("DELETE", "users/99999")[0] == 404)
+    check("admin xoá nhân viên", adm("DELETE", f"users/{tid}")[0] == 200 and tid not in [u["id"] for u in adm("GET", "users")[1]])
+    check("người bị xoá không đăng nhập được nữa", tmpc("POST", "login", {"email": "tam@x.vn", "password": "matkhau123"})[0] == 401 and tmpc("GET", "me")[1]["user"] is None)
+    check("task của người bị xoá được giữ lại, bỏ người phụ trách", [t for t in adm("GET", "tasks")[1] if t["id"] == ttask["id"]][0]["assignee_id"] is None)
+    check("xoá nhân viên cũng xoá file ảnh đại diện", len([f for f in os.listdir(tmp + "/up") if f.startswith(f"avatar-{tid}-")]) == 0)
+    check("xoá ảnh đại diện",st("DELETE", "me/avatar")[0] == 200 and st("GET", "me/avatar")[0] == 404 and not [f for f in os.listdir(tmp + "/up") if f.startswith("avatar-")])
 
     print("Lọc theo kỳ (tháng, quý, năm)")
     _, pp, _ = proj(adm, name="Dự án thử kỳ", deal_status="unsure")
