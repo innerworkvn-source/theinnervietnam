@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Cài Inner Agency lên Ubuntu (chạy bằng root):  bash setup.sh app.tenmien.vn
+# Cài / cập nhật Inner Agency lên Ubuntu (chạy bằng root):
+#   bash setup.sh noibo.tenmien.vn [tenmien.vn]
+# Tham số 2 (tuỳ chọn): tên miền gốc — hiển thị trang "Coming soon" (deploy/coming-soon.html), www chuyển về tên gốc.
 # Cần: tên miền đã trỏ (bản ghi A) về IP máy chủ, và mã nguồn đã nằm ở /opt/inner-agency.
 set -euo pipefail
-DOMAIN="${1:?Cách dùng: bash setup.sh app.tenmien.vn}"
+DOMAIN="${1:?Cách dùng: bash setup.sh noibo.tenmien.vn [tenmien.vn]}"
+ROOT_DOMAIN="${2:-}"
 APP=/opt/inner-agency
 DATA=/var/lib/inner-agency
 [ -f "$APP/server.py" ] || { echo "Chưa thấy $APP/server.py — hãy đưa mã nguồn vào $APP trước."; exit 1; }
@@ -55,6 +58,21 @@ $DOMAIN {
 	reverse_proxy 127.0.0.1:8000
 }
 CADDY
+if [ -n "$ROOT_DOMAIN" ]; then
+  mkdir -p /var/www/coming-soon
+  cp "$APP/deploy/coming-soon.html" /var/www/coming-soon/index.html
+  cat >> /etc/caddy/Caddyfile <<CADDY
+
+$ROOT_DOMAIN {
+	encode gzip
+	root * /var/www/coming-soon
+	file_server
+}
+www.$ROOT_DOMAIN {
+	redir https://$ROOT_DOMAIN{uri} permanent
+}
+CADDY
+fi
 
 # Sao lưu mỗi đêm 02:00, giữ 14 bản gần nhất
 cat > /etc/cron.d/inner-agency-backup <<CRON
