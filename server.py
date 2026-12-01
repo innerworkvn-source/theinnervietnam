@@ -25,6 +25,7 @@ HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8000"))
 MAX_USERS = int(os.environ.get("MAX_USERS", "12"))
 SESSION_DAYS = 14
+CAL_KEY = os.environ.get("CALENDAR_API_KEY", "")  # khoá chỉ có quyền thêm lịch cho Giám đốc (tắt nếu ngắn hơn 24 ký tự)
 COOKIE_SECURE = bool(os.environ.get("COOKIE_SECURE"))  # đặt khi chạy sau HTTPS
 TRUST_PROXY = bool(os.environ.get("TRUST_PROXY"))      # tin X-Forwarded-For khi đứng sau reverse proxy
 FAILS = {}  # giới hạn đăng nhập sai: khoá -> danh sách thời điểm
@@ -867,6 +868,9 @@ class H(BaseHTTPRequestHandler):
         if p == ["branding", "logo"] and method == "GET":
             return self.send_logo()
 
+        if p == ["ext", "events"] and method == "POST":
+            return self.ext_add_event()
+
         me = self.need_user()
         if p == ["me", "password"] and method == "POST":
             return self.change_password(me, self.body())
@@ -1002,6 +1006,29 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
         self.end_headers()
         self.wfile.write(data)
+
+    def ext_add_event(self):
+        """Thêm sự kiện vào lịch Giám đốc bằng khoá riêng (không phải đăng nhập). Chỉ thêm, không xem/sửa/xoá."""
+        if len(CAL_KEY) < 24:
+            raise Err(404, "Không tìm thấy")
+        tk = ("calkey", self.client_ip())
+        self.throttle_check(tk, limit=8)
+        auth = self.headers.get("Authorization", "")
+        if not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), CAL_KEY.encode())):
+            self.throttle_fail(tk)
+            raise Err(401, "Khoá không đúng")
+        d = self.body()
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            v = clean(c, T["events"]["f"], d, True)
+            self.event_rules(v, None)
+            v["owner_id"] = dr["id"]
+            v["created_at"] = v["updated_at"] = time.time()
+            cur = c.execute(f"INSERT INTO events({','.join(v)}) VALUES({','.join('?' * len(v))})", tuple(v.values()))
+            r = c.execute("SELECT id,title,start_at,end_at,note,remind_min FROM events WHERE id=?", (cur.lastrowid,)).fetchone()
+        return self.send_json(dict(r), 201)
 
     def my_avatar(self, me, method):
         if method == "GET":

@@ -44,7 +44,7 @@ def main():
         s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
     tmp = tempfile.TemporaryDirectory()
     env = dict(os.environ, DB_PATH=tmp.name + "/t.db", UPLOAD_DIR=tmp.name + "/up", TEAM_CODE="c0de", PORT=str(port),
-               NO_SCHEDULER="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="")
+               NO_SCHEDULER="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="", CALENDAR_API_KEY="khoa-thu-nghiem-lich-0123456789")
     proc = subprocess.Popen([sys.executable, "server.py"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.2)
     B = f"http://127.0.0.1:{port}/api/"
@@ -166,6 +166,18 @@ def run(B, env, tmp):
     check("lịch sử thay đổi tài chính admin xem được", any(a["action"] == "close" for a in adm("GET", "activity?entity=finance")[1]))
 
     print("Lịch Giám đốc")
+    def ext(body, key="khoa-thu-nghiem-lich-0123456789"):
+        rq = urllib.request.Request(B + "ext/events", method="POST", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    e1 = ext({"title": "Họp khách ABC", "start_at": "2026-12-02T10:00", "remind_min": 30})
+    check("thêm lịch bằng khoá riêng: vào lịch của Giám đốc", e1[0] == 201 and e1[1]["title"] == "Họp khách ABC" and any(x["id"] == e1[1]["id"] and x["start_at"] == "2026-12-02T10:00" and x["remind_min"] == 30 for x in adm("GET", "events")[1]))
+    check("thêm lịch không kèm khoá bị từ chối", ext({"title": "X", "start_at": "2026-12-02T10:00"}, key=None)[0] == 401)
+    check("thêm lịch sai dữ liệu bị từ chối (thiếu giờ, giờ kết thúc trước giờ bắt đầu)", ext({"title": "X"})[0] == 400 and ext({"title": "X", "start_at": "2026-12-02T10:00", "end_at": "2026-12-02T09:00"})[0] == 400)
+    check("khoá riêng chỉ thêm được, không xem được lịch", client(B)("GET", "events")[0] == 401)
+    check("sai khoá nhiều lần bị giới hạn (429)", [ext({"title": "X", "start_at": "2026-12-02T10:00"}, key="sai-khoa-" + str(i))[0] for i in range(9)][-1] == 429)
     adm("PATCH", "users/2", {"role": "admin"}); pm("POST", "login", {"email": "PM1@x.vn", "password": "matkhau123"})
     check("admin không phải Giám đốc không xem được lịch", pm("GET", "events")[0] == 403 and pm("GET", "director/info")[0] == 403)
     check("nhân viên không xem được lịch", st("GET", "events")[0] == 403)
