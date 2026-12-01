@@ -181,7 +181,8 @@ def init_db():
         if "exp_type" not in {r["name"] for r in c.execute("PRAGMA table_info(finance)")}:
             c.execute("ALTER TABLE finance ADD COLUMN exp_type TEXT NOT NULL DEFAULT ''")  # '' = chi phí khác; interest = lãi vay; tax = thuế
         have = {r["name"] for r in c.execute("PRAGMA table_info(users)")}
-        for col, ddl in (("is_director", "INTEGER NOT NULL DEFAULT 0"), ("telegram_chat_id", "TEXT"), ("monthly_cost", "REAL NOT NULL DEFAULT 0"), ("job_role", "TEXT NOT NULL DEFAULT ''")):
+        for col, ddl in (("is_director", "INTEGER NOT NULL DEFAULT 0"), ("telegram_chat_id", "TEXT"), ("monthly_cost", "REAL NOT NULL DEFAULT 0"), ("job_role", "TEXT NOT NULL DEFAULT ''"),
+                         ("title", "TEXT NOT NULL DEFAULT ''"), ("avatar", "TEXT NOT NULL DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
         ensure_director(c)
@@ -724,7 +725,7 @@ class H(BaseHTTPRequestHandler):
             return None
         with db() as c:
             return c.execute(
-                "SELECT u.id,u.name,u.email,u.role,u.is_director FROM sessions s JOIN users u ON u.id=s.user_id "
+                "SELECT u.id,u.name,u.email,u.role,u.is_director,u.title,u.avatar FROM sessions s JOIN users u ON u.id=s.user_id "
                 "WHERE s.token=? AND s.expires>? AND u.active=1", (t, time.time())).fetchone()
 
     def need_user(self):
@@ -870,12 +871,19 @@ class H(BaseHTTPRequestHandler):
         if p == ["me", "password"] and method == "POST":
             return self.change_password(me, self.body())
         if p == ["me", "profile"] and method == "POST":
-            name = str(self.body().get("name", "")).strip()[:60]
+            d = self.body()
+            name = str(d.get("name", "")).strip()[:60]
             if not name:
                 raise Err(400, "Tên không được để trống")
+            title = str(d["title"]).strip()[:60] if "title" in d else None
             with db() as c:
-                c.execute("UPDATE users SET name=? WHERE id=?", (name, me["id"]))
-            return self.send_json({"ok": True, "name": name})
+                if title is None:
+                    c.execute("UPDATE users SET name=? WHERE id=?", (name, me["id"]))
+                else:
+                    c.execute("UPDATE users SET name=?,title=? WHERE id=?", (name, title, me["id"]))
+            return self.send_json({"ok": True, "name": name, "title": title if title is not None else me["title"]})
+        if p == ["me", "avatar"]:
+            return self.my_avatar(me, method)
         if p[0] == "branding":
             return self.branding_admin(me, method, p)
         admin = me["role"] == "admin"
@@ -989,6 +997,54 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
         self.end_headers()
         self.wfile.write(data)
+
+    def my_avatar(self, me, method):
+        if method == "GET":
+            with db() as c:
+                r = c.execute("SELECT avatar FROM users WHERE id=?", (me["id"],)).fetchone()
+            try:
+                data = (UPLOADS / r["avatar"]).read_bytes() if r and r["avatar"] else b""
+            except OSError:
+                data = b""
+            kind = sniff_image(data)
+            if not kind:
+                raise Err(404, "Chưa có ảnh đại diện")
+            self.send_response(200)
+            self.send_header("Content-Type", kind[1])
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if method == "POST":
+            n = self.clen()
+            if n <= 0:
+                raise Err(400, "File rỗng")
+            if n > LOGO_MAX:
+                self.drain(n)
+                raise Err(413, f"Ảnh quá lớn (tối đa {LOGO_MAX // 1048576} MB)")
+            data = self.rfile.read(n)
+            kind = sniff_image(data)
+            if not kind:
+                raise Err(400, "Chỉ nhận ảnh PNG, JPG, GIF hoặc WebP")
+            stored = f"avatar-{me['id']}-{secrets.token_hex(8)}.{kind[0]}"
+            (UPLOADS / stored).write_bytes(data)
+            with db() as c:
+                old = c.execute("SELECT avatar FROM users WHERE id=?", (me["id"],)).fetchone()
+                c.execute("UPDATE users SET avatar=? WHERE id=?", (stored, me["id"]))
+            if old and old["avatar"]:
+                (UPLOADS / old["avatar"]).unlink(missing_ok=True)
+            return self.send_json({"ok": True, "avatar": stored}, 201)
+        if method == "DELETE":
+            with db() as c:
+                old = c.execute("SELECT avatar FROM users WHERE id=?", (me["id"],)).fetchone()
+                c.execute("UPDATE users SET avatar='' WHERE id=?", (me["id"],))
+            if old and old["avatar"]:
+                (UPLOADS / old["avatar"]).unlink(missing_ok=True)
+            return self.send_json({"ok": True})
+        raise Err(404, "Không tìm thấy")
 
     def branding_admin(self, me, method, p):
         if me["role"] != "admin":

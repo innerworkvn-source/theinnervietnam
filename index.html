@@ -385,6 +385,9 @@ const avatar = (name, size = 28) => {
   let h = 0; for (const ch of name || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return el("span", {class: "av", title: name, "aria-hidden": "true", textContent: ini, style: `background:${AVC[h % AVC.length]};width:${size}px;height:${size}px;font-size:${Math.round(size * .38)}px`});
 };
+const myAv = (size = 34) => me && me.avatar
+  ? el("img", {class: "av", alt: "", title: me.name, src: "/api/me/avatar?v=" + encodeURIComponent(me.avatar), style: `width:${size}px;height:${size}px;object-fit:cover`})
+  : avatar(me ? me.name : "?", size);
 const tag = (text, color = "") => el("span", {class: "tag " + color, textContent: text});
 // Link tài liệu ngoài (Doc, Excel, Slide…): chỉ mở http(s), tab mới, không gửi referrer
 const safeUrl = u => { try { const x = new URL(String(u || "")); return x.protocol === "https:" || x.protocol === "http:" ? x.href : ""; } catch (_) { return ""; } };
@@ -431,6 +434,35 @@ function openPassword() {
     onSave: async b => { if (b.new !== b.again) throw new Error("Hai lần nhập mật khẩu mới chưa khớp."); if (b.new.length < 8) throw new Error("Mật khẩu mới phải từ 8 ký tự."); await api("POST", "me/password", {old: b.old, new: b.new}); alert("Đã đổi mật khẩu."); }});
 }
 $("pwBtn").onclick = openPassword;
+function paintMe() {
+  $("meName").textContent = me.name; $("meRole").textContent = me.title || ROLE[me.role];
+  $("meAv").replaceChildren(myAv(34)); $("meAv").style.cursor = "pointer"; $("meAv").title = "Chỉnh sửa hồ sơ"; $("meAv").onclick = openProfile;
+}
+function openProfile() {
+  const clear = el("button", {type: "button", textContent: "Xoá ảnh đại diện", onclick: async () => {
+    if (!me.avatar || !confirm("Xoá ảnh đại diện và dùng chữ cái mặc định?")) return;
+    try { await api("DELETE", "me/avatar"); me.avatar = ""; paintMe(); $("dlg").close(); } catch (x) { alert(x.message); }
+  }});
+  const pw = el("button", {type: "button", textContent: "Đổi mật khẩu", onclick: openPassword});
+  formDialog({title: "Hồ sơ của tôi", values: {name: me.name, title: me.title || ""}, note: `${me.email} · ${ROLE[me.role]}`, fields: [
+    {k: "name", label: "Tên hiển thị", req: true, max: 60},
+    {k: "title", label: "Vị trí / chức danh", max: 60, placeholder: ROLE[me.role], hint: "Hiện dưới tên của bạn. Để trống sẽ hiện cấp bậc."},
+    {k: "file", label: "Ảnh đại diện", type: "file", hint: "PNG, JPG, GIF hoặc WebP, tối đa 2 MB. Ảnh vuông hiển thị đẹp nhất."}],
+    extra: el("div", {class: "row", style: "margin-top:12px"}, me.avatar ? clear : "", pw),
+    onSave: async (b, files) => {
+      const f = files.file;
+      if (f) {
+        if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) throw new Error("Ảnh đại diện chỉ nhận PNG, JPG, GIF hoặc WebP.");
+        if (f.size > 2 * 1024 * 1024) throw new Error("Ảnh lớn hơn 2 MB. Hãy chọn ảnh nhỏ hơn.");
+        let r; try { r = await fetch("/api/me/avatar", {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: f}); } catch (_) { throw new Error("Không kết nối được máy chủ. Thử lại."); }
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || "Tải ảnh thất bại");
+        me.avatar = d.avatar;
+      }
+      const r = await api("POST", "me/profile", {name: b.name, title: b.title});
+      me.name = r.name; me.title = r.title; paintMe();
+    }});
+}
 $("logout").onclick = async () => { await api("POST", "logout"); me = null; showShell(); };
 function showShell() {
   $("auth").classList.toggle("hidden", !!me); $("app").classList.toggle("hidden", !me);
@@ -463,7 +495,7 @@ async function boot() {
   lastRoute = null;
   me = (await api("GET", "me")).user; showShell();
   if (!me) return;
-  $("meName").textContent = me.name; $("meRole").textContent = ROLE[me.role]; $("meAv").replaceChildren(avatar(me.name, 34)); $("meAv").style.cursor = "pointer"; $("meAv").title = "Đổi mật khẩu"; $("meAv").onclick = openPassword;
+  paintMe();
   if (!location.hash) location.hash = "#/";
   try { await reload(); } catch (x) { $("main").replaceChildren(el("div", {class: "err", textContent: x.message}), el("button", {textContent: "Thử lại", onclick: boot})); }
 }
@@ -1875,7 +1907,7 @@ function accountForm() {
     if (!nameIn.value.trim()) { msg.style.color = "var(--red)"; msg.textContent = "Nhập tên hiển thị."; return; }
     try {
       const r = await api("POST", "me/profile", {name: nameIn.value});
-      me.name = r.name; $("meName").textContent = r.name; $("meAv").replaceChildren(avatar(r.name, 34));
+      me.name = r.name; paintMe();
       msg.style.color = "var(--green)"; msg.textContent = "Đã lưu."; reload();
     } catch (x) { msg.style.color = "var(--red)"; msg.textContent = x.message; }
   }});
