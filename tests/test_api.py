@@ -182,6 +182,19 @@ def run(B, env, tmp):
     check("thêm lịch không kèm khoá bị từ chối", ext({"title": "X", "start_at": "2026-12-02T10:00"}, key=None)[0] == 401)
     check("thêm lịch sai dữ liệu bị từ chối (thiếu giờ, giờ kết thúc trước giờ bắt đầu)", ext({"title": "X"})[0] == 400 and ext({"title": "X", "start_at": "2026-12-02T10:00", "end_at": "2026-12-02T09:00"})[0] == 400)
     check("khoá riêng chỉ thêm được, không xem được lịch", client(B)("GET", "events")[0] == 401)
+    def extx(method, path, body=None, key="khoa-thu-nghiem-lich-0123456789"):
+        rq = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode() if body is not None else None, headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    check("khoá lịch liệt kê được sự kiện (để tìm id)", any(x["id"] == e1[1]["id"] for x in extx("GET", "ext/events?from=2026-12-02&to=2026-12-02")[1]))
+    check("liệt kê/sửa/xoá lịch không kèm khoá bị từ chối", extx("GET", "ext/events", key=None)[0] == 401 and extx("DELETE", f"ext/events/{e1[1]['id']}", key=None)[0] == 401)
+    ed = extx("PATCH", f"ext/events/{e1[1]['id']}", {"start_at": "2026-12-02T11:30"})
+    check("sửa giờ sự kiện bằng khoá lịch, đặt lại nhắc", ed[0] == 200 and ed[1]["start_at"] == "2026-12-02T11:30" and ed[1]["title"] == "Họp khách ABC")
+    check("sửa sai (giờ kết thúc trước giờ bắt đầu) bị từ chối", extx("PATCH", f"ext/events/{e1[1]['id']}", {"end_at": "2026-12-02T09:00"})[0] == 400)
+    check("xoá sự kiện bằng khoá lịch", extx("DELETE", f"ext/events/{e1[1]['id']}")[0] == 200 and not any(x["id"] == e1[1]["id"] for x in adm("GET", "events")[1]))
+    check("xoá sự kiện không tồn tại báo 404", extx("DELETE", "ext/events/99999")[0] == 404)
     check("sai khoá nhiều lần bị giới hạn (429)", [ext({"title": "X", "start_at": "2026-12-02T10:00"}, key="sai-khoa-" + str(i))[0] for i in range(9)][-1] == 429)
     adm("PATCH", "users/2", {"role": "admin"}); pm("POST", "login", {"email": "PM1@x.vn", "password": "matkhau123"})
     check("admin không phải Giám đốc không xem được lịch", pm("GET", "events")[0] == 403 and pm("GET", "director/info")[0] == 403)

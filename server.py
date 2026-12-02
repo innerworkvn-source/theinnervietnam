@@ -872,8 +872,10 @@ class H(BaseHTTPRequestHandler):
         if p == ["branding", "favicon"] and method == "GET":
             return self.send_logo("brand_favicon")
 
-        if p == ["ext", "events"] and method == "POST":
-            return self.ext_add_event()
+        if p == ["ext", "events"] and method in ("POST", "GET"):
+            return self.ext_add_event() if method == "POST" else self.ext_list_events()
+        if len(p) == 3 and p[:2] == ["ext", "events"] and p[2].isdigit() and method in ("PATCH", "DELETE"):
+            return self.ext_change_event(int(p[2]), method)
 
         me = self.need_user()
         if p == ["me", "password"] and method == "POST":
@@ -1011,8 +1013,8 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def ext_add_event(self):
-        """Thêm sự kiện vào lịch Giám đốc bằng khoá riêng (không phải đăng nhập). Chỉ thêm, không xem/sửa/xoá."""
+    def ext_auth(self):
+        """Kiểm tra khoá lịch (Bearer). Khoá chỉ cho thao tác trên sự kiện lịch của Giám đốc, không đụng dữ liệu nào khác."""
         if len(CAL_KEY) < 24:
             raise Err(404, "Không tìm thấy")
         tk = ("calkey", self.client_ip())
@@ -1021,6 +1023,10 @@ class H(BaseHTTPRequestHandler):
         if not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), CAL_KEY.encode())):
             self.throttle_fail(tk)
             raise Err(401, "Khoá không đúng")
+
+    def ext_add_event(self):
+        """Thêm sự kiện vào lịch Giám đốc bằng khoá riêng (không phải đăng nhập)."""
+        self.ext_auth()
         d = self.body()
         with db() as c:
             dr = director_row(c)
@@ -1033,6 +1039,42 @@ class H(BaseHTTPRequestHandler):
             cur = c.execute(f"INSERT INTO events({','.join(v)}) VALUES({','.join('?' * len(v))})", tuple(v.values()))
             r = c.execute("SELECT id,title,start_at,end_at,note,remind_min FROM events WHERE id=?", (cur.lastrowid,)).fetchone()
         return self.send_json(dict(r), 201)
+
+    def ext_list_events(self):
+        """Liệt kê sự kiện lịch Giám đốc (để tìm id khi sửa/xoá). ?from=YYYY-MM-DD&to=YYYY-MM-DD, mặc định từ hôm nay, tối đa 50."""
+        self.ext_auth()
+        q = parse_qs(urlparse(self.path).query)
+        frm = (q.get("from", [""])[0] or date.today().isoformat())[:10]
+        to = (q.get("to", [""])[0] or "9999-12-31")[:10]
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            rows = c.execute("SELECT id,title,start_at,end_at,note,remind_min FROM events WHERE owner_id=? AND substr(start_at,1,10)>=? "
+                             "AND substr(start_at,1,10)<=? ORDER BY start_at LIMIT 50", (dr["id"], frm, to)).fetchall()
+        return self.send_json([dict(r) for r in rows])
+
+    def ext_change_event(self, eid, method):
+        """Sửa hoặc xoá một sự kiện lịch của Giám đốc bằng khoá lịch."""
+        self.ext_auth()
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            r = c.execute("SELECT * FROM events WHERE id=? AND owner_id=?", (eid, dr["id"])).fetchone()
+            if not r:
+                raise Err(404, "Không tìm thấy sự kiện")
+            if method == "DELETE":
+                c.execute("DELETE FROM events WHERE id=?", (eid,))
+                return self.send_json({"ok": True, "deleted": eid, "title": r["title"]})
+            v = clean(c, T["events"]["f"], self.body(), False)
+            if not v:
+                raise Err(400, "Không có trường nào để sửa")
+            self.event_rules(v, dict(r))
+            v["updated_at"] = time.time()
+            c.execute(f"UPDATE events SET {','.join(k + '=?' for k in v)} WHERE id=?", (*v.values(), eid))
+            n = c.execute("SELECT id,title,start_at,end_at,note,remind_min FROM events WHERE id=?", (eid,)).fetchone()
+        return self.send_json(dict(n))
 
     def my_avatar(self, me, method):
         if method == "GET":
