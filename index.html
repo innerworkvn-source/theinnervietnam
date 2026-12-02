@@ -1057,7 +1057,7 @@ async function dashboard() {
   // --- Hiện tại + pipeline: gộp một ô
   const cnt = k => projects.filter(p => (p.deal_status || "won") === k && inProj(p)), allP = projects.filter(p => inProj(p)).length;
   const dealsD = [["won", "#005a50"], ["unsure", "#e95b2b"], ["waiting", "#7fb0a9"]].map(([k, col]) => { const arr = cnt(k); return {k, col, n: arr.length, val: arr.reduce((a, p) => a + (p.budget || 0), 0)}; });
-  const nowN = [["Dự án đang chạy", active.length, "#/projects", false], ["Task đang mở", mineOnly(open).length, "#/tasks", false],
+  const nowN = [["Dự án đang chạy", active.length, "#/projects", false], ["Task đang làm", mineOnly(open).filter(t => t.status === "doing").length, "#/tasks", false],
     ["Trễ hạn + nghẽn", mineOnly(late).length + mineOnly(blocked.filter(t => !overdue(t))).length, "#/tasks", true]];
   const nowCard = (el("div", {class: "c now t-gray"},
     el("div", {class: "nw-h"}, el("span", {textContent: "Hiện tại"}), el("small", {textContent: "số liệu tại thời điểm xem"})),
