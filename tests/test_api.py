@@ -206,7 +206,7 @@ def run(B, env, tmp):
     print("Thương hiệu (tên, logo) và hồ sơ")
     PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
     anon = client(B)
-    check("trang đăng nhập đọc được tên ứng dụng (công khai)", anon("GET", "branding")[1] == {"name": "Inner Agency", "logo": False, "ver": "0"})
+    check("trang đăng nhập đọc được tên ứng dụng (công khai)", anon("GET", "branding")[1] == {"name": "Inner Agency", "logo": False, "favicon": False, "ver": "0"})
     check("nhân viên không đổi được tên/logo", st("PATCH", "branding", {"name": "X"})[0] == 403 and st("POST", "branding/logo", raw=PNG)[0] == 403)
     check("tên rỗng bị từ chối", adm("PATCH", "branding", {"name": "  "})[0] == 400)
     check("admin đổi tên", adm("PATCH", "branding", {"name": "Công ty ABC"})[1]["name"] == "Công ty ABC" and anon("GET", "branding")[1]["name"] == "Công ty ABC")
@@ -220,6 +220,11 @@ def run(B, env, tmp):
     brand_files = [f for f in os.listdir(tmp + "/up") if f.startswith("brand-")]
     check("thay logo: chỉ giữ một file, đổi sang JPEG", len(brand_files) == 1 and brand_files[0].endswith(".jpg") and anon("GET", "branding/logo")[2]["Content-Type"] == "image/jpeg", str(brand_files))
     check("xoá logo", adm("DELETE", "branding/logo")[1]["logo"] is False and anon("GET", "branding/logo")[0] == 404 and not [f for f in os.listdir(tmp + "/up") if f.startswith("brand-")])
+    check("nhân viên không đổi được favicon", st("POST", "branding/favicon", raw=PNG)[0] == 403)
+    check("favicon không phải ảnh bị từ chối", adm("POST", "branding/favicon", raw=b"<svg onload=alert(1)></svg>")[0] == 400)
+    fv = adm("POST", "branding/favicon", raw=PNG)
+    check("admin tải favicon riêng, không ảnh hưởng logo", fv[1]["favicon"] is True and fv[1]["logo"] is False and anon("GET", "branding/favicon")[0] == 200)
+    check("xoá favicon", adm("DELETE", "branding/favicon")[1]["favicon"] is False and anon("GET", "branding/favicon")[0] == 404 and not [f for f in os.listdir(tmp + "/up") if f.startswith("favicon-")])
     check("người dùng đổi được tên hiển thị của mình", st("POST", "me/profile", {"name": "Lan Nguyễn"})[1]["name"] == "Lan Nguyễn" and st("GET", "me")[1]["user"]["name"] == "Lan Nguyễn")
     check("tên hiển thị rỗng bị từ chối", st("POST", "me/profile", {"name": ""})[0] == 400)
     check("đổi được vị trí/chức danh, hiện trong /me", st("POST", "me/profile", {"name": "Lan Nguyễn", "title": "Trưởng nhóm Content"})[1]["title"] == "Trưởng nhóm Content" and st("GET", "me")[1]["user"]["title"] == "Trưởng nhóm Content")

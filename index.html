@@ -1847,13 +1847,13 @@ async function todayView() {
 }
 
 /* ---------- thương hiệu, cài đặt ---------- */
-let brand = {name: "Inner Agency", logo: false, ver: "0"};
+let brand = {name: "Inner Agency", logo: false, favicon: false, ver: "0"};
 const brandMark = (size = "") => brand.logo ? el("img", {class: "logo-img " + size, src: `/api/branding/logo?v=${brand.ver}`, alt: ""}) : el("i", {class: "dot " + size, "aria-hidden": "true"});
 function applyBrand(b) {
   brand = b; document.title = b.name;
   let fav = document.querySelector('link[rel="icon"]');
   if (!fav) { fav = document.createElement("link"); fav.rel = "icon"; document.head.appendChild(fav); }
-  fav.removeAttribute("type"); fav.href = b.logo ? `/api/branding/logo?v=${b.ver}` : "data:,";
+  fav.removeAttribute("type"); fav.href = b.favicon ? `/api/branding/favicon?v=${b.ver}` : "data:,";
   const nav = $("brand"), login = $("loginBrand");
   if (nav) nav.replaceChildren(brandMark(), el("span", {textContent: b.name}), el("span", {class: "gear", "aria-hidden": "true", textContent: "⚙"}));
   if (login) login.replaceChildren(brandMark(), el("span", {textContent: b.name}));
@@ -1892,6 +1892,25 @@ async function settingsView() {
     try { applyBrand(await api("PATCH", "branding", {name: nameIn.value})); nameIn.value = brand.name; say("Đã lưu tên.", true); } catch (x) { say(x.message); }
   }});
   draw();
+  const favFile = el("input", {type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", disabled: !admin, "aria-label": "Chọn ảnh favicon"});
+  const favUp = el("button", {class: "primary", textContent: "Tải favicon lên", onclick: async () => {
+    const f = favFile.files[0];
+    if (!f) return say("Chọn một ảnh favicon trước.");
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) return say("Chỉ nhận ảnh PNG, JPG, GIF hoặc WebP.");
+    if (f.size > 2 * 1024 * 1024) return say("Ảnh lớn hơn 2 MB. Hãy chọn ảnh nhỏ hơn.");
+    favUp.disabled = true; say("Đang tải lên…", true);
+    try {
+      const r = await fetch("/api/branding/favicon", {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: f});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Tải lên thất bại");
+      applyBrand(d); favFile.value = ""; say("Đã cập nhật favicon (có thể cần Ctrl+F5 để thấy).", true);
+    } catch (x) { say(x instanceof TypeError ? "Không kết nối được máy chủ. Thử lại." : x.message); }
+    favUp.disabled = false;
+  }});
+  const favDel = el("button", {class: "danger", textContent: "Xoá favicon", onclick: async () => {
+    if (!brand.favicon || !confirm("Xoá favicon của tab trình duyệt?")) return;
+    try { applyBrand(await api("DELETE", "branding/favicon")); say("Đã xoá favicon.", true); } catch (x) { say(x.message); }
+  }});
   v.append(el("div", {class: "panels"},
     el("div", {class: "panel"}, el("h2", {textContent: "Thông tin ứng dụng"}),
       el("div", {class: "row", style: "align-items:center;gap:16px;margin-bottom:12px"}, preview,
@@ -1899,7 +1918,10 @@ async function settingsView() {
       admin ? el("div", {class: "row end", style: "justify-content:flex-end"}, saveName) : "",
       el("label", {textContent: "Logo"}), file,
       el("div", {style: "color:var(--mute);font-size:12px;margin-top:4px", textContent: "PNG, JPG, GIF hoặc WebP, tối đa 2 MB. Ảnh vuông hiển thị đẹp nhất."}),
-      admin ? el("div", {class: "row", style: "margin-top:10px"}, upload, remove) : el("div", {class: "empty", textContent: "Chỉ admin được đổi tên và logo."}), msg),
+      admin ? el("div", {class: "row", style: "margin-top:10px"}, upload, remove) : el("div", {class: "empty", textContent: "Chỉ admin được đổi tên và logo."}),
+      el("label", {textContent: "Favicon (biểu tượng trên tab trình duyệt)"}), favFile,
+      el("div", {style: "color:var(--mute);font-size:12px;margin-top:4px", textContent: "Riêng biệt với logo ứng dụng. Ảnh vuông, PNG khuyến nghị, tối đa 2 MB."}),
+      admin ? el("div", {class: "row", style: "margin-top:10px"}, favUp, favDel) : "", msg),
     el("div", {class: "panel"}, el("h2", {textContent: "Tài khoản của tôi"}), accountForm())));
   if (admin) v.append(el("div", {class: "panel"}, el("h2", {textContent: "Công ty"}), el("div", {}, "Thành viên, vai trò và mã công ty để mời người mới: ", el("a", {href: "#/team", textContent: "mở mục Nhân sự", style: "color:var(--accent)"}), ".")));
   return v;

@@ -643,8 +643,9 @@ BRAND_DEFAULT = "Inner Agency"
 
 
 def brand_info(c):
-    m = {r["k"]: r["v"] for r in c.execute("SELECT k,v FROM meta WHERE k IN ('brand_name','brand_logo','brand_ver')")}
-    return {"name": m.get("brand_name") or BRAND_DEFAULT, "logo": bool(m.get("brand_logo")), "ver": m.get("brand_ver", "0")}
+    m = {r["k"]: r["v"] for r in c.execute("SELECT k,v FROM meta WHERE k IN ('brand_name','brand_logo','brand_favicon','brand_ver')")}
+    return {"name": m.get("brand_name") or BRAND_DEFAULT, "logo": bool(m.get("brand_logo")),
+            "favicon": bool(m.get("brand_favicon")), "ver": m.get("brand_ver", "0")}
 
 
 def sniff_image(data):
@@ -867,6 +868,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json(brand_info(c))
         if p == ["branding", "logo"] and method == "GET":
             return self.send_logo()
+        if p == ["branding", "favicon"] and method == "GET":
+            return self.send_logo("brand_favicon")
 
         if p == ["ext", "events"] and method == "POST":
             return self.ext_add_event()
@@ -986,9 +989,9 @@ class H(BaseHTTPRequestHandler):
                 break
             left -= len(chunk)
 
-    def send_logo(self):
+    def send_logo(self, key="brand_logo"):
         with db() as c:
-            r = c.execute("SELECT v FROM meta WHERE k='brand_logo'").fetchone()
+            r = c.execute("SELECT v FROM meta WHERE k=?", (key,)).fetchone()
         if not r:
             raise Err(404, "Chưa có logo")
         try:
@@ -1113,6 +1116,36 @@ class H(BaseHTTPRequestHandler):
             with db() as c:
                 old = c.execute("SELECT v FROM meta WHERE k='brand_logo'").fetchone()
                 c.execute("DELETE FROM meta WHERE k='brand_logo'")
+                meta_set(c, "brand_ver", str(int(time.time() * 1000)))
+                info = brand_info(c)
+            if old:
+                (UPLOADS / old["v"]).unlink(missing_ok=True)
+            return self.send_json(info)
+        if p == ["branding", "favicon"] and method == "POST":
+            n = self.clen()
+            if n <= 0:
+                raise Err(400, "File rỗng")
+            if n > LOGO_MAX:
+                self.drain(n)
+                raise Err(413, f"Ảnh quá lớn (tối đa {LOGO_MAX // 1048576} MB)")
+            data = self.rfile.read(n)
+            kind = sniff_image(data)
+            if not kind:
+                raise Err(400, "Chỉ nhận ảnh PNG, JPG, GIF hoặc WebP")
+            stored = f"favicon-{secrets.token_hex(8)}.{kind[0]}"
+            (UPLOADS / stored).write_bytes(data)
+            with db() as c:
+                old = c.execute("SELECT v FROM meta WHERE k='brand_favicon'").fetchone()
+                meta_set(c, "brand_favicon", stored)
+                meta_set(c, "brand_ver", str(int(time.time() * 1000)))
+                info = brand_info(c)
+            if old:
+                (UPLOADS / old["v"]).unlink(missing_ok=True)
+            return self.send_json(info, 201)
+        if p == ["branding", "favicon"] and method == "DELETE":
+            with db() as c:
+                old = c.execute("SELECT v FROM meta WHERE k='brand_favicon'").fetchone()
+                c.execute("DELETE FROM meta WHERE k='brand_favicon'")
                 meta_set(c, "brand_ver", str(int(time.time() * 1000)))
                 info = brand_info(c)
             if old:
