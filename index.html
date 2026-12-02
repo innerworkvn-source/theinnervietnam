@@ -1282,7 +1282,7 @@ function taskListSection(pid) {
   const box = el("div", {class: "panel tasklist", style: "margin-top:14px"},
     el("div", {class: "tools"}, el("h2", {style: "margin:0;flex:1;min-width:140px"}, "Tasklist ", count), q, who, typ, stf, grp,
       el("button", {textContent: "Mở bảng task ›", title: "Xem các việc này trên bảng Kanban", onclick: () => { taskViewProject = pid; location.hash = "#/tasks"; }})), wrap);
-  const heads = ["Task", "Loại hình", "Project", "Trạng thái", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên", ""];
+  const heads = ["Task", "Loại hình", "Project", "Trạng thái", "Link sản phẩm", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên", ""];
 
   const patch = async (t, body) => { try { await api("PATCH", "tasks/" + t.id, body); await reload(); } catch (x) { alert(x.message); render(); } };
   function row(t, n) {
@@ -1325,12 +1325,24 @@ function taskListSection(pid) {
     let prio;
     if (edit) { prio = el("select", {class: "cellsel", "aria-label": "Độ ưu tiên", onclick: stop, onchange: () => patch(t, {priority: prio.value})}, ...Object.entries(PRIO).map(opt)); prio.value = t.priority; }
     else prio = t.priority === "high" ? tag("Cao", "amber") : t.priority === "low" ? tag("Thấp") : "Thường";
+    // link sản phẩm: admin/PM và người được giao việc dán link ngay trong ô; người khác chỉ xem
+    const canLink = edit || (me.role === "staff" && t.assignee_id === me.id && t.approval === "approved");
+    let linkCell;
+    if (canLink) {
+      const li = el("input", {type: "url", class: "cellsel", value: t.link || "", maxLength: 500, placeholder: "Dán link…", "aria-label": "Link sản phẩm", onclick: stop});
+      li.onchange = () => {
+        const v = li.value.trim();
+        if (v && !safeUrl(v)) { alert("Link phải bắt đầu bằng http:// hoặc https://"); li.value = t.link || ""; return; }
+        patch(t, {link: v});
+      };
+      linkCell = el("div", {style: "display:flex;gap:6px;align-items:center"}, li, linkChip(t.link));
+    } else linkCell = t.link ? linkChip(t.link) : el("span", {style: "color:var(--mute)", textContent: "—"});
     const detail = el("button", {class: "plus", textContent: "⤢", title: "Mở chi tiết (mô tả, bình luận, file, lịch sử)", "aria-label": "Mở chi tiết việc " + t.title, onclick: e => { stop(e); openTask(t); }});
     const del = edit ? el("button", {class: "plus danger-x", textContent: "✕", title: "Xoá việc", "aria-label": "Xoá việc " + t.title,
       onclick: async e => { stop(e); if (!confirm(`Xoá việc “${t.title}”? Không thể hoàn tác.`)) return; try { await api("DELETE", "tasks/" + t.id); await reload(); } catch (x) { alert(x.message); } }}) : "";
     return el("tr", {class: "trow"},
       el("td", {class: "sticky"}, el("div", {class: "tcell"}, chk, el("span", {class: "num", textContent: n}), titleEl)),
-      el("td", {}, typeCell), el("td", {}, el("span", {class: "chip", textContent: pname(t.project_id)})), el("td", {}, sel), el("td", {}, whoCell),
+      el("td", {}, typeCell), el("td", {}, el("span", {class: "chip", textContent: pname(t.project_id)})), el("td", {}, sel), el("td", {}, linkCell), el("td", {}, whoCell),
       el("td", {}, dateCell("start_date", "Ngày bắt đầu")), el("td", {}, dateCell("due_date", "Ngày kết thúc", overdue(t) ? "late" : "")),
       el("td", {}, prio), el("td", {class: "acts"}, detail, del));
   }
