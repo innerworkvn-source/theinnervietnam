@@ -266,7 +266,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 .dash .dsec{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 10px}.dash .dsec h2{font-size:16px;margin:0}
 .dash .cmp{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}.dash .dl{font-size:11px;padding:2px 8px;border-radius:9px;background:var(--line);color:var(--text);white-space:nowrap}.dash .dl.up{background:var(--greenbg);color:var(--green)}.dash .dl.dn{background:var(--redbg);color:var(--red)}
 .dash .hero .dl{background:rgba(255,255,255,.16);color:#fff}.dash .hero .dl.up{color:#9ef0c4}.dash .hero .dl.dn{color:#ffb59a}
-.dash .mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:10px}.dash .mg small{display:block;font-size:12px;opacity:.8}.dash .mg .pl-sub{margin-top:2px;opacity:.75}.dash .mg b{font-size:18px;font-weight:500}
+.dash .mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:10px}.dash .mg small{display:block;font-size:12px;opacity:.8}.dash .mg .pl-sub{margin-top:2px;opacity:.75}.dash .mg b{font-size:18px;font-weight:500}.dash .mg .key{background:rgba(255,255,255,.18);border:2px solid #9ef0c4;border-radius:16px;padding:12px 14px;box-shadow:0 4px 18px rgba(0,0,0,.22)}.dash .mg .key small{opacity:1;font-weight:600}.dash .mg .key b{font-size:30px;font-weight:700}.dash .mg .key .pl-sub{opacity:.95}
 .dash .lchart{margin-top:12px;max-width:560px}.dash .spark{margin-top:6px;max-width:150px}
 .dash .dmain{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
 @media(max-width:820px){.dash .dmain{grid-template-columns:1fr}}
@@ -985,7 +985,7 @@ async function dashboard() {
         ["Lãi vay và thuế", cur0.fin, x => x.fin, false, `Lãi vay ${short(cur0.interest)} · Thuế ${short(cur0.tax)}` + (cur0.payFin ? ` · chưa trả ${short(cur0.payFin)}` : "")],
         ["P&L gồm công nợ (dự kiến)", cur0.pl, x => x.pl, true, cur0.ip ? `Biên lợi nhuận ${Math.round(cur0.pl / cur0.ip * 100)}%` : "Chưa có doanh thu"],
         ["P&L thực tế", cur0.plCash, x => x.plCash, true, cur0.ipaid ? `Tiền mặt, không gồm công nợ · biên ${Math.round(cur0.plCash / cur0.ipaid * 100)}%` : "Chưa có thực thu"]].map(([l, cur, f, good, sub]) =>
-        el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(cur), style: cur < 0 ? "color:#ffb59a" : ""}), cmpRow(cur, r => f(D(r)), mc, good, short), sub ? el("small", {class: "pl-sub", textContent: sub}) : "")), statusEl),
+        el("div", {class: l === "P&L thực tế" ? "key" : ""}, el("small", {textContent: l}), el("b", {textContent: short(cur), style: cur < 0 ? "color:#ffb59a" : ""}), cmpRow(cur, r => f(D(r)), mc, good, short), sub ? el("small", {class: "pl-sub", textContent: sub}) : "")), statusEl),
       el("div", {class: "mg dbt"}, ...[["Công nợ phải thu", cur0.rcv, cur0.rcvLate, entries.filter(e => e.kind === "income" && finLate(e)).length, "Chưa thu từ khách"],
         ["Công nợ phải chi", cur0.payAll, cur0.payAllLate, entries.filter(e => e.kind === "expense" && finLate(e)).length, "Chưa trả nhà cung cấp, nhân sự"]].map(([l, n, late, k, hint]) =>
         el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(n)}), el("small", {class: "pl-sub", textContent: hint}),
