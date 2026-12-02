@@ -1050,7 +1050,7 @@ async function dashboard() {
   const LM = lastMonths();
   const kpi = (l, n, hot, go, cmp, tone = "gray") => el("div", {class: "c kpi t-" + (hot && n ? "orange" : tone) + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
   // Một ô duy nhất, 4 số nổi bật, ngăn cách bằng vạch
-  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], staff ? ["Đang làm", String(mineOnly(open).filter(t => t.status === "doing").length), "#/tasks"] : ["Giờ làm", hrs(hoursN(pr)), "#/performance"]]
+  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], ["Task đang làm", String(mineOnly(open).filter(t => t.status === "doing").length), "#/tasks"]]
     .map(([l, n, go]) => el("button", {type: "button", class: "b4", onclick: () => location.hash = go}, el("span", {class: "b4n", textContent: n}), el("span", {class: "b4l", textContent: l})))));
   // --- Hiện tại + pipeline: gộp một ô
   const cnt = k => projects.filter(p => (p.deal_status || "won") === k && inProj(p)), allP = projects.filter(p => inProj(p)).length;
