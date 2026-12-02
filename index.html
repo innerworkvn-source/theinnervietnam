@@ -642,7 +642,7 @@ function openTask(t, preset = {}) {
   else if (t && staff) note = `${pname(t.project_id)} · ${uname(t.assignee_id)}` + (mine ? "" : " · chỉ người được giao mới cập nhật được");
   else if (t && t.approval !== "approved") note = `Task đang chờ duyệt (đề xuất bởi ${uname(t.created_by)}). Duyệt ở mục "Task chờ duyệt".`;
   formDialog({
-    title: !t ? (staff ? "Đề xuất việc" : "Tạo việc") : mine ? t.title : canEdit() ? "Sửa việc" : own ? "Việc bạn đề xuất" : "Chi tiết việc",
+    title: !t ? "Tạo việc" : mine ? t.title : canEdit() ? "Sửa việc" : own ? "Việc bạn đề xuất" : "Chi tiết việc",
     note, fields, values: t || {status: "todo", priority: "normal", assignee_id: canEdit() ? null : me.id, ...preset}, readonly,
     extra: t ? el("div", {}, t.done_review === "pending" ? el("div", {class: "rv-b"}, el("b", {textContent: "Đã báo xong, chờ duyệt kết quả"}), el("span", {textContent: t.link ? " · kiểm tra link ở dưới rồi duyệt." : ""}), canReview(t) ? el("div", {class: "row", style: "gap:8px;margin-top:8px"}, el("button", {type: "button", class: "primary", textContent: "Duyệt kết quả", onclick: async () => { if (await resultAct(t, true)) document.querySelector("dialog[open]")?.close(); }}), el("button", {type: "button", textContent: "Yêu cầu sửa", onclick: async () => { if (await resultAct(t, false)) document.querySelector("dialog[open]")?.close(); }})) : "") : t.done_review === "rejected" && t.status !== "done" && t.review_note ? el("div", {class: "rv-b red"}, el("b", {textContent: "Cần sửa lại: "}), el("span", {textContent: t.review_note})) : "", t.link ? el("div", {class: "lnkrow"}, linkChip(t.link, true)) : "",
       t.approval === "approved" && t.status !== "done" && t.assignee_id === me.id ? el("div", {class: "row", style: "margin:10px 0 0;gap:8px;flex-wrap:wrap"}, el("button", {type: "button", textContent: "Xin dời hạn", onclick: () => openExtend(t)}), el("button", {type: "button", textContent: "Cần hỗ trợ", onclick: () => openHelp(t)})) : "", taskExtras(t)) : null,
@@ -1362,7 +1362,7 @@ function taskListSection(pid) {
         const made = await api("POST", "tasks", body);
         // giữ ô nhập mở ở nhóm nơi việc vừa rơi vào, để nhập liên tục nhiều việc
         const landing = tlGroup === "assignee" ? "a" + (made.assignee_id || 0) : tlGroup === "type" ? "t" + (made.task_type || "") : tlGroup === "status" ? "s" + made.status : "all";
-        tlNote = me.role === "staff" ? "Đã gửi đề xuất, chờ duyệt." : `Đã thêm “${title}”.`; tlAdding = me.role === "staff" ? ck : pid + ":" + landing + ":add";
+        tlNote = `Đã thêm “${title}”.`; tlAdding = me.role === "staff" ? ck : pid + ":" + landing + ":add";
         await reload();
       } catch (x) { msg.style.color = "var(--red)"; msg.textContent = x.message; inp.disabled = false; inp.focus(); }
     };

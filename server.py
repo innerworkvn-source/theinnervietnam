@@ -1611,7 +1611,7 @@ class H(BaseHTTPRequestHandler):
                     self.client_rules(c, v, None, None)
                 if tbl == "tasks":
                     if role == "staff":
-                        v.update(assignee_id=None, status="todo", blocked_reason="", approval="pending")
+                        v.update(assignee_id=me["id"], status="todo", blocked_reason="", approval="approved", approved_by=me["id"])  # nhân viên tự tạo: tự duyệt, tự nhận làm
                     else:
                         v.update(approval="approved", approved_by=me["id"])
                     self.task_blocked(v, None, now)
