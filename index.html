@@ -1416,20 +1416,35 @@ async function tasksView() {
   function draw() {
     const list = tasks.filter(t => (!fp.value || String(t.project_id) === fp.value) && (!fu.value || (fu.value === "me" ? t.assignee_id === me.id : String(t.assignee_id) === fu.value)));
     const nb = list.filter(t => t.status === "blocked").length;
-    const board = el("div", {class: "board", style: only ? "grid-template-columns:1fr" : ""}, TSTATUS.filter(([s]) => !only || s === "blocked").map(([s, label]) => {
-      const items = list.filter(t => t.status === s);
+    // 5 cột: "Xong · Chờ duyệt" = nhân viên đã báo xong, chưa được duyệt; "Đã duyệt" = đã được Giám đốc/PM duyệt (hoặc do Admin/PM tự hoàn thành)
+    const COLS = [["todo", "Cần làm"], ["doing", "Đang làm"], ["blocked", "Bị nghẽn"], ["review", "Xong · Chờ duyệt"], ["approved", "Đã duyệt"]];
+    const inCol = (t, s) => s === "review" ? t.status === "done" && t.done_review === "pending" : s === "approved" ? t.status === "done" && t.done_review !== "pending" : t.status === s;
+    const dropTo = s => {
+      const t = tasks.find(x => x.id === dragging); if (!t) return;
+      if (s === "review") { if (t.status !== "done") moveTask(t.id, "done"); else if (t.done_review !== "pending") alert("Cột này chỉ chứa việc đã báo xong và đang chờ duyệt."); return; }
+      if (s === "approved") {
+        if (t.status === "done" && t.done_review === "pending") { if (canReview(t)) resultAct(t, true); else alert("Chỉ Giám đốc hoặc PM của dự án này được duyệt."); }
+        else if (t.status !== "done") { if (me.role === "staff") alert("Việc phải báo xong và được Giám đốc/PM duyệt mới vào cột Đã duyệt."); else moveTask(t.id, "done"); }
+        return;
+      }
+      moveTask(t.id, s);
+    };
+    const board = el("div", {class: "board", style: only ? "grid-template-columns:1fr" : "grid-template-columns:repeat(5,minmax(215px,1fr))"}, COLS.filter(([s]) => !only || s === "blocked").map(([s, label]) => {
+      const items = list.filter(t => inCol(t, s));
       if (s === "blocked") items.sort((a, b) => a.blocked_since - b.blocked_since);
       const col = el("section", {class: "col"}, el("h3", {}, el("span", {textContent: label}), el("span", {textContent: items.length})));
       col.dataset.s = s;
       col.ondragover = e => { e.preventDefault(); col.classList.add("over"); };
       col.ondragleave = () => col.classList.remove("over");
-      col.ondrop = e => { e.preventDefault(); col.classList.remove("over"); if (dragging) moveTask(dragging, s); };
+      col.ondrop = e => { e.preventDefault(); col.classList.remove("over"); if (dragging) dropTo(s); };
       if (!items.length) col.append(el("div", {class: "empty", textContent: "Trống"}));
       items.forEach(t => {
         const c = el("div", {class: "card" + (s === "blocked" ? " blocked" : ""), draggable: true, tabIndex: 0, onclick: () => openTask(t), onkeydown: e => { if (e.key === "Enter") openTask(t); }},
           el("div", {class: "t"}, t.title, t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t)), el("div", {class: "m", style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
           el("div", {class: "m"}, el("span", {style: "display:inline-flex;align-items:center;gap:6px"}, t.assignee_id ? avatar(uname(t.assignee_id), 20) : "", uname(t.assignee_id)), el("span", {style: overdue(t) ? "color:var(--red)" : "", textContent: t.due_date ? fdate(t.due_date) : ""})),
-          s === "blocked" ? el("div", {class: "why", textContent: "Lý do: " + t.blocked_reason}) : "");
+          s === "blocked" ? el("div", {class: "why", textContent: "Lý do: " + t.blocked_reason}) : "",
+          s === "review" ? el("div", {class: "m"}, tag("Chờ duyệt", "amber"), canReview(t) ? el("button", {type: "button", class: "primary", textContent: "Duyệt", onclick: e => { e.stopPropagation(); resultAct(t, true); }}) : "") : "",
+          s === "approved" ? el("div", {class: "m"}, tag("Đã duyệt ✓", "green")) : "");
         c.ondragstart = () => { dragging = t.id; }; c.ondragend = () => { dragging = null; };
         col.append(c);
       });
