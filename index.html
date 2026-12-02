@@ -1851,6 +1851,9 @@ let brand = {name: "Inner Agency", logo: false, ver: "0"};
 const brandMark = (size = "") => brand.logo ? el("img", {class: "logo-img " + size, src: `/api/branding/logo?v=${brand.ver}`, alt: ""}) : el("i", {class: "dot " + size, "aria-hidden": "true"});
 function applyBrand(b) {
   brand = b; document.title = b.name;
+  let fav = document.querySelector('link[rel="icon"]');
+  if (!fav) { fav = document.createElement("link"); fav.rel = "icon"; document.head.appendChild(fav); }
+  fav.removeAttribute("type"); fav.href = b.logo ? `/api/branding/logo?v=${b.ver}` : "data:,";
   const nav = $("brand"), login = $("loginBrand");
   if (nav) nav.replaceChildren(brandMark(), el("span", {textContent: b.name}), el("span", {class: "gear", "aria-hidden": "true", textContent: "⚙"}));
   if (login) login.replaceChildren(brandMark(), el("span", {textContent: b.name}));
