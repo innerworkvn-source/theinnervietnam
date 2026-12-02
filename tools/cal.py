@@ -4,6 +4,7 @@
   python3 tools/cal.py list [--from 2026-12-02] [--to 2026-12-31]
   python3 tools/cal.py add "Họp khách ABC" "2026-12-02 10:00" [--end "2026-12-02 11:00"] [--note "..."] [--remind 30]
   python3 tools/cal.py edit ID [--title ...] [--start "YYYY-MM-DD HH:MM"] [--end ...] [--note ...] [--remind N]
+  python3 tools/cal.py done ID [--undo]     đánh dấu đã hoàn thành (hoặc mở lại)
   python3 tools/cal.py delete ID
 
 Khoá lấy từ biến môi trường CALENDAR_API_KEY hoặc file .calendar-key cạnh thư mục tools (không đưa lên git).
@@ -19,6 +20,7 @@ p = sub.add_parser("add"); p.add_argument("title"); p.add_argument("start"); p.a
 p.add_argument("--note", default=""); p.add_argument("--remind", type=int, default=30)
 p = sub.add_parser("edit"); p.add_argument("id", type=int); p.add_argument("--title"); p.add_argument("--start"); p.add_argument("--end")
 p.add_argument("--note"); p.add_argument("--remind", type=int)
+p = sub.add_parser("done"); p.add_argument("id", type=int); p.add_argument("--undo", action="store_true")
 p = sub.add_parser("delete"); p.add_argument("id", type=int)
 a = ap.parse_args()
 
@@ -49,7 +51,7 @@ if a.cmd == "list":
     q = urllib.parse.urlencode({k: v for k, v in (("from", a.frm), ("to", a.to)) if v})
     rows = call("GET", base + ("?" + q if q else ""))
     for r in rows:
-        print(f"#{r['id']} {r['start_at']}" + (f" → {r['end_at']}" if r["end_at"] else "") + f" {r['title']} (nhắc trước {r['remind_min']} phút)")
+        print(("✓ " if r.get("done") else "") + f"#{r['id']} {r['start_at']}" + (f" → {r['end_at']}" if r["end_at"] else "") + f" {r['title']} (nhắc trước {r['remind_min']} phút)")
     if not rows:
         print("Không có sự kiện.")
 elif a.cmd == "add":
@@ -60,6 +62,9 @@ elif a.cmd == "edit":
                               ("note", a.note), ("remind_min", a.remind)) if v is not None}
     r = call("PATCH", f"{base}/{a.id}", body)
     print(f"Đã sửa: #{r['id']} {r['start_at']} {r['title']} (nhắc trước {r['remind_min']} phút)")
+elif a.cmd == "done":
+    r = call("PATCH", f"{base}/{a.id}", {"done": 0 if a.undo else 1})
+    print(("Đã mở lại: #" if a.undo else "Đã hoàn thành: #") + f"{r['id']} {r['title']}")
 else:
     r = call("DELETE", f"{base}/{a.id}")
     print(f"Đã xoá: #{r['deleted']} {r['title']}")

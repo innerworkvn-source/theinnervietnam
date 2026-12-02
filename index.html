@@ -205,6 +205,9 @@ th{color:var(--mute);font-weight:500;font-size:12px}
 tr:last-child td{border-bottom:0}
 tr.click{cursor:pointer}tr.click:hover{background:rgba(120,150,190,.10)}
 td.num,th.num{text-align:right}
+.evdone{flex:none;align-self:center;padding:5px 12px;border-radius:99px;font-size:12px;border:1px solid var(--line);background:var(--solid);cursor:pointer;white-space:nowrap}
+.evdone.on{background:var(--greenbg);color:var(--green);border-color:transparent}
+.calp .evd .tt,.calp .evd .cal-t{text-decoration:line-through}.calp .cal-r.evd{opacity:.65}.calp .cal-i.evd{opacity:.55;text-decoration:line-through}
 .tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:var(--chip);color:var(--mute)}
 .tag.red{background:var(--redbg);color:var(--red)}.tag.green{background:var(--greenbg);color:var(--green)}
 .tag.amber{background:var(--amberbg);color:var(--amber)}.tag.blue{background:var(--accbg);color:var(--accent)}
@@ -1005,8 +1008,8 @@ async function dashboard() {
   if (agenda) { const dnow = new Date(td + "T00:00:00");
     v.append(el("div", {class: "calp agenda"}, el("div", {class: "c cal-d"}, el("div", {class: "cal-dh"}, el("div", {}, el("small", {textContent: "Hôm nay"}), el("h3", {textContent: `${FULL_WD[dnow.getDay()]}, ${pad2(dnow.getDate())}/${pad2(dnow.getMonth() + 1)}/${dnow.getFullYear()}`})),
       el("div", {class: "row"}, el("a", {class: "pillbtn", href: "#/calendar"}, "Xem lịch", el("span", {"aria-hidden": "true", textContent: "→"})), el("button", {class: "primary", type: "button", textContent: "+ Thêm sự kiện", onclick: () => openEvent(null, td)}))),
-      ...(agenda.length ? agenda.map(e => el("div", {class: "cal-r k-ev", role: "button", tabindex: "0", onclick: () => openEvent(e, td), onkeydown: k => { if (k.key === "Enter") openEvent(e, td); }}, el("span", {class: "cal-t", textContent: e.start_at.slice(11, 16)}),
-        el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: e.title}), e.remind_min ? el("small", {textContent: "Nhắc trước " + e.remind_min + " phút"}) : ""))) : [el("div", {class: "empty", textContent: "Ngày này chưa có sự kiện. Bấm “+ Thêm sự kiện” để tạo."})]))));
+      ...(agenda.length ? agenda.map(e => el("div", {class: "cal-r k-ev" + (e.done ? " evd" : ""), role: "button", tabindex: "0", onclick: () => openEvent(e, td), onkeydown: k => { if (k.key === "Enter") openEvent(e, td); }}, el("span", {class: "cal-t", textContent: e.start_at.slice(11, 16)}),
+        el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: e.title}), e.remind_min && !e.done ? el("small", {textContent: "Nhắc trước " + e.remind_min + " phút"}) : ""), doneBtn(e))) : [el("div", {class: "empty", textContent: "Ngày này chưa có sự kiện. Bấm “+ Thêm sự kiện” để tạo."})]))));
   }
   v.append(hero);
   // --- Nhân viên: "Việc của tôi" có nút đổi trạng thái nhanh
@@ -1781,6 +1784,9 @@ const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getD
 const WD = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 let weekStart = null, tgLink = null;
 
+const toggleEventDone = async (e, btn) => { btn.disabled = true; try { await api("PATCH", "events/" + e.id, {done: e.done ? 0 : 1, _ver: e.updated_at}); render(); } catch (x) { btn.disabled = false; alert(x.message); } };
+const doneBtn = e => el("button", {type: "button", class: "evdone" + (e.done ? " on" : ""), textContent: e.done ? "✓ Đã hoàn thành" : "Hoàn thành", title: e.done ? "Bấm để mở lại sự kiện" : "Đánh dấu đã hoàn thành",
+  onclick: ev => { ev.stopPropagation(); toggleEventDone(e, ev.currentTarget); }, onkeydown: ev => ev.stopPropagation()});
 function openEvent(e, dayStr) {
   formDialog({title: e ? "Sửa sự kiện" : "Thêm sự kiện", values: e || {start_at: dayStr + "T09:00", end_at: "", remind_min: 15}, fields: [
     {k: "title", label: "Tiêu đề", req: true, max: 200},
@@ -1800,10 +1806,10 @@ async function calendarView() {
   // Lịch riêng của Giám đốc: chỉ có sự kiện cá nhân, không gồm task, dự án, thu chi hay khách hàng của công ty
   const items = ds => {
     const out = [];
-    events.filter(e => e.start_at.slice(0, 10) === ds).sort((x, y) => x.start_at < y.start_at ? -1 : 1).forEach(e => out.push({k: "ev", time: e.start_at.slice(11, 16), t: e.title, sub: e.remind_min ? "Nhắc trước " + e.remind_min + " phút" : "", go: () => openEvent(e, ds)}));
+    events.filter(e => e.start_at.slice(0, 10) === ds).sort((x, y) => x.start_at < y.start_at ? -1 : 1).forEach(e => out.push({k: "ev", ev: e, done: !!e.done, time: e.start_at.slice(11, 16), t: e.title, sub: e.done ? "Đã hoàn thành" : e.remind_min ? "Nhắc trước " + e.remind_min + " phút" : "", go: () => openEvent(e, ds)}));
     return out;
   };
-  const chip = (it, full) => el("div", {class: "cal-i k-" + it.k, tabIndex: 0, title: it.t + (it.sub ? " · " + it.sub : ""), onclick: e => { e.stopPropagation(); it.go(); }, onkeydown: k => { if (k.key === "Enter") it.go(); }},
+  const chip = (it, full) => el("div", {class: "cal-i k-" + it.k + (it.done ? " evd" : ""), tabIndex: 0, title: it.t + (it.sub ? " · " + it.sub : ""), onclick: e => { e.stopPropagation(); it.go(); }, onkeydown: k => { if (k.key === "Enter") it.go(); }},
     it.time ? el("b", {textContent: it.time}) : "", el("span", {textContent: (it.time ? " " : "") + it.t}), full && it.sub ? el("small", {textContent: it.sub}) : "");
   const mode = el("div", {class: "segc", role: "group", "aria-label": "Kiểu xem lịch"}, ...[["month", "Tháng"], ["week", "Tuần"]].map(([k, l]) => el("button", {type: "button", textContent: l, class: calMode === k ? "on" : "", onclick: () => { calMode = k; render(); }})));
   let titleTxt, prev, next, grid;
@@ -1829,7 +1835,7 @@ async function calendarView() {
   // chi tiết ngày đang chọn
   const sd = new Date(calSel + "T00:00:00"), sits = items(calSel);
   const detail = el("div", {class: "c cal-d"}, el("div", {class: "cal-dh"}, el("div", {}, el("small", {textContent: calSel === todayS ? "Hôm nay" : ""}), el("h3", {textContent: `${FULL_WD[sd.getDay()]}, ${pad2(sd.getDate())}/${pad2(sd.getMonth() + 1)}/${sd.getFullYear()}`})), el("button", {class: "primary", type: "button", textContent: "+ Thêm sự kiện", onclick: () => openEvent(null, calSel)})),
-    ...(sits.length ? sits.map(it => el("div", {class: "cal-r k-" + it.k, onclick: it.go, tabIndex: 0, role: "button", onkeydown: k => { if (k.key === "Enter") it.go(); }}, el("span", {class: "cal-t", textContent: it.time || "Cả ngày"}), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: it.t}), it.sub ? el("small", {textContent: it.sub}) : ""))) : [el("div", {class: "empty", textContent: "Ngày này chưa có sự kiện. Bấm “+ Thêm sự kiện” để tạo."})]));
+    ...(sits.length ? sits.map(it => el("div", {class: "cal-r k-" + it.k + (it.done ? " evd" : ""), onclick: it.go, tabIndex: 0, role: "button", onkeydown: k => { if (k.key === "Enter") it.go(); }}, el("span", {class: "cal-t", textContent: it.time || "Cả ngày"}), el("span", {style: "flex:1;min-width:0"}, el("div", {class: "tt", textContent: it.t}), it.sub ? el("small", {textContent: it.sub}) : ""), it.ev ? doneBtn(it.ev) : "")) : [el("div", {class: "empty", textContent: "Ngày này chưa có sự kiện. Bấm “+ Thêm sự kiện” để tạo."})]));
   const legend = el("div", {class: "cal-lg"}, el("span", {}, el("i", {class: "k-ev"}), "Sự kiện cá nhân"), el("span", {style: "margin-left:auto"}, "Chỉ mình Giám đốc xem được"));
   return el("div", {class: "dash calp"}, head("Lịch cá nhân", mode, el("a", {class: "pillbtn", href: "#/today", title: "Bản tóm tắt sáng/tối và liên kết Telegram"}, "Nhắc Telegram", el("span", {"aria-hidden": "true", textContent: "→"})), el("button", {textContent: "‹", "aria-label": "Kỳ trước", onclick: prev}), el("button", {textContent: "Hôm nay", onclick: () => { calMonth = null; weekStart = null; calSel = todayS; render(); }}), el("button", {textContent: "›", "aria-label": "Kỳ sau", onclick: next}),
       el("button", {class: "primary", textContent: "+ Sự kiện", onclick: () => openEvent(null, calSel)})),

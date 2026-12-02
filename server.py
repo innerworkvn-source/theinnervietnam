@@ -134,7 +134,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS events(
           id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           title TEXT NOT NULL, start_at TEXT NOT NULL, end_at TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
-          remind_min INTEGER NOT NULL DEFAULT 0, reminded INTEGER NOT NULL DEFAULT 0,
+          remind_min INTEGER NOT NULL DEFAULT 0, reminded INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0,
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS digests(
           id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -189,6 +189,8 @@ def init_db():
                          ("title", "TEXT NOT NULL DEFAULT ''"), ("avatar", "TEXT NOT NULL DEFAULT ''")):
             if col not in have:
                 c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+        if "done" not in {r["name"] for r in c.execute("PRAGMA table_info(events)")}:
+            c.execute("ALTER TABLE events ADD COLUMN done INTEGER NOT NULL DEFAULT 0")  # 1 = đã hoàn thành
         ensure_director(c)
         have = {r["name"] for r in c.execute("PRAGMA table_info(finance)")}
         for col, ddl in (("source", "TEXT NOT NULL DEFAULT 'manual'"), ("due_date", "TEXT NOT NULL DEFAULT ''"),
@@ -275,7 +277,7 @@ T = {
         "hours": num(True), "note": txt(300)}},
     "events": {"w": ("admin",), "r": ("admin",), "order": "start_at", "f": {
         "title": txt(200, True), "start_at": ("dtm", None, True, ""), "end_at": ("dtm", None, False, ""),
-        "note": txt(1000), "remind_min": num()}},
+        "note": txt(1000), "remind_min": num(), "done": num()}},
     "finance": {"w": ("admin",), "order": "entry_date DESC, id DESC", "f": {
         "project_id": fk("projects"), "kind": enum(("income", "expense")), "category": txt(80),
         "amount": num(True), "entry_date": dt(), "status": enum(("planned", "paid")), "note": txt(300),
@@ -753,7 +755,7 @@ def tick(now=None):
             else:
                 c.execute("UPDATE digests SET status='failed',last_attempt=?,attempts=attempts+1,last_error=? WHERE id=?",
                           (time.time(), err, row["id"]))
-        for e in c.execute("SELECT * FROM events WHERE owner_id=? AND remind_min>0 AND reminded=0", (uid,)).fetchall():
+        for e in c.execute("SELECT * FROM events WHERE owner_id=? AND remind_min>0 AND reminded=0 AND done=0", (uid,)).fetchall():
             start = datetime.fromisoformat(e["start_at"])
             if now < start - timedelta(minutes=e["remind_min"]):
                 continue
@@ -1196,7 +1198,7 @@ class H(BaseHTTPRequestHandler):
             v["owner_id"] = dr["id"]
             v["created_at"] = v["updated_at"] = time.time()
             cur = c.execute(f"INSERT INTO events({','.join(v)}) VALUES({','.join('?' * len(v))})", tuple(v.values()))
-            r = c.execute("SELECT id,title,start_at,end_at,note,remind_min FROM events WHERE id=?", (cur.lastrowid,)).fetchone()
+            r = c.execute("SELECT id,title,start_at,end_at,note,remind_min,done FROM events WHERE id=?", (cur.lastrowid,)).fetchone()
         return self.send_json(dict(r), 201)
 
     def ext_list_events(self):
@@ -1209,7 +1211,7 @@ class H(BaseHTTPRequestHandler):
             dr = director_row(c)
             if not dr:
                 raise Err(409, "Chưa có Giám đốc đang hoạt động")
-            rows = c.execute("SELECT id,title,start_at,end_at,note,remind_min FROM events WHERE owner_id=? AND substr(start_at,1,10)>=? "
+            rows = c.execute("SELECT id,title,start_at,end_at,note,remind_min,done FROM events WHERE owner_id=? AND substr(start_at,1,10)>=? "
                              "AND substr(start_at,1,10)<=? ORDER BY start_at LIMIT 50", (dr["id"], frm, to)).fetchall()
         return self.send_json([dict(r) for r in rows])
 
@@ -1232,7 +1234,7 @@ class H(BaseHTTPRequestHandler):
             self.event_rules(v, dict(r))
             v["updated_at"] = time.time()
             c.execute(f"UPDATE events SET {','.join(k + '=?' for k in v)} WHERE id=?", (*v.values(), eid))
-            n = c.execute("SELECT id,title,start_at,end_at,note,remind_min FROM events WHERE id=?", (eid,)).fetchone()
+            n = c.execute("SELECT id,title,start_at,end_at,note,remind_min,done FROM events WHERE id=?", (eid,)).fetchone()
         return self.send_json(dict(n))
 
     def my_avatar(self, me, method):
@@ -2444,6 +2446,8 @@ class H(BaseHTTPRequestHandler):
         if rm != int(rm) or not 0 <= rm <= 10080:
             raise Err(400, "Số phút nhắc phải từ 0 đến 10080")
         v["remind_min"] = int(rm)
+        if "done" in v:
+            v["done"] = 1 if v["done"] else 0
         if old is None or "start_at" in v or "remind_min" in v:
             v["reminded"] = 0
 

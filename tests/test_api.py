@@ -193,6 +193,7 @@ def run(B, env, tmp):
     ed = extx("PATCH", f"ext/events/{e1[1]['id']}", {"start_at": "2026-12-02T11:30"})
     check("sửa giờ sự kiện bằng khoá lịch, đặt lại nhắc", ed[0] == 200 and ed[1]["start_at"] == "2026-12-02T11:30" and ed[1]["title"] == "Họp khách ABC")
     check("sửa sai (giờ kết thúc trước giờ bắt đầu) bị từ chối", extx("PATCH", f"ext/events/{e1[1]['id']}", {"end_at": "2026-12-02T09:00"})[0] == 400)
+    check("khoá lịch đánh dấu hoàn thành", extx("PATCH", f"ext/events/{e1[1]['id']}", {"done": 1})[1].get("done") == 1)
     check("xoá sự kiện bằng khoá lịch", extx("DELETE", f"ext/events/{e1[1]['id']}")[0] == 200 and not any(x["id"] == e1[1]["id"] for x in adm("GET", "events")[1]))
     check("xoá sự kiện không tồn tại báo 404", extx("DELETE", "ext/events/99999")[0] == 404)
     check("sai khoá nhiều lần bị giới hạn (429)", [ext({"title": "X", "start_at": "2026-12-02T10:00"}, key="sai-khoa-" + str(i))[0] for i in range(9)][-1] == 429)
@@ -206,6 +207,15 @@ def run(B, env, tmp):
     _, tb, _ = adm("POST", "tasks", {"project_id": p0["id"], "title": "Việc nghẽn mới", "status": "blocked", "blocked_reason": "Chờ brief"})
     brief = adm("GET", f"director/brief?kind=morning&day={iso(today)}")[1]
     check("bản nhắc sáng có lịch hôm nay và task nghẽn", any("09:00 Họp" in i for s in brief["sections"] for i in s["items"]) and any("Chờ brief" in i for s in brief["sections"] for i in s["items"]))
+
+    print("Sự kiện: đánh dấu hoàn thành")
+    ev = adm("POST", "events", {"title": "Họp xong", "start_at": iso(today) + "T10:00", "remind_min": 15})[1]
+    check("sự kiện mới chưa hoàn thành", ev.get("done") == 0)
+    ev2 = adm("PATCH", f"events/{ev['id']}", {"done": 1, "_ver": ev["updated_at"]})
+    check("đánh dấu hoàn thành", ev2[0] == 200 and ev2[1]["done"] == 1 and any(x["id"] == ev["id"] and x["done"] == 1 for x in adm("GET", "events")[1]))
+    check("mở lại sự kiện", adm("PATCH", f"events/{ev['id']}", {"done": 0, "_ver": ev2[1]["updated_at"]})[1]["done"] == 0)
+    check("nhân viên không đánh dấu được sự kiện", st("PATCH", f"events/{ev['id']}", {"done": 1})[0] == 403)
+    adm("DELETE", f"events/{ev['id']}")
 
     print("Thông báo đẩy trên thiết bị (Web Push)")
     import base64, threading
