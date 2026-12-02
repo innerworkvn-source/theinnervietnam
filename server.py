@@ -1331,6 +1331,9 @@ class H(BaseHTTPRequestHandler):
                             break
                 if diff:
                     self.log(c, me, "finance", pid, "schedule", new["name"], {"project_id": pid, "reason": "Đổi giá trị hợp đồng", "from": total, "to": budget})
+        if won and old is not None and old["end_date"] != new["end_date"]:  # đổi hạn dự án: các đợt thu chưa thu đang theo hạn cũ thì theo hạn mới
+            c.execute("UPDATE finance SET due_date=?,updated_at=? WHERE project_id=? AND source='contract' AND status='planned' AND due_date=?",
+                      (new["end_date"], time.time(), pid, old["end_date"]))
         was_done = old is not None and old["status"] == "done"
         if new["status"] == "done" and not was_done:
             self.snapshot(c, me, new)

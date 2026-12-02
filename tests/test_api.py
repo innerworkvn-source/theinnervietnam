@@ -134,6 +134,11 @@ def run(B, env, tmp):
     check("tăng hợp đồng: tổng đợt khớp 120 triệu", sum(r["amount"] for r in rows(p1["id"])) == 120_000_000)
     pm("PATCH", f"projects/{p1['id']}", {"budget": 90_000_000})
     check("giảm hợp đồng: tổng đợt khớp 90 triệu", sum(r["amount"] for r in rows(p1["id"])) == 90_000_000)
+    pm("PATCH", f"projects/{p1['id']}", {"end_date": iso(today + timedelta(days=20))})
+    pm("PATCH", f"projects/{p1['id']}", {"end_date": iso(today + timedelta(days=50))})
+    check("đổi hạn dự án: đợt chưa thu theo hạn cũ đổi theo hạn mới, đợt đã thu giữ nguyên",
+          [r["due_date"] for r in rows(p1["id"]) if r["status"] == "planned" and r["category"] == "Đợt 2"] == [iso(today + timedelta(days=50))]
+          and [r["due_date"] for r in rows(p1["id"]) if r["status"] == "paid"] == [iso(today - timedelta(days=3))])
     check("giờ làm sai (30 giờ) bị từ chối", st("POST", "timesheets", {"project_id": p1["id"], "work_date": iso(today), "hours": 30})[0] == 400)
     st("POST", "timesheets", {"project_id": p1["id"], "work_date": iso(today), "hours": 10})
     mfirst, mlast = today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
