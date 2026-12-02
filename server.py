@@ -198,6 +198,7 @@ def init_db():
                          ("checklist", "TEXT NOT NULL DEFAULT '[]'")):
             if col not in have:
                 c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {ddl}")
+        c.execute("UPDATE tasks SET status='doing' WHERE status='todo'")  # đã bỏ trạng thái "Cần làm"
         pcols = {r["name"] for r in c.execute("PRAGMA table_info(projects)")}
         for col, ddl in (("duration_type", "TEXT NOT NULL DEFAULT ''"), ("deal_status", "TEXT NOT NULL DEFAULT 'won'"),
                          ("scope", "TEXT NOT NULL DEFAULT ''"), ("scope_types", "TEXT NOT NULL DEFAULT ''")):
@@ -1611,7 +1612,7 @@ class H(BaseHTTPRequestHandler):
                     self.client_rules(c, v, None, None)
                 if tbl == "tasks":
                     if role == "staff":
-                        v.update(assignee_id=me["id"], status="todo", blocked_reason="", approval="approved", approved_by=me["id"])  # nhân viên tự tạo: tự duyệt, tự nhận làm
+                        v.update(assignee_id=me["id"], status="doing", blocked_reason="", approval="approved", approved_by=me["id"])  # nhân viên tự tạo: tự duyệt, tự nhận làm
                     else:
                         v.update(approval="approved", approved_by=me["id"])
                     self.task_blocked(v, None, now)
@@ -2302,7 +2303,9 @@ class H(BaseHTTPRequestHandler):
 
     @staticmethod
     def task_blocked(v, old, now):
-        status = v.get("status", old["status"] if old else "todo")
+        if v.get("status") == "todo" or (not old and "status" not in v):  # đã bỏ trạng thái "Cần làm": việc mới/được đặt "todo" thì là "Đang làm"
+            v["status"] = "doing"
+        status = v.get("status", old["status"] if old else "doing")
         reason = v.get("blocked_reason", old["blocked_reason"] if old else "")
         m = {**(dict(old) if old else {}), **v}
         if m.get("start_date") and m.get("due_date") and m["start_date"] > m["due_date"]:

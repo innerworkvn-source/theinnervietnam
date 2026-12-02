@@ -97,7 +97,9 @@ def run(B, env, tmp):
     check("nhân viên chỉ đổi được trạng thái task của mình", st("PATCH", f"tasks/{t['id']}", {"status": "doing", "title": "hack"})[1]["title"] == "Thiết kế")
     check("nhân viên không xoá được task", st("DELETE", f"tasks/{t['id']}")[0] == 403)
     _, prop, _ = st("POST", "tasks", {"project_id": p1["id"], "title": "Đề xuất", "assignee_id": 5, "status": "doing"})
-    check("task nhân viên tạo: tự duyệt, tự nhận làm, bỏ qua assignee/status gửi lên", prop["approval"] == "approved" and prop["assignee_id"] == st("GET", "me")[1]["user"]["id"] and prop["status"] == "todo")
+    check("task nhân viên tạo: tự duyệt, tự nhận làm, bỏ qua assignee/status gửi lên", prop["approval"] == "approved" and prop["assignee_id"] == st("GET", "me")[1]["user"]["id"] and prop["status"] == "doing")
+    check("đã bỏ trạng thái Cần làm: tạo task không chọn hoặc chọn todo đều thành Đang làm",
+          pm("POST", "tasks", {"project_id": p1["id"], "title": "Không chọn"})[1]["status"] == "doing" and pm("POST", "tasks", {"project_id": p1["id"], "title": "Chọn todo", "status": "todo"})[1]["status"] == "doing")
     check("task nhân viên tự tạo hiện ngay cho Admin/PM", any(x["id"] == prop["id"] for x in pm("GET", "tasks")[1]))
     check("task đã tự duyệt: không cần/không duyệt lại được", pm("POST", f"tasks/{prop['id']}/approve", {})[0] in (400, 409))
     check("nhân viên tự sửa được trạng thái task của mình", st("PATCH", f"tasks/{prop['id']}", {"status": "doing", "_ver": prop["updated_at"]})[1]["status"] == "doing")
