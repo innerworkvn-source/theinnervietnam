@@ -26,6 +26,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 MAX_USERS = int(os.environ.get("MAX_USERS", "12"))
 SESSION_DAYS = 14
 CAL_KEY = os.environ.get("CALENDAR_API_KEY", "")  # khoá chỉ có quyền thêm lịch cho Giám đốc (tắt nếu ngắn hơn 24 ký tự)
+REPORT_KEY = os.environ.get("REPORT_API_KEY", "")  # khoá chỉ ĐỌC số liệu tổng hợp để làm báo cáo (tắt nếu ngắn hơn 24 ký tự)
 COOKIE_SECURE = bool(os.environ.get("COOKIE_SECURE"))  # đặt khi chạy sau HTTPS
 TRUST_PROXY = bool(os.environ.get("TRUST_PROXY"))      # tin X-Forwarded-For khi đứng sau reverse proxy
 FAILS = {}  # giới hạn đăng nhập sai: khoá -> danh sách thời điểm
@@ -1033,6 +1034,8 @@ class H(BaseHTTPRequestHandler):
         if p == ["branding", "favicon"] and method == "GET":
             return self.send_logo("brand_favicon")
 
+        if p == ["ext", "report"] and method == "GET":
+            return self.ext_report()
         if p == ["ext", "events"] and method in ("POST", "GET"):
             return self.ext_add_event() if method == "POST" else self.ext_list_events()
         if len(p) == 3 and p[:2] == ["ext", "events"] and p[2].isdigit() and method in ("PATCH", "DELETE"):
@@ -1184,6 +1187,55 @@ class H(BaseHTTPRequestHandler):
         if not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), CAL_KEY.encode())):
             self.throttle_fail(tk)
             raise Err(401, "Khoá không đúng")
+
+    def ext_report(self):
+        """Số liệu tổng hợp chỉ đọc cho báo cáo công ty. Dùng khoá riêng REPORT_API_KEY; không trả email, điện thoại, lương, ghi chú."""
+        if len(REPORT_KEY) < 24:
+            raise Err(404, "Không tìm thấy")
+        tk = ("reportkey", self.client_ip())
+        self.throttle_check(tk, limit=8)
+        auth = self.headers.get("Authorization", "")
+        if not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), REPORT_KEY.encode())):
+            self.throttle_fail(tk)
+            raise Err(401, "Khoá không đúng")
+        today = vn_now().date().isoformat()
+        month = today[:7]
+        soon = (date.fromisoformat(today) + timedelta(days=3)).isoformat()
+        with db() as c:
+            def q(sql, *a):
+                return [dict(r) for r in c.execute(sql, a)]
+
+            def one(sql, *a):
+                return c.execute(sql, a).fetchone()[0] or 0
+            live = "t.approval='approved' AND t.status!='done'"
+            tb = ("SELECT t.title,t.due_date,t.status,p.name project,u.name assignee,t.blocked_reason "
+                  "FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id WHERE ")
+            fin = lambda kind, st, extra="", *a: one(f"SELECT SUM(amount) FROM finance WHERE kind=? AND status=? {extra}", kind, st, *a)
+            data = {
+                "as_of": today,
+                "team": {"active_members": one("SELECT COUNT(*) FROM users WHERE active=1")},
+                "projects": {"by_status": {r["status"]: r["n"] for r in q("SELECT status,COUNT(*) n FROM projects GROUP BY status")},
+                            "active": q("SELECT p.name,p.end_date,p.budget,(SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.approval='approved') tasks, "
+                                        "(SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.approval='approved' AND t.status='done') done, "
+                                        "(SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND " + live + " AND t.due_date!='' AND t.due_date<?) overdue "
+                                        "FROM projects p WHERE p.status='active' ORDER BY p.name", today)},
+                "tasks": {"by_status": {r["status"]: r["n"] for r in q("SELECT status,COUNT(*) n FROM tasks t WHERE t.approval='approved' GROUP BY status")},
+                          "pending_approval": one("SELECT COUNT(*) FROM tasks WHERE approval='pending'"),
+                          "overdue": q(tb + live + " AND t.due_date!='' AND t.due_date<? ORDER BY t.due_date LIMIT 30", today),
+                          "blocked": q(tb + live + " AND t.status='blocked' ORDER BY t.blocked_since LIMIT 30"),
+                          "due_soon": q(tb + live + " AND t.due_date>=? AND t.due_date<=? ORDER BY t.due_date LIMIT 30", today, soon),
+                          "completed_this_month": one("SELECT COUNT(*) FROM tasks WHERE status='done' AND completed_at>=?",
+                                                       datetime.fromisoformat(month + "-01").replace(tzinfo=VN).timestamp())},
+                "hours_this_month": one("SELECT SUM(hours) FROM timesheets WHERE substr(work_date,1,7)=?", month),
+                "clients": {"by_stage": {r["stage"]: {"count": r["n"], "expected_value": r["v"] or 0}
+                                         for r in q("SELECT stage,COUNT(*) n,SUM(expected_value) v FROM clients GROUP BY stage")},
+                            "follow_up_due": q("SELECT name,stage,next_contact FROM clients WHERE stage IN ('prospect','negotiating') AND next_contact!='' AND next_contact<=? ORDER BY next_contact LIMIT 20", today)},
+                "finance": {"income_paid_total": fin("income", "paid"), "income_paid_this_month": fin("income", "paid", "AND substr(entry_date,1,7)=?", month),
+                            "receivable": fin("income", "planned"), "receivable_overdue": fin("income", "planned", "AND due_date!='' AND due_date<?", today),
+                            "expense_paid_total": fin("expense", "paid"), "expense_paid_this_month": fin("expense", "paid", "AND substr(entry_date,1,7)=?", month),
+                            "payable": fin("expense", "planned"), "payable_overdue": fin("expense", "planned", "AND due_date!='' AND due_date<?", today)},
+            }
+        return self.send_json(data)
 
     def ext_add_event(self):
         """Thêm sự kiện vào lịch Giám đốc bằng khoá riêng (không phải đăng nhập)."""
@@ -1587,8 +1639,9 @@ class H(BaseHTTPRequestHandler):
         """Khoảng thời gian tính chi phí nhân sự khi chọn "Tất cả": từ dữ liệu sớm nhất đến hôm nay (tối đa 36 tháng)."""
         today = vn_now().date()
         cand = [today]
+        tz = f"'{VN.utcoffset(None).total_seconds() / 3600:+g} hours'"  # đổi mốc thời gian sang ngày theo giờ Việt Nam, không phải ngày UTC
         for q in ("SELECT MIN(entry_date) d FROM finance WHERE entry_date!=''", "SELECT MIN(work_date) d FROM timesheets",
-                  "SELECT date(MIN(created_at),'unixepoch') d FROM tasks", "SELECT date(MIN(created_at),'unixepoch') d FROM projects"):
+                  f"SELECT date(MIN(created_at),'unixepoch',{tz}) d FROM tasks", f"SELECT date(MIN(created_at),'unixepoch',{tz}) d FROM projects"):
             d = c.execute(q).fetchone()["d"]
             if d:
                 try:

@@ -44,7 +44,7 @@ def main():
         s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
     tmp = tempfile.TemporaryDirectory()
     env = dict(os.environ, DB_PATH=tmp.name + "/t.db", UPLOAD_DIR=tmp.name + "/up", TEAM_CODE="c0de", PORT=str(port),
-               NO_SCHEDULER="1", PUSH_ALLOW_HTTP="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="", CALENDAR_API_KEY="khoa-thu-nghiem-lich-0123456789")
+               NO_SCHEDULER="1", PUSH_ALLOW_HTTP="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="", CALENDAR_API_KEY="khoa-thu-nghiem-lich-0123456789", REPORT_API_KEY="khoa-bao-cao-thu-nghiem-0123456789")
     proc = subprocess.Popen([sys.executable, "server.py"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.2)
     B = f"http://127.0.0.1:{port}/api/"
@@ -207,6 +207,20 @@ def run(B, env, tmp):
     _, tb, _ = adm("POST", "tasks", {"project_id": p0["id"], "title": "Việc nghẽn mới", "status": "blocked", "blocked_reason": "Chờ brief"})
     brief = adm("GET", f"director/brief?kind=morning&day={iso(today)}")[1]
     check("bản nhắc sáng có lịch hôm nay và task nghẽn", any("09:00 Họp" in i for s in brief["sections"] for i in s["items"]) and any("Chờ brief" in i for s in brief["sections"] for i in s["items"]))
+
+    print("Khoá báo cáo (chỉ đọc)")
+    def rep(path="ext/report", key="khoa-bao-cao-thu-nghiem-0123456789", method="GET"):
+        rq = urllib.request.Request(B + path, method=method, data=b"{}" if method != "GET" else None, headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    rp = rep()
+    check("khoá báo cáo trả số liệu tổng hợp", rp[0] == 200 and {"projects", "tasks", "finance", "clients"} <= set(rp[1]) and rp[1]["tasks"]["overdue"] is not None)
+    check("báo cáo không chứa email, điện thoại hay lương", not any(w in json.dumps(rp[1]) for w in ("@x.vn", "monthly_cost", "password")))
+    check("khoá báo cáo chỉ đọc (POST bị từ chối)", rep(method="POST")[0] in (404, 405, 401, 403))
+    check("khoá lịch không mở được báo cáo", rep(key="khoa-thu-nghiem-lich-0123456789")[0] == 401 and rep(key=None)[0] == 401)
+    check("khoá báo cáo không sửa được lịch", extx("GET", "ext/events", key="khoa-bao-cao-thu-nghiem-0123456789")[0] in (401, 429))
 
     print("Sự kiện: đánh dấu hoàn thành")
     ev = adm("POST", "events", {"title": "Họp xong", "start_at": iso(today) + "T10:00", "remind_min": 15})[1]
