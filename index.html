@@ -1048,9 +1048,11 @@ async function dashboard() {
   const projN = r => projects.filter(p => inProj(p, r)).length, doneN = r => tasks.filter(t => t.status === "done" && tsR(t.completed_at, r) && (!staff || t.assignee_id === me.id)).length;
   const hoursN = r => sheets.filter(x => inR(x.work_date, r)).reduce((a, x) => a + x.hours, 0), newN = r => mineOnly(tasks).filter(t => tsR(t.created_at, r)).length;
   const LM = lastMonths();
+  // tổng task trong kỳ (theo hạn, hoặc ngày bắt đầu, hoặc ngày tạo), hoàn thành trong số đó; hiệu suất = hoàn thành ÷ tổng task (cùng cách tính với trang Hiệu suất)
+  const tkScope = mineOnly(tasks).filter(t => inR(t.due_date || t.start_date || dayOf(t.created_at), pr)), tkDone = tkScope.filter(t => t.status === "done").length;
   const kpi = (l, n, hot, go, cmp, tone = "gray") => el("div", {class: "c kpi t-" + (hot && n ? "orange" : tone) + (hot && n ? " hot" : ""), onclick: go}, el("small", {textContent: l}), el("b", {textContent: String(n)}), cmp || "");
   // Một ô duy nhất, 4 số nổi bật, ngăn cách bằng vạch
-  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Task hoàn thành", String(doneN(pr)), "#/tasks"], ["Task mới tạo", String(newN(pr)), "#/tasks"], ["Task đang làm", String(mineOnly(open).filter(t => t.status === "doing").length), "#/tasks"]]
+  v.append(el("div", {class: "c big4 t-green"}, ...[["Dự án trong kỳ", String(projN(pr)), "#/projects"], ["Tổng số task", String(tkScope.length), "#/tasks"], ["Task hoàn thành", String(tkDone), "#/tasks"], ["% hiệu suất", tkScope.length ? Math.round(tkDone / tkScope.length * 100) + "%" : "0%", "#/performance"]]
     .map(([l, n, go]) => el("button", {type: "button", class: "b4", onclick: () => location.hash = go}, el("span", {class: "b4n", textContent: n}), el("span", {class: "b4l", textContent: l})))));
   // --- Hiện tại + pipeline: gộp một ô
   const cnt = k => projects.filter(p => (p.deal_status || "won") === k && inProj(p)), allP = projects.filter(p => inProj(p)).length;
