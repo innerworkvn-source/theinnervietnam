@@ -215,7 +215,7 @@ td.num,th.num{text-align:right}
 .col{background:var(--col);border-radius:22px;padding:12px;min-height:150px}
 .col.over{outline:2px dashed var(--orange)}
 .col h3{font-size:12px;margin:2px 4px 12px;display:flex;justify-content:space-between;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
-.col[data-s=blocked] h3{color:var(--red)}
+.col[data-s=blocked] h3{color:var(--red)}.col[data-s=approved] h3{color:var(--green)}.col[data-s=approved] .card .m.ok{color:var(--green)!important}.col[data-s=approved] .card .lnk{background:var(--greenbg);color:var(--green);border-color:transparent}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:11px 13px;margin-bottom:9px;cursor:grab;color:var(--text)}
 .card:hover{border-color:var(--orange)}
 .card.blocked{border-color:var(--red)}
@@ -1440,7 +1440,7 @@ async function tasksView() {
       if (!items.length) col.append(el("div", {class: "empty", textContent: "Trống"}));
       items.forEach(t => {
         const c = el("div", {class: "card" + (s === "blocked" ? " blocked" : ""), draggable: true, tabIndex: 0, onclick: () => openTask(t), onkeydown: e => { if (e.key === "Enter") openTask(t); }},
-          el("div", {class: "t"}, t.title, t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t)), el("div", {class: "m", style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
+          el("div", {class: "t"}, t.title, t.link ? " " : "", linkChip(t.link), clOf(t).length ? " " : "", clChip(t)), el("div", {class: "m" + (s === "approved" ? " ok" : ""), style: "color:var(--accent)"}, el("span", {textContent: pname(t.project_id)}), t.priority === "high" ? tag("Cao", "amber") : ""),
           el("div", {class: "m"}, el("span", {style: "display:inline-flex;align-items:center;gap:6px"}, t.assignee_id ? avatar(uname(t.assignee_id), 20) : "", uname(t.assignee_id)), el("span", {style: overdue(t) ? "color:var(--red)" : "", textContent: t.due_date ? fdate(t.due_date) : ""})),
           s === "blocked" ? el("div", {class: "why", textContent: "Lý do: " + t.blocked_reason}) : "",
           s === "review" ? el("div", {class: "m"}, tag("Chờ duyệt", "amber"), canReview(t) ? el("button", {type: "button", class: "primary", textContent: "Duyệt", onclick: e => { e.stopPropagation(); resultAct(t, true); }}) : "") : "",
