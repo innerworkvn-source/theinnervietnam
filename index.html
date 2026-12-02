@@ -1234,7 +1234,6 @@ async function projectDetail(id) {
     el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Scope of work"}),
       p.scope ? el("div", {class: "scope", textContent: p.scope}) : el("div", {class: "empty", textContent: canEdit() ? "Chưa có scope. Bấm Sửa để PM / Account điền rõ trước khi chia việc." : "Chưa có scope."}),
       scopeTypesOf(p.scope_types).length ? el("div", {style: "margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"}, ...scopeTypesOf(p.scope_types).map(n => tag(n, "blue"))) : ""),
-    canEdit() ? el("div", {class: "panel", style: "margin-bottom:14px"}, el("h2", {textContent: "Hợp đồng"}), cb) : "",
     p.description ? el("p", {textContent: p.description}) : "");
   if (canEdit()) contractInto(cb, id, n => contractWarn && contractWarn.classList && contractWarn.classList.toggle("hidden", n > 0));
   v.append(el("div", {class: "grid"}, stat("Tiến độ", `${done}/${ts.length} việc`), stat("Bị nghẽn", ts.filter(t => t.status === "blocked").length, ts.some(t => t.status === "blocked"))));
@@ -1260,6 +1259,7 @@ async function projectDetail(id) {
     v.append(entriesTable(entries.filter(e => e.project_id === id)), el("div", {class: "row", style: "margin-top:8px"},
       el("button", {textContent: "+ Khoản thu/chi", onclick: () => openEntry(null, {project_id: id})}), el("button", {textContent: "Chia đợt thanh toán", onclick: () => openSchedule(p, entries)})));
   }
+  if (canEdit()) v.append(el("div", {class: "panel", style: "margin-top:14px"}, el("h2", {textContent: "Hợp đồng"}), cb));  // khung Hợp đồng nằm cuối trang dự án
   return v;
 }
 
