@@ -12,7 +12,7 @@ Biến môi trường (tuỳ chọn):
 Vai trò: admin (toàn quyền + tài chính + nhân sự), pm (khách hàng, dự án, task),
 staff (xem, cập nhật task được giao, ghi giờ làm). Người đăng ký đầu tiên là admin.
 """
-import sys, contextlib, csv, hashlib, hmac, io, json, math, os, secrets, sqlite3, threading, time, unicodedata, urllib.error, urllib.request
+import sys, base64, contextlib, csv, hashlib, hmac, io, json, math, os, secrets, sqlite3, threading, time, unicodedata, urllib.error, urllib.request
 from datetime import date, datetime, timedelta, timezone, time as dtime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -141,6 +141,9 @@ def init_db():
           kind TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', content TEXT NOT NULL DEFAULT '',
           attempts INTEGER NOT NULL DEFAULT 0, last_attempt REAL, last_error TEXT NOT NULL DEFAULT '',
           sent_at REAL, created_at REAL NOT NULL, UNIQUE(user_id, kind, day));
+        CREATE TABLE IF NOT EXISTS push_subs(
+          id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS tg_links(
           code TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires REAL NOT NULL);
         CREATE INDEX IF NOT EXISTS act_entity ON activity(entity, entity_id);
@@ -409,6 +412,128 @@ def tg_send(chat_id, text):
     tg_call("sendMessage", {"chat_id": chat_id, "text": text[:3900], "disable_web_page_preview": True})
 
 
+# ---- Web Push (thông báo đẩy trên thiết bị): VAPID + mã hoá aes128gcm (RFC 8291/8292), dùng thư viện `cryptography` nếu có ----
+try:
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    PUSH_OK = True
+except ImportError:  # không có thư viện: tính năng tự tắt, Telegram vẫn chạy
+    PUSH_OK = False
+PUSH_ALLOW_HTTP = bool(os.environ.get("PUSH_ALLOW_HTTP"))  # chỉ dùng khi chạy test
+_vapid_cache = {}
+
+
+def b64u(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def b64d(s):
+    return base64.urlsafe_b64decode(str(s) + "=" * (-len(str(s)) % 4))
+
+
+def vapid_keys(c):
+    """Khoá VAPID tạo một lần, lưu trong bảng meta. Trả về (khoá riêng, khoá công khai dạng base64url)."""
+    if "k" in _vapid_cache:
+        return _vapid_cache["k"]
+    m = {r["k"]: r["v"] for r in c.execute("SELECT k,v FROM meta WHERE k IN ('vapid_priv')")}
+    if m.get("vapid_priv"):
+        key = ec.derive_private_key(int.from_bytes(b64d(m["vapid_priv"]), "big"), ec.SECP256R1())
+    else:
+        key = ec.generate_private_key(ec.SECP256R1())
+        c.execute("INSERT OR REPLACE INTO meta(k,v) VALUES('vapid_priv',?)", (b64u(key.private_numbers().private_value.to_bytes(32, "big")),))
+    pub = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    _vapid_cache["k"] = (key, b64u(pub))
+    return _vapid_cache["k"]
+
+
+def vapid_header(c, endpoint):
+    key, pub = vapid_keys(c)
+    sub = c.execute("SELECT v FROM meta WHERE k='vapid_sub'").fetchone()
+    u = urlparse(endpoint)
+    claims = {"aud": f"{u.scheme}://{u.netloc}", "exp": int(time.time()) + 12 * 3600, "sub": sub["v"] if sub else "mailto:admin@example.com"}
+    signing = b64u(json.dumps({"typ": "JWT", "alg": "ES256"}).encode()) + "." + b64u(json.dumps(claims).encode())
+    r, s = decode_dss_signature(key.sign(signing.encode(), ec.ECDSA(hashes.SHA256())))
+    return f"vapid t={signing}.{b64u(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}, k={pub}"
+
+
+def push_encrypt(payload, p256dh, auth):
+    """Mã hoá nội dung theo RFC 8291 (aes128gcm). p256dh, auth: bytes do trình duyệt cung cấp."""
+    eph = ec.generate_private_key(ec.SECP256R1())
+    eph_pub = eph.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    ua_pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), p256dh)
+    secret = eph.exchange(ec.ECDH(), ua_pub)
+    ikm = HKDF(hashes.SHA256(), 32, auth, b"WebPush: info\0" + p256dh + eph_pub).derive(secret)
+    salt = os.urandom(16)
+    cek = HKDF(hashes.SHA256(), 16, salt, b"Content-Encoding: aes128gcm\0").derive(ikm)
+    nonce = HKDF(hashes.SHA256(), 12, salt, b"Content-Encoding: nonce\0").derive(ikm)
+    body = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)
+    return salt + (4096).to_bytes(4, "big") + bytes([len(eph_pub)]) + eph_pub + body
+
+
+def push_endpoint_ok(url):
+    u = urlparse(str(url))
+    host = (u.hostname or "").lower()
+    if len(str(url)) > 600 or not host:
+        return False
+    if PUSH_ALLOW_HTTP:
+        return u.scheme in ("http", "https")
+    return u.scheme == "https" and host not in ("localhost",) and not host.replace(".", "").replace(":", "").isdigit() and "." in host
+
+
+def push_send_one(c, sub, title, body, url="/"):
+    """Gửi một thông báo tới một thiết bị. Trả về True nếu dịch vụ đẩy nhận; xoá thiết bị khi nó đã bị thu hồi (404/410)."""
+    data = push_encrypt(json.dumps({"title": title, "body": body[:300], "url": url}).encode(), b64d(sub["p256dh"]), b64d(sub["auth"]))
+    req = urllib.request.Request(sub["endpoint"], data=data, method="POST", headers={
+        "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "3600", "Urgency": "high",
+        "Authorization": vapid_header(c, sub["endpoint"])})
+    try:
+        with urllib.request.urlopen(req, timeout=10):
+            return True
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410):
+            c.execute("DELETE FROM push_subs WHERE id=?", (sub["id"],))
+        return False
+    except Exception:  # noqa
+        return False
+
+
+def push_send(c, uid, title, body, url="/"):
+    """Gửi tới mọi thiết bị đã bật của người dùng. Trả về số thiết bị nhận được."""
+    if not PUSH_OK:
+        return 0
+    subs = c.execute("SELECT * FROM push_subs WHERE user_id=?", (uid,)).fetchall()
+    c.commit()  # nhả khoá ghi trước khi gọi mạng
+    ok = sum(1 for s in subs if push_send_one(c, s, title, body, url))
+    return ok
+
+
+def push_count(c, uid):
+    return c.execute("SELECT COUNT(*) n FROM push_subs WHERE user_id=?", (uid,)).fetchone()["n"] if PUSH_OK else 0
+
+
+SW_JS = '''self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = {body: e.data ? e.data.text() : ""}; }
+  e.waitUntil(self.registration.showNotification(d.title || "Inner Agency", {body: d.body || "", data: {url: d.url || "/"}}));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true}).then(list => {
+    for (const c of list) { if ("focus" in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
+});
+'''
+MANIFEST = json.dumps({"name": "Inner Agency", "short_name": "Inner Agency", "start_url": "/", "display": "standalone",
+                       "background_color": "#f4f8f7", "theme_color": "#005a50"})
+
+
 def vn_now():
     return datetime.now(VN).replace(tzinfo=None)
 
@@ -584,7 +709,9 @@ def tick(now=None):
         if not d:
             return
         uid, chat, cfg = d["id"], d["telegram_chat_id"], get_cfg(c)
-        can_send = bool(TG_TOKEN and chat)
+        tg_ok = bool(TG_TOKEN and chat)
+        can_push = push_count(c, uid) > 0
+        can_send = tg_ok or can_push
         for kind in ("morning", "evening"):
             at = dtime.fromisoformat(cfg[kind + "_at"])
             sched = datetime.combine(now.date(), at)
@@ -607,13 +734,25 @@ def tick(now=None):
             if row["attempts"] >= 5 or time.time() - (row["last_attempt"] or 0) < RETRY_SECS:
                 continue
             c.commit()  # nhả khoá ghi trước khi gọi mạng, để thao tác của người dùng không bị treo
-            try:
-                tg_send(chat, row["content"])
+            err, sent = "", False
+            if tg_ok:
+                try:
+                    tg_send(chat, row["content"])
+                    sent = True
+                except TgError as e:
+                    err = str(e)
+            if can_push:
+                first = next((ln for ln in row["content"].splitlines() if ln.strip()), "")
+                if push_send(c, uid, "Nhắc sáng" if kind == "morning" else "Tổng kết tối", row["content"][len(first):].strip() or first, "/#/today"):
+                    sent = True
+                elif not err:
+                    err = "Không gửi được thông báo thiết bị"
+            if sent:
                 c.execute("UPDATE digests SET status='sent',sent_at=?,last_attempt=?,attempts=attempts+1,last_error='' WHERE id=?",
                           (time.time(), time.time(), row["id"]))
-            except TgError as e:
+            else:
                 c.execute("UPDATE digests SET status='failed',last_attempt=?,attempts=attempts+1,last_error=? WHERE id=?",
-                          (time.time(), str(e), row["id"]))
+                          (time.time(), err, row["id"]))
         for e in c.execute("SELECT * FROM events WHERE owner_id=? AND remind_min>0 AND reminded=0", (uid,)).fetchall():
             start = datetime.fromisoformat(e["start_at"])
             if now < start - timedelta(minutes=e["remind_min"]):
@@ -622,12 +761,18 @@ def tick(now=None):
                 c.execute("UPDATE events SET reminded=2 WHERE id=?", (e["id"],))
                 continue
             c.commit()
-            try:
-                mins = max(int((start - now).total_seconds() // 60), 0)
-                tg_send(chat, f"Sắp diễn ra ({'còn ' + str(mins) + ' phút' if mins else 'bây giờ'}): {e['start_at'][11:16]} {e['title']}")
+            mins = max(int((start - now).total_seconds() // 60), 0)
+            sent = False
+            if tg_ok:
+                try:
+                    tg_send(chat, f"Sắp diễn ra ({'còn ' + str(mins) + ' phút' if mins else 'bây giờ'}): {e['start_at'][11:16]} {e['title']}")
+                    sent = True
+                except TgError:
+                    pass
+            if can_push and push_send(c, uid, e["title"], f"Sắp diễn ra ({'còn ' + str(mins) + ' phút' if mins else 'bây giờ'}) lúc {e['start_at'][11:16]}", "/#/calendar"):
+                sent = True
+            if sent:
                 c.execute("UPDATE events SET reminded=1 WHERE id=?", (e["id"],))
-            except TgError:
-                pass
 
 
 def scheduler_loop():
@@ -782,6 +927,8 @@ class H(BaseHTTPRequestHandler):
             if method != "GET":
                 self.check_origin()
             if not path.startswith("/api/"):
+                if method == "GET" and path in ("/sw.js", "/manifest.webmanifest"):
+                    return self.static_file(path)
                 if method != "GET" or path not in ("/", ""):
                     raise Err(404, "Không tìm thấy")
                 b = (ROOT / "index.html").read_bytes()
@@ -804,6 +951,18 @@ class H(BaseHTTPRequestHandler):
             print("Lỗi:", repr(e))
             self.send_json({"error": "Lỗi máy chủ"}, 500)
         self.flush_json()
+
+    def static_file(self, path):
+        b, ct = {"/sw.js": (SW_JS, "text/javascript; charset=utf-8"),
+                 "/manifest.webmanifest": (MANIFEST, "application/manifest+json; charset=utf-8")}[path]
+        b = b.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", ct)
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-cache")
+        self.sec_headers()
+        self.end_headers()
+        self.wfile.write(b)
 
     # ---- API
     def api(self, method, p):
@@ -1283,7 +1442,44 @@ class H(BaseHTTPRequestHandler):
                 u = c.execute("SELECT telegram_chat_id FROM users WHERE id=?", (me["id"],)).fetchone()
                 rows = c.execute("SELECT kind,day,status,last_error FROM digests WHERE user_id=? ORDER BY id DESC LIMIT 14", (me["id"],)).fetchall()
                 return self.send_json({**get_cfg(c), "tg_configured": bool(TG_TOKEN), "bot": TG_USER,
-                                       "linked": bool(u["telegram_chat_id"]), "digests": [dict(r) for r in rows]})
+                                       "linked": bool(u["telegram_chat_id"]), "digests": [dict(r) for r in rows],
+                                       "push_available": PUSH_OK, "push_devices": push_count(c, me["id"])})
+            if sub == "push/key" and method == "GET":
+                if not PUSH_OK:
+                    raise Err(400, "Máy chủ chưa hỗ trợ thông báo đẩy (thiếu thư viện cryptography)")
+                return self.send_json({"public_key": vapid_keys(c)[1]})
+            if sub == "push/subscribe" and method == "POST":
+                if not PUSH_OK:
+                    raise Err(400, "Máy chủ chưa hỗ trợ thông báo đẩy (thiếu thư viện cryptography)")
+                d = self.body()
+                k = d.get("keys") if isinstance(d.get("keys"), dict) else {}
+                ep, p256, au = str(d.get("endpoint", "")), str(k.get("p256dh", "")), str(k.get("auth", ""))
+                try:
+                    ok = push_endpoint_ok(ep) and len(b64d(p256)) == 65 and 8 <= len(b64d(au)) <= 32
+                except Exception:  # noqa
+                    ok = False
+                if not ok:
+                    raise Err(400, "Thông tin đăng ký thông báo không hợp lệ")
+                if c.execute("SELECT COUNT(*) n FROM push_subs WHERE user_id=?", (me["id"],)).fetchone()["n"] >= 10:
+                    raise Err(400, "Đã đăng ký tối đa 10 thiết bị. Hãy tắt bớt thiết bị cũ.")
+                host = self.headers.get("Host", "")
+                if host and not c.execute("SELECT 1 FROM meta WHERE k='vapid_sub'").fetchone() and not host.startswith(("localhost", "127.")):
+                    c.execute("INSERT OR IGNORE INTO meta(k,v) VALUES('vapid_sub',?)", (f"https://{host.split(':')[0]}",))
+                c.execute("INSERT INTO push_subs(user_id,endpoint,p256dh,auth,created_at) VALUES(?,?,?,?,?) "
+                          "ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth",
+                          (me["id"], ep, p256, au, time.time()))
+                return self.send_json({"ok": True, "devices": push_count(c, me["id"])})
+            if sub == "push" and method == "DELETE":
+                ep = str(self.body().get("endpoint", ""))
+                c.execute("DELETE FROM push_subs WHERE user_id=? AND endpoint=?", (me["id"], ep))
+                return self.send_json({"ok": True, "devices": push_count(c, me["id"])})
+            if sub == "push/test" and method == "POST":
+                if not push_count(c, me["id"]):
+                    raise Err(400, "Chưa có thiết bị nào bật thông báo")
+                if not push_send(c, me["id"], "Inner Agency", "Thông báo trên thiết bị hoạt động bình thường.", "/#/today"):
+                    c.commit()  # giữ lại việc xoá thiết bị đã bị thu hồi dù trả lỗi
+                    raise Err(502, "Gửi thông báo thất bại. Thử tắt rồi bật lại thông báo trên thiết bị.")
+                return self.send_json({"ok": True})
             if sub == "settings" and method == "PATCH":
                 d = self.body()
                 for k in ("morning_at", "evening_at"):

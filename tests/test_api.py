@@ -44,7 +44,7 @@ def main():
         s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
     tmp = tempfile.TemporaryDirectory()
     env = dict(os.environ, DB_PATH=tmp.name + "/t.db", UPLOAD_DIR=tmp.name + "/up", TEAM_CODE="c0de", PORT=str(port),
-               NO_SCHEDULER="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="", CALENDAR_API_KEY="khoa-thu-nghiem-lich-0123456789")
+               NO_SCHEDULER="1", PUSH_ALLOW_HTTP="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="", CALENDAR_API_KEY="khoa-thu-nghiem-lich-0123456789")
     proc = subprocess.Popen([sys.executable, "server.py"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.2)
     B = f"http://127.0.0.1:{port}/api/"
@@ -206,6 +206,64 @@ def run(B, env, tmp):
     _, tb, _ = adm("POST", "tasks", {"project_id": p0["id"], "title": "Việc nghẽn mới", "status": "blocked", "blocked_reason": "Chờ brief"})
     brief = adm("GET", f"director/brief?kind=morning&day={iso(today)}")[1]
     check("bản nhắc sáng có lịch hôm nay và task nghẽn", any("09:00 Họp" in i for s in brief["sections"] for i in s["items"]) and any("Chờ brief" in i for s in brief["sections"] for i in s["items"]))
+
+    print("Thông báo đẩy trên thiết bị (Web Push)")
+    import base64, threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    b64d = lambda x: base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
+    b64e = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+    got = []
+
+    class Sink(BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append((self.path, dict(self.headers), self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(404 if self.path == "/gone" else 201); self.end_headers()
+        def log_message(self, *a): pass
+    sink = HTTPServer(("127.0.0.1", 0), Sink); threading.Thread(target=sink.serve_forever, daemon=True).start()
+    base_ep = f"http://127.0.0.1:{sink.server_port}"
+    ua = ec.generate_private_key(ec.SECP256R1()); ua_pub = ua.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    auth = os.urandom(16)
+    sub = {"endpoint": base_ep + "/send", "keys": {"p256dh": b64e(ua_pub), "auth": b64e(auth)}}
+    kr = adm("GET", "director/push/key")
+    check("khoá VAPID công khai là điểm P-256 65 byte", kr[0] == 200 and len(b64d(kr[1]["public_key"])) == 65)
+    check("khoá VAPID giữ nguyên giữa các lần gọi", adm("GET", "director/push/key")[1]["public_key"] == kr[1]["public_key"])
+    check("nhân viên không đăng ký thông báo của Giám đốc", st("POST", "director/push/subscribe", sub)[0] == 403)
+    check("đăng ký thiếu khoá bị từ chối", adm("POST", "director/push/subscribe", {"endpoint": sub["endpoint"], "keys": {"p256dh": "abc", "auth": "x"}})[0] == 400)
+    check("endpoint không phải URL bị từ chối", adm("POST", "director/push/subscribe", {**sub, "endpoint": "ftp://x/y"})[0] == 400)
+    check("gửi thử khi chưa có thiết bị báo 400", adm("POST", "director/push/test")[0] == 400)
+    check("đăng ký thiết bị", adm("POST", "director/push/subscribe", sub)[1].get("devices") == 1 and adm("GET", "director/info")[1]["push_devices"] == 1)
+    check("đăng ký lại cùng thiết bị không nhân đôi", adm("POST", "director/push/subscribe", sub)[1].get("devices") == 1)
+    check("gửi thử thành công", adm("POST", "director/push/test")[0] == 200 and len(got) == 1)
+    path, hdr, body = got[0]
+    hdr = {k.lower(): v for k, v in hdr.items()}
+    check("header Web Push đủ (aes128gcm, TTL, VAPID)", hdr.get("content-encoding") == "aes128gcm" and hdr.get("ttl") and hdr.get("authorization", "").startswith("vapid t="))
+    jwt = hdr["authorization"][len("vapid t="):].split(", k=")[0]; h64, c64, s64 = jwt.split(".")
+    pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b64d(kr[1]["public_key"]))
+    sig = b64d(s64)
+    try:
+        pub.verify(encode_dss_signature(int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big")), (h64 + "." + c64).encode(), ec.ECDSA(hashes.SHA256())); sig_ok = True
+    except Exception:
+        sig_ok = False
+    claims = json.loads(b64d(c64))
+    check("chữ ký VAPID hợp lệ, aud đúng, còn hạn", sig_ok and claims["aud"] == base_ep and claims["exp"] > time.time() and hdr["authorization"].endswith("k=" + kr[1]["public_key"]))
+    salt, rs, idlen = body[:16], int.from_bytes(body[16:20], "big"), body[20]
+    eph_pub, ct = body[21:21 + idlen], body[21 + idlen:]
+    secret = ua.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), eph_pub))
+    ikm = HKDF(hashes.SHA256(), 32, auth, b"WebPush: info\0" + ua_pub + eph_pub).derive(secret)
+    cek = HKDF(hashes.SHA256(), 16, salt, b"Content-Encoding: aes128gcm\0").derive(ikm)
+    nonce = HKDF(hashes.SHA256(), 12, salt, b"Content-Encoding: nonce\0").derive(ikm)
+    plain = AESGCM(cek).decrypt(nonce, ct, None)
+    check("thiết bị giải mã được nội dung thông báo", rs == 4096 and plain.endswith(b"\x02") and json.loads(plain[:-1])["title"] == "Inner Agency")
+    check("trang phục vụ service worker và manifest", client(B.replace("/api/", ""))("GET", "/sw.js")[0] == 200 and client(B.replace("/api/", ""))("GET", "/manifest.webmanifest")[1]["display"] == "standalone")
+    check("tắt thông báo trên thiết bị", adm("DELETE", "director/push", {"endpoint": sub["endpoint"]})[1].get("devices") == 0)
+    adm("POST", "director/push/subscribe", {**sub, "endpoint": base_ep + "/gone"})
+    check("thiết bị đã bị thu hồi (404) tự bị xoá khi gửi", adm("POST", "director/push/test")[0] == 502 and adm("GET", "director/info")[1]["push_devices"] == 0)
+    sink.shutdown()
 
     print("Bảo mật và độ bền")
     r = adm("GET", "me")
