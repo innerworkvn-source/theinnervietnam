@@ -221,6 +221,12 @@ def init_db():
         if "done_review" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN done_review TEXT NOT NULL DEFAULT ''")
             c.execute("ALTER TABLE tasks ADD COLUMN review_note TEXT NOT NULL DEFAULT ''")
+        if "due_by" not in have:  # ai đặt hạn hiện tại: nhân viên chỉ tự sửa được hạn do chính mình đặt
+            c.execute("ALTER TABLE tasks ADD COLUMN due_by INTEGER")
+            c.execute("UPDATE tasks SET due_by=created_by WHERE due_date!=''")
+            for a in c.execute("SELECT entity_id,user_id,action,detail FROM activity WHERE entity='task' AND action IN ('update','extend_approve') ORDER BY id").fetchall():
+                if a["action"] == "extend_approve" or "due_date" in json.loads(a["detail"] or "{}"):
+                    c.execute("UPDATE tasks SET due_by=? WHERE id=?", (a["user_id"], a["entity_id"]))
         if "completed_at" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN completed_at REAL")
             c.execute("UPDATE tasks SET completed_at=updated_at WHERE status='done'")
@@ -1951,6 +1957,7 @@ class H(BaseHTTPRequestHandler):
                         v.update(approval="approved", approved_by=me["id"])
                     self.task_blocked(v, None, now)
                     v["created_by"] = me["id"]
+                    v["due_by"] = me["id"] if v.get("due_date") else None
                 v["created_at"] = v["updated_at"] = now
                 cols = ",".join(v)
                 cur = c.execute(f"INSERT INTO {tbl}({cols}) VALUES({','.join('?'*len(v))})", tuple(v.values()))
@@ -1982,7 +1989,7 @@ class H(BaseHTTPRequestHandler):
                         allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date", "task_type", "link", "checklist"}, r["approval"] == "rejected"
                     elif r["assignee_id"] == me["id"] and r["approval"] == "approved":
                         allowed_keys = {"status", "blocked_reason", "link", "checklist", "task_type", "priority", "start_date"}
-                        if not r["due_date"]:  # hạn chưa có thì người làm được chọn; đã có thì đổi qua "Xin dời hạn" để được duyệt
+                        if not r["due_date"] or r["due_by"] == me["id"]:  # hạn chưa có hoặc do chính mình đặt thì sửa được; hạn người khác đặt thì phải "Xin dời hạn"
                             allowed_keys.add("due_date")
                     else:
                         raise Err(403, "Bạn chỉ cập nhật được task được giao cho mình hoặc task bạn đề xuất")
@@ -2034,6 +2041,8 @@ class H(BaseHTTPRequestHandler):
                     self.link_rule(v)
                     self.checklist_rule(v)
                     self.task_blocked(v, dict(r), now)
+                    if "due_date" in v and v["due_date"] != r["due_date"]:
+                        v["due_by"] = me["id"]
                     if v.get("status") == "done" and r["status"] != "done":
                         if role == "staff":  # nhân viên báo xong: bắt buộc có link sản phẩm, chờ Giám đốc/PM duyệt
                             if not (v.get("link", r["link"]) or "").strip():
@@ -2218,7 +2227,7 @@ class H(BaseHTTPRequestHandler):
             c.execute("UPDATE extensions SET status=?,decided_by=?,decision_note=?,decided_at=? WHERE id=?",
                       ("approved" if approve else "rejected", me["id"], note, now, eid))
             if approve:
-                c.execute("UPDATE tasks SET due_date=?,updated_at=? WHERE id=?", (e["new_date"], now, t["id"]))
+                c.execute("UPDATE tasks SET due_date=?,due_by=?,updated_at=? WHERE id=?", (e["new_date"], me["id"], now, t["id"]))
             self.log(c, me, "task", t["id"], "extend_" + ("approve" if approve else "reject"), t["title"],
                      {"from": e["old_date"], "to": e["new_date"], **({} if approve else {"reason": note})}, t["project_id"])
             nd = date.fromisoformat(e["new_date"]).strftime("%d/%m/%Y")

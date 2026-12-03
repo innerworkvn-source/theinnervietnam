@@ -416,7 +416,13 @@ def run(B, env, tmp):
     mine = adm("POST", "tasks", {"project_id": pp["id"], "title": "Giao cho nhân viên", "assignee_id": 4})[1]
     got_ = st("PATCH", f"tasks/{mine['id']}", {"task_type": "photo", "priority": "high", "start_date": "2026-06-01", "due_date": "2026-06-10", "title": "đổi tên"})[1]
     check("nhân viên chọn được loại hình, ưu tiên, bắt đầu, kết thúc của việc được giao", (got_["task_type"], got_["priority"], got_["start_date"], got_["due_date"], got_["title"]) == ("photo", "high", "2026-06-01", "2026-06-10", "Giao cho nhân viên"), got_)
-    check("hạn đã đặt thì nhân viên không tự đổi hay xoá được", st("PATCH", f"tasks/{mine['id']}", {"due_date": "2026-07-01"})[1]["due_date"] == "2026-06-10" and st("PATCH", f"tasks/{mine['id']}", {"due_date": ""})[1]["due_date"] == "2026-06-10")
+    check("hạn do chính nhân viên đặt thì tự sửa được", st("PATCH", f"tasks/{mine['id']}", {"due_date": "2026-07-01"})[1]["due_date"] == "2026-07-01")
+    adm("PATCH", f"tasks/{mine['id']}", {"due_date": "2026-07-05"})
+    check("hạn Giám đốc đã đặt thì nhân viên không tự đổi hay xoá được", st("PATCH", f"tasks/{mine['id']}", {"due_date": "2026-08-01"})[1]["due_date"] == "2026-07-05" and st("PATCH", f"tasks/{mine['id']}", {"due_date": ""})[1]["due_date"] == "2026-07-05")
+    selfmade = st("POST", "tasks", {"project_id": pp["id"], "title": "Tự tạo có hạn", "due_date": "2026-06-10"})[1]
+    check("nhân viên tự tạo task có hạn rồi sửa hạn được", st("PATCH", f"tasks/{selfmade['id']}", {"due_date": "2026-06-20"})[1]["due_date"] == "2026-06-20", selfmade)
+    check("không tự khai người đặt hạn để mở khoá", st("PATCH", f"tasks/{mine['id']}", {"due_by": 4, "due_date": "2026-08-01"})[1]["due_date"] == "2026-07-05")
+    adm("DELETE", f"tasks/{selfmade['id']}")
     adm("DELETE", f"tasks/{mine['id']}")
     check("nhân viên đề xuất task được chọn loại hình", st("POST", "tasks", {"project_id": pp["id"], "title": "Đề xuất quay phim", "task_type": "video_shoot"})[1]["task_type"] == "video_shoot")
 
