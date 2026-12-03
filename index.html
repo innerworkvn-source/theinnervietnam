@@ -1204,6 +1204,18 @@ function openProject(p, preset = {}) {
     onDelete: p && isAdmin() ? () => api("DELETE", "projects/" + p.id).then(() => { location.hash = "#/projects"; }) : null,
     note: (p ? "Đổi tổng thu sẽ tự điều chỉnh các đợt thanh toán chưa thu. " : "Dự án “Đã chốt” sẽ tự tạo khoản thu dự kiến để theo dõi. ") + (p && isAdmin() ? "Xoá dự án sẽ xoá cả task và giờ làm của dự án." : "")});
 }
+async function renewProjects(list, range) {
+  let rows = [];
+  try { rows = await api("GET", "finance"); } catch (_) { rows = null; }  // không xem được tài chính thì để trống số tiền
+  // điền sẵn: lần ký tiếp gần nhất; chưa ký tiếp lần nào thì bằng tổng thu hiện tại
+  const last = p => { const r = (rows || []).filter(x => x.project_id === p.id && String(x.category).startsWith("Ký tiếp")).sort((a, b) => b.seq - a.seq)[0]; return r ? r.amount : rows ? p.budget : ""; };
+  const picked = (v, p) => String(v.pick).split(",").includes(String(p.id));
+  formDialog({title: "Tiếp tục dự án cũ · " + range.label, values: Object.fromEntries(list.map(p => ["a" + p.id, last(p)])),
+    note: `Hạn dự án được kéo đến ${fdate(range.to)}. Số tiền ký tiếp được cộng vào tổng thu và tạo một khoản thu dự kiến mới.`,
+    fields: [{k: "pick", label: "Chọn dự án", type: "checks", req: true, opts: list.map(p => [String(p.id), `${p.name} · ${cname(p.client_id)} (hạn cũ ${fdate(p.end_date)})`])},
+      ...list.map(p => ({k: "a" + p.id, label: `Số tiền ký tiếp · ${p.name} (đ)`, type: "number", req: true, showIf: v => picked(v, p)}))],
+    onSave: v => api("POST", "projects/renew", {end_date: range.to, items: list.filter(p => picked(v, p)).map(p => ({id: p.id, amount: v["a" + p.id], _ver: p.updated_at}))})});
+}
 async function projectsView() {
   const f = el("select", {onchange: draw, "aria-label": "Lọc theo tiến độ thực hiện"}, el("option", {value: "", textContent: "Mọi tiến độ"}), ...Object.entries(PSTATUS).map(([v, l]) => el("option", {value: v, textContent: l})));
   f.value = "";
@@ -1225,6 +1237,9 @@ async function projectsView() {
         p.duration_type ? DURATION[p.duration_type] : "—", tag(DEAL[p.deal_status] || "—", DEALCOLOR[p.deal_status] || ""),
         tag(PSTATUS[p.status], PCOLOR[p.status]), progress(done, ts.length), doneIn + " task", fdate(p.end_date), ...(me.role === "staff" ? [] : [money(p.budget)]), ...(isAdmin() ? [el("button", {type: "button", class: "link", textContent: "Xoá", onclick: e => { e.stopPropagation(); deleteProject(p); }})] : [])]};
     }), me.role === "staff" ? [] : [9]));
+    // chọn theo tháng: cho ký tiếp các dự án đã chốt hết hạn trước tháng này, không phải tạo lại
+    const old = range && period.kind === "month" && canEdit() ? projects.filter(p => (p.deal_status || "won") === "won" && p.end_date && p.end_date < range.from) : [];
+    if (old.length) box.append(el("div", {class: "row", style: "margin-top:8px"}, el("button", {type: "button", textContent: "+ Tiếp tục dự án cũ", onclick: () => renewProjects(old, range)})));
   }
   draw();
   return el("div", {}, head("Dự án", periodPicker(), g, f, canEdit() && el("button", {class: "primary", textContent: "+ Dự án", onclick: () => openProject()})), box);

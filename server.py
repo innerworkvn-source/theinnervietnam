@@ -1100,6 +1100,10 @@ class H(BaseHTTPRequestHandler):
 
         if p[0] == "director":
             return self.director(me, method, p)
+        if p == ["projects", "renew"] and method == "POST":
+            if me["role"] not in ("admin", "pm"):
+                raise Err(403, "Chỉ Giám đốc và PM được tiếp tục dự án")
+            return self.renew_projects(me, self.body())
         if len(p) == 3 and p[0] == "projects" and p[1].isdigit() and p[2] == "schedule" and method == "POST":
             if me["role"] != "admin":
                 raise Err(403, "Chỉ admin được chia đợt thanh toán")
@@ -1742,6 +1746,41 @@ class H(BaseHTTPRequestHandler):
                 self._add_installment(c, me, pid, v["label"] or f"Đợt {i}", v["amount"], v["due_date"], base + i)
             self.log(c, me, "finance", pid, "schedule", pr["name"], {"project_id": pid, "reason": "Chia đợt thanh toán", "count": len(norm), "to": round(pr["budget"])})
         return self.send_json({"ok": True, "count": len(norm)})
+
+    def renew_projects(self, me, d):
+        """Ký tiếp dự án cũ: kéo hạn, cộng tiền ký tiếp vào tổng thu, thêm khoản thu dự kiến mới; khoản cũ giữ nguyên hạn."""
+        items = d.get("items")
+        if not isinstance(items, list) or not 1 <= len(items) <= 50 or not all(isinstance(i, dict) for i in items):
+            raise Err(400, "Chọn ít nhất một dự án")
+        try:
+            end = date.fromisoformat(str(d.get("end_date")))
+        except ValueError:
+            raise Err(400, "Ngày kết thúc mới không hợp lệ")
+        with db() as c:  # lỗi ở bất kỳ dự án nào thì huỷ cả lượt
+            for it in items:
+                pr = c.execute("SELECT * FROM projects WHERE id=?", (it.get("id"),)).fetchone()
+                if not pr:
+                    raise Err(404, "Không tìm thấy dự án")
+                if pr["deal_status"] != "won":
+                    raise Err(400, f"{pr['name']}: chỉ tiếp tục được dự án đã chốt")
+                if not pr["end_date"] or end.isoformat() <= pr["end_date"]:
+                    raise Err(400, f"{pr['name']}: hạn mới phải sau hạn cũ")
+                if it.get("_ver") != pr["updated_at"]:
+                    raise Err(409, f"{pr['name']}: dự án vừa được thay đổi, hãy tải lại trang")
+                amount = clean(c, {"amount": num(True)}, it, True)["amount"]
+                amount = round(amount)
+                if amount <= 0:
+                    raise Err(400, f"{pr['name']}: số tiền ký tiếp phải lớn hơn 0")
+                seq = max([r["seq"] for r in self._contract_rows(c, pr["id"])] or [0]) + 1
+                c.execute("UPDATE projects SET end_date=?,budget=budget+?,status='active',updated_at=? WHERE id=?",
+                          (end.isoformat(), amount, time.time(), pr["id"]))
+                self._add_installment(c, me, pr["id"], f"Ký tiếp {end.month}/{end.year}", amount, end.isoformat(), seq)
+                new = c.execute("SELECT * FROM projects WHERE id=?", (pr["id"],)).fetchone()
+                self.log_change(c, me, "projects", new, pr, "update")
+                if pr["status"] == "done":  # mở lại dự án: bỏ số liệu đã chốt, sẽ chốt lại khi hoàn thành
+                    c.execute("DELETE FROM project_closings WHERE project_id=?", (pr["id"],))
+                    self.log(c, me, "finance", pr["id"], "reopen", pr["name"], {"project_id": pr["id"]})
+        return self.send_json({"ok": True, "count": len(items)})
 
     def period(self):
         """Khoảng thời gian ?from=YYYY-MM-DD&to=YYYY-MM-DD (cả hai ngày đều tính); không có thì lấy mọi thời gian."""

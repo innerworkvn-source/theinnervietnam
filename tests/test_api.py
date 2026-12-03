@@ -601,6 +601,23 @@ def run(B, env, tmp):
     tq = adm("POST", "tasks", {"project_id": pj["id"], "title": "Giám đốc tự xong", "assignee_id": 4, "status": "doing"})[1]
     check("Giám đốc đánh dấu xong thì không cần duyệt", adm("PATCH", f"tasks/{tq['id']}", {"status": "done"})[1]["done_review"] == "")
 
+    print("Tiếp tục dự án cũ")
+    _, od, _ = proj(adm, name="Dự án ký tiếp", start_date="2026-01-01", end_date="2026-01-31", budget=5_000_000)
+    _, od2, _ = proj(adm, name="Dự án ký tiếp 2", start_date="2026-01-01", end_date="2026-01-31", budget=2_000_000)
+    od = adm("PATCH", f"projects/{od['id']}", {"status": "done"})[1]
+    orows = lambda: sorted((r for r in adm("GET", "finance")[1] if r["project_id"] == od["id"] and r["source"] == "contract"), key=lambda r: r["seq"])
+    cur = lambda pid: [r for r in adm("GET", "projects")[1] if r["id"] == pid][0]
+    item = lambda p, a: {"id": p["id"], "amount": a, "_ver": p["updated_at"]}
+    renew = lambda c, end, *items: c("POST", "projects/renew", {"end_date": end, "items": list(items)})[0]
+    check("nhân viên không tiếp tục được dự án", renew(st, "2026-02-28", item(od, 1000)) == 403)
+    check("hạn mới không sau hạn cũ bị từ chối", renew(adm, "2026-01-31", item(od, 1000)) == 400)
+    check("một dự án lỗi thì không dự án nào đổi", renew(adm, "2026-02-28", item(od, 1000), item(od2, 0)) == 400 and cur(od["id"])["budget"] == 5_000_000 and len(orows()) == 1)
+    check("tiếp tục dự án cũ được", renew(adm, "2026-02-28", item(od, 3_000_000)) == 200)
+    n = cur(od["id"])
+    check("kéo hạn, cộng tổng thu, mở lại dự án", n["end_date"] == "2026-02-28" and n["budget"] == 8_000_000 and n["status"] == "active", n)
+    check("thêm khoản thu mới, khoản cũ giữ nguyên hạn", [(r["amount"], r["due_date"]) for r in orows()] == [(5_000_000, "2026-01-31"), (3_000_000, "2026-02-28")], orows())
+    check("bấm lại với dữ liệu cũ bị từ chối", renew(adm, "2026-03-31", item(od, 3_000_000)) == 409)
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)
