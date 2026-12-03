@@ -1170,6 +1170,11 @@ async function deleteProject(p) {
   if (!confirm(`Xoá dự án “${p.name}”?\nSẽ xoá cả ${n} task, giờ làm, file và khoản thu chi của dự án. Không thể hoàn tác.`)) return;
   try { await api("DELETE", "projects/" + p.id); location.hash = "#/projects"; await reload(); } catch (x) { alert(x.message); }
 }
+async function completeProject(p) {
+  const n = tasks.filter(t => t.project_id === p.id && t.status !== "done").length;
+  if (!confirm(`Đánh dấu hoàn thành dự án “${p.name}”?${n ? `\nCòn ${n} task chưa xong.` : ""}`)) return;
+  try { await api("PATCH", "projects/" + p.id, {status: "done", _ver: p.updated_at}); await reload(); } catch (x) { alert(x.message); }
+}
 function openProject(p, preset = {}) {
   const grp = (label, st) => ({group: label, items: clientsByStage(st)}), known = (p || preset).client_id;
   let saved = null;
@@ -1228,7 +1233,7 @@ async function projectDetail(id) {
   const p = projects.find(x => x.id === id);
   if (!p) return el("div", {}, head("Không tìm thấy dự án"), el("a", {href: "#/projects", textContent: "← Về danh sách dự án"}));
   const ts = tasks.filter(t => t.project_id === id), done = ts.filter(t => t.status === "done").length;
-  const v = el("div", {}, head(p.name, tag(PSTATUS[p.status], PCOLOR[p.status]), canEdit() && el("button", {textContent: "Sửa", onclick: () => openProject(p)}), isAdmin() && el("button", {class: "danger", textContent: "Xoá dự án", onclick: () => deleteProject(p)}),
+  const v = el("div", {}, head(p.name, tag(PSTATUS[p.status], PCOLOR[p.status]), canEdit() && el("button", {textContent: "Sửa", onclick: () => openProject(p)}), canEdit() && p.status !== "done" && el("button", {textContent: "✓ Hoàn thành", onclick: () => completeProject(p)}), isAdmin() && el("button", {class: "danger", textContent: "Xoá dự án", onclick: () => deleteProject(p)}),
     canEdit() && el("button", {class: "primary", textContent: "+ Việc", onclick: () => openTask(null, {project_id: id})})));
   const info = (k, val) => el("div", {}, el("small", {textContent: k, style: "display:block;color:var(--mute)"}), val);
   const contractWarn = canEdit() && p.deal_status === "won" ? el("div", {class: "banner hidden", style: "background:var(--amberbg);color:var(--amber);border-color:var(--amber);cursor:default",
