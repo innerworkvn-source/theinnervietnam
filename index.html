@@ -764,7 +764,9 @@ async function filesInto(body, key, id) {
     }}) : "")) : [el("div", {class: "empty", textContent: "Chưa có file nào. Tải lên báo giá, brief, bản thiết kế…"})]),
     el("div", {style: "margin-top:8px"}, input), msg, el("div", {class: "row end", style: "margin-top:6px"}, up));
 }
-const LABEL = {exp_type: "Loại chi phí", link: "Link tài liệu", task_type: "Loại hình", title: "Tiêu đề", name: "Tên", description: "Mô tả", status: "Trạng thái", assignee_id: "Người phụ trách", project_id: "Dự án", priority: "Ưu tiên", due_date: "Hạn",
+const EXP = {interest: "Lãi vay", tax: "Thuế", salary: "Trả lương", bonus: "Thưởng/phụ cấp"};
+const isSalary = e => e.exp_type === "salary";  // chỉ ghi nhận đã trả ai, không cộng vào chi (đã có chi phí nhân sự cố định)
+const LABEL = {staff_id: "Nhân viên", exp_type: "Loại chi phí", link: "Link tài liệu", task_type: "Loại hình", title: "Tiêu đề", name: "Tên", description: "Mô tả", status: "Trạng thái", assignee_id: "Người phụ trách", project_id: "Dự án", priority: "Ưu tiên", due_date: "Hạn",
   blocked_reason: "Lý do nghẽn", approval: "Duyệt", client_id: "Khách hàng", pm_id: "PM", budget: "Tổng thu", duration_type: "Loại dự án", deal_status: "Tình trạng dự án", scope: "Scope of work", scope_types: "Loại hình công việc", start_date: "Bắt đầu", end_date: "Kết thúc", contact: "Người liên hệ", email: "Email",
   phone: "Điện thoại", stage: "Giai đoạn", wait_reason: "Lý do chờ chốt", lost_reason: "Lý do không chốt", source: "Nguồn", need: "Nhu cầu", expected_value: "Giá trị dự kiến",
   win_prob: "Xác suất", owner_id: "Phụ trách", next_contact: "Liên hệ tiếp", note: "Ghi chú", kind: "Loại", category: "Hạng mục", amount: "Số tiền", entry_date: "Ngày"};
@@ -779,7 +781,8 @@ function fmtField(ent, k, v) {
   if (k === "approval") return {pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Bị từ chối"}[v];
   if (k === "stage") return stageName(v);
   if (k === "duration_type") return DURATION[v] || v;
-  if (k === "exp_type") return v === "tax" ? "Thuế" : v === "interest" ? "Lãi vay" : "Chi phí khác";
+  if (k === "exp_type") return EXP[v] || "Chi phí khác";
+  if (k === "staff_id") return uname(v);
   if (k === "deal_status") return DEAL[v] || v;
   if (k === "scope_types") return scopeTypesOf(v).join(", ") || "—";
   if (k === "kind") return v === "income" ? "Thu" : "Chi";
@@ -965,13 +968,13 @@ async function dashboard() {
     const months = []; const d0 = new Date(); d0.setDate(1);
     for (let i = 5; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); }
     const inc = months.map(m => entries.filter(e => e.kind === "income" && e.status === "paid" && (e.entry_date || "").slice(0, 7) === m).reduce((a, e) => a + e.amount, 0));
-    const exp = months.map(m => entries.filter(e => e.kind === "expense" && e.status === "paid" && (e.entry_date || "").slice(0, 7) === m).reduce((a, e) => a + e.amount, 0));
+    const exp = months.map(m => entries.filter(e => e.kind === "expense" && !isSalary(e) && e.status === "paid" && (e.entry_date || "").slice(0, 7) === m).reduce((a, e) => a + e.amount, 0));
     const lab = months.map(m => ((labM.find(x => x.m === m) || {}).s) || 0), pl = inc.map((x, i) => x - lab[i] - exp[i]);
     // Quy ước kế toán: Chi = giá vốn hàng bán (chi phí nhân sự); Ròng = Thu − giá vốn; P&L = Thu − giá vốn − mọi chi phí còn lại (gồm lãi vay và thuế)
     const brk = r => { const ex = entries.filter(e => e.kind === "expense" && e.status === "paid" && inR(e.entry_date, r)), sm = t => ex.filter(e => e.exp_type === t).reduce((a, e) => a + e.amount, 0); return {interest: sm("interest"), tax: sm("tax")}; };
-    const pS = (r, k, f) => entries.filter(e => e.kind === k && e.status === "planned" && (!r || (e.due_date && e.due_date <= r.to)) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
-    const D = r => { const t = r === mc.r ? tot : mt.get(r), b = brk(r), rcv = pS(r, "income"), pay = pS(r, "expense", e => !e.exp_type), payFin = pS(r, "expense", e => !!e.exp_type);
-      const oPaid = t.ep - b.interest - b.tax, fPaid = b.interest + b.tax, o = {ipaid: t.ip, rcv, rcvLate: pS(r, "income", finLate), ip: t.ip + rcv, cogs: t.labor, oPaid, pay, payLate: pS(r, "expense", e => !e.exp_type && finLate(e)), payAll: pay + payFin, payAllLate: pS(r, "expense", finLate), other: oPaid + pay, fPaid, payFin, fin: fPaid + payFin, ...b};
+    const pS = (r, k, f) => entries.filter(e => e.kind === k && !isSalary(e) && e.status === "planned" && (!r || (e.due_date && e.due_date <= r.to)) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
+    const D = r => { const t = r === mc.r ? tot : mt.get(r), b = brk(r), rcv = pS(r, "income"), isFin = e => e.exp_type === "interest" || e.exp_type === "tax", pay = pS(r, "expense", e => !isFin(e)), payFin = pS(r, "expense", isFin);
+      const oPaid = t.ep - b.interest - b.tax, fPaid = b.interest + b.tax, o = {ipaid: t.ip, rcv, rcvLate: pS(r, "income", finLate), ip: t.ip + rcv, cogs: t.labor, oPaid, pay, payLate: pS(r, "expense", e => !isFin(e) && finLate(e)), payAll: pay + payFin, payAllLate: pS(r, "expense", finLate), other: oPaid + pay, fPaid, payFin, fin: fPaid + payFin, ...b};
       o.pl = o.ip - o.cogs - o.other - o.fin; o.plCash = o.ipaid - o.cogs - o.oPaid - o.fPaid; return o; };
     const cur0 = D(mc.r), net = cur0.ip - cur0.cogs;
     // Tình trạng tài chính: Báo động nếu P&L thực tế âm; Cần chú ý nếu có công nợ quá hạn, biên thực tế dưới 10% hoặc P&L gồm công nợ âm; còn lại Tốt
@@ -995,7 +998,7 @@ async function dashboard() {
         ["P&L thực tế", cur0.plCash, x => x.plCash, true, cur0.ipaid ? `Tiền mặt, không gồm công nợ · biên ${Math.round(cur0.plCash / cur0.ipaid * 100)}%` : "Chưa có thực thu"]].map(([l, cur, f, good, sub]) =>
         el("div", {class: l === "P&L thực tế" ? "key" : ""}, el("small", {textContent: l}), el("b", {textContent: short(cur), style: cur < 0 ? "color:#ffb59a" : ""}), cmpRow(cur, r => f(D(r)), mc, good, short), sub ? el("small", {class: "pl-sub", textContent: sub}) : "")), statusEl),
       dbtEl = el("div", {class: "mg dbt"}, ...[["Công nợ phải thu", cur0.rcv, cur0.rcvLate, entries.filter(e => e.kind === "income" && finLate(e)).length, "Chưa thu từ khách"],
-        ["Công nợ phải chi", cur0.payAll, cur0.payAllLate, entries.filter(e => e.kind === "expense" && finLate(e)).length, "Chưa trả nhà cung cấp, nhân sự"]].map(([l, n, late, k, hint]) =>
+        ["Công nợ phải chi", cur0.payAll, cur0.payAllLate, entries.filter(e => e.kind === "expense" && !isSalary(e) && finLate(e)).length, "Chưa trả nhà cung cấp, nhân sự"]].map(([l, n, late, k, hint]) =>
         el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(n)}), el("small", {class: "pl-sub", textContent: hint}),
           late ? el("span", {class: "dl dn", textContent: `Quá hạn ${short(late)} (${k} khoản)`}) : el("span", {class: "dl", textContent: "Không có khoản quá hạn"})))),
       (() => { const h = el("div", {class: "lchart"}); h.innerHTML = lineSvg([{name: "Thực thu", vals: inc, color: "#ffffff", fmt: money}, {name: "Giá vốn", vals: lab, color: "#ff8a5c", fmt: money}, {name: "P&L thực tế", vals: pl, color: "#9ef0c4", dash: true, fmt: money}], months.map(mlabel), 560, 130, true); return h; })(),
@@ -2055,7 +2058,8 @@ function sumFin(rows) {
 function openEntry(e, preset = {}) {
   formDialog({title: e ? "Sửa khoản thu/chi" : "Thêm khoản thu/chi", values: e || {kind: "income", status: "planned", entry_date: today(), ...preset}, fields: [
     {k: "kind", label: "Loại", type: "select", opts: [["income", "Thu"], ["expense", "Chi"]]},
-    {k: "exp_type", label: "Loại chi phí", type: "select", showIf: v => v.kind === "expense", opts: [["", "Chi phí khác (vận hành, dự án, freelancer…)"], ["interest", "Lãi vay"], ["tax", "Thuế"]]},
+    {k: "exp_type", label: "Loại chi phí", type: "select", showIf: v => v.kind === "expense", opts: [["", "Chi phí khác (vận hành, dự án, freelancer…)"], ["salary", "Chi phí nhân sự · Trả lương (chỉ ghi nhận)"], ["bonus", "Chi phí nhân sự · Thưởng/phụ cấp (tính vào chi)"], ["interest", "Lãi vay"], ["tax", "Thuế"]]},
+    {k: "staff_id", label: "Nhân viên", type: "select", int: true, req: true, empty: "— Chọn nhân viên —", showIf: v => v.kind === "expense" && ["salary", "bonus"].includes(v.exp_type), opts: optsOf(users.filter(u => u.active || (e && e.staff_id === u.id)))},
     {k: "project_id", label: "Dự án", type: "select", int: true, empty: "— Chi phí chung công ty —", opts: optsOf(projects)},
     {k: "category", label: "Hạng mục (ví dụ: Tạm ứng, Chạy ads, Thuê freelancer)", max: 80},
     {k: "amount", label: "Số tiền (đ)", type: "number", req: true},
@@ -2064,7 +2068,7 @@ function openEntry(e, preset = {}) {
     {k: "entry_date", label: "Ngày thu/chi thực tế", type: "date", showIf: v => v.status === "paid"},
     {k: "note", label: "Ghi chú", max: 300}],
     note: e && e.source === "contract" ? "Khoản này tự sinh từ giá trị hợp đồng. Sửa số tiền ở đây có thể làm tổng các đợt lệch hợp đồng." : "",
-    onSave: b => { b = {...b, exp_type: b.kind === "expense" ? b.exp_type : ""}; return api(e ? "PATCH" : "POST", e ? "finance/" + e.id : "finance", e ? {...b, _ver: e.updated_at} : b); }, onDelete: e ? () => api("DELETE", "finance/" + e.id) : null});
+    onSave: b => { b = {...b, exp_type: b.kind === "expense" ? b.exp_type : ""}; if (!["salary", "bonus"].includes(b.exp_type)) b.staff_id = null; return api(e ? "PATCH" : "POST", e ? "finance/" + e.id : "finance", e ? {...b, _ver: e.updated_at} : b); }, onDelete: e ? () => api("DELETE", "finance/" + e.id) : null});
 }
 async function markPaid(e) {
   const word = e.kind === "income" ? "thu" : "chi";
@@ -2074,7 +2078,7 @@ async function markPaid(e) {
 const entriesTable = list => tbl(["Ngày", "Loại", "Dự án", "Hạng mục", "Tình trạng", "Số tiền", ""], list.map(e => ({click: () => openEntry(e), cells: [
   e.status === "paid" ? fdate(e.entry_date) : e.due_date ? "Hạn " + fdate(e.due_date) : "—",
   tag(e.kind === "income" ? "Thu" : "Chi", e.kind === "income" ? "green" : "amber"), e.project_id ? pname(e.project_id) : "Chung",
-  el("span", {}, e.category || e.note || "—", e.source === "contract" ? " " : "", e.source === "contract" ? tag("Hợp đồng", "blue") : "", e.exp_type ? " " : "", e.exp_type ? tag(e.exp_type === "tax" ? "Thuế" : "Lãi vay", "amber") : ""),
+  el("span", {}, [e.staff_id ? uname(e.staff_id) : "", e.category || e.note].filter(Boolean).join(" · ") || "—", e.source === "contract" ? " " : "", e.source === "contract" ? tag("Hợp đồng", "blue") : "", e.exp_type ? " " : "", e.exp_type ? tag(EXP[e.exp_type], "amber") : ""),
   e.status === "paid" ? tag(e.kind === "income" ? "Đã thu" : "Đã chi", "green") : finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : tag("Dự kiến", "blue"),
   money(e.amount),
   e.status === "planned" ? el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }}) : ""]})), [5]);
@@ -2162,7 +2166,7 @@ async function financeView() {
         el("div", {class: "fw-r"}, finLate(e) ? el("span", {class: "cc o", textContent: `Trễ ${dayDiff(today(), e.due_date)} ngày`}) : el("small", {textContent: "Hạn " + fdate(e.due_date)}),
           el("button", {type: "button", textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }})))))) : el("div", {class: "empty", textContent: "Không có khoản nào đến hạn hoặc trễ hạn."})));
   // --- CÔNG NỢ phải thu / phải chi: toàn bộ khoản dự kiến chưa thu, chưa trả tại thời điểm xem
-  const td = today(), outstanding = k => entries.filter(e => e.kind === k && e.status === "planned");
+  const td = today(), outstanding = k => entries.filter(e => e.kind === k && !isSalary(e) && e.status === "planned");
   const BK = [["ok", "Chưa đến hạn", "#8fbab3"], ["o30", "Quá hạn 1–30 ngày", "#f2a07f"], ["o60", "Quá hạn 31–60 ngày", "#e95b2b"], ["o60p", "Quá hạn trên 60 ngày", "#a0360f"], ["none", "Chưa có hạn", "#c9d6d4"]];
   const bucket = e => { if (!e.due_date) return "none"; const d = dayDiff(td, e.due_date); return d <= 0 ? "ok" : d <= 30 ? "o30" : d <= 60 ? "o60" : "o60p"; };
   const sumA = a => a.reduce((t, e) => t + e.amount, 0);
@@ -2203,21 +2207,27 @@ async function financeView() {
         el("tr", {class: "tot"}, el("td", {textContent: "Tổng chi phí nhân sự"}), el("td", {class: "num", textContent: money(users.filter(u => u.active).reduce((a, u) => a + (u.monthly_cost || 0), 0))}), el("td", {}), el("td", {class: "num", textContent: money(laborTotal)}), el("td", {}), el("td", {class: "num", textContent: String(staffRows.reduce((a, x) => a + x.done, 0))}), el("td", {}))))),
       el("div", {class: "legend", textContent: "Chi phí mỗi người trong tháng được chia cho các dự án theo số task người đó hoàn thành; tháng không có task xong thì chia theo giờ làm, nếu cũng không có thì tính vào chi phí chung. Bấm tên để xem phân bổ."}))
       : el("div", {class: "empty", textContent: "Chưa có chi phí nhân sự trong kỳ. Nhập chi phí cố định theo tháng của từng người ở mục Nhân sự."})));
+  // --- mục riêng: các khoản lương, thưởng/phụ cấp đã ghi tay theo tên nhân viên
+  const hr = entries.filter(e => (e.exp_type === "salary" || e.exp_type === "bonus") && inLedger(e));
+  v.append(el("div", {class: "c fin-sec2"}, el("h3", {}, "Ghi nhận chi phí nhân sự", el("small", {textContent: `${range ? range.label : "tất cả thời gian"} · gồm đã chi và dự kiến`})),
+    el("div", {class: "fin-kpis"}, ...[["Trả lương (chỉ ghi nhận)", "salary"], ["Thưởng/phụ cấp (tính vào chi)", "bonus"]].map(([l, t]) => el("div", {}, el("small", {textContent: l}), el("b", {textContent: money(sumA(hr.filter(e => e.exp_type === t)))})))),
+    el("div", {class: "row", style: "margin-bottom:8px"}, el("button", {type: "button", textContent: "+ Ghi chi phí nhân sự", onclick: () => openEntry(null, {kind: "expense", exp_type: "salary"})})),
+    hr.length ? entriesTable(hr) : el("div", {class: "empty", textContent: "Chưa ghi khoản nào trong kỳ này."})));
   // --- CHI PHÍ KHÁC: theo hạng mục hoặc theo dự án, tách lãi vay và thuế
-  const exps = entries.filter(e => e.kind === "expense" && inLedger(e));
+  const exps = entries.filter(e => e.kind === "expense" && !isSalary(e) && inLedger(e));
   const grp = (by) => { const m = new Map(); exps.forEach(e => { const k = by === "cat" ? (e.category || "Chưa phân loại") : (e.project_id ? pname(e.project_id) : "Chi phí chung"); const o = m.get(k) || {k, n: 0, paid: 0, plan: 0, types: new Set()}; o.n++; if (e.status === "paid") o.paid += e.amount; else o.plan += e.amount; if (e.exp_type) o.types.add(e.exp_type); m.set(k, o); }); return [...m.values()].sort((a, b) => (b.paid + b.plan) - (a.paid + a.plan)); };
   const typeSum = t => exps.filter(e => (e.exp_type || "") === t).reduce((a, e) => a + e.amount, 0), allE = sumA(exps);
   const holder = el("div"), modeSeg = el("div", {class: "segc", role: "group"});
   const drawO = () => { [...modeSeg.children].forEach((b, i) => b.classList.toggle("on", ["cat", "proj"][i] === FIN_OTHER));
     const rows = grp(FIN_OTHER), mx = Math.max(1, ...rows.map(r => r.paid + r.plan));
     holder.replaceChildren(rows.length ? el("div", {class: "tw"}, el("table", {}, el("thead", {}, el("tr", {}, [FIN_OTHER === "cat" ? "Hạng mục" : "Dự án", "Số khoản", "Đã chi", "Dự kiến", "Tổng", "Tỷ trọng"].map((h, i) => el("th", {textContent: h, class: i > 0 && i < 5 ? "num" : ""})))),
-      el("tbody", {}, ...rows.map(r => el("tr", {}, el("td", {}, el("b", {textContent: r.k}), ...[...r.types].map(t => [" ", tag(t === "tax" ? "Thuế" : "Lãi vay", "amber")]).flat()), el("td", {class: "num", textContent: String(r.n)}), el("td", {class: "num", textContent: money(r.paid)}), el("td", {class: "num", textContent: money(r.plan)}),
+      el("tbody", {}, ...rows.map(r => el("tr", {}, el("td", {}, el("b", {textContent: r.k}), ...[...r.types].map(t => [" ", tag(EXP[t], "amber")]).flat()), el("td", {class: "num", textContent: String(r.n)}), el("td", {class: "num", textContent: money(r.paid)}), el("td", {class: "num", textContent: money(r.plan)}),
         el("td", {class: "num"}, el("b", {textContent: money(r.paid + r.plan)})), el("td", {}, el("span", {class: "mbw"}, el("span", {class: "mb"}, el("i", {style: `width:${(r.paid + r.plan) / mx * 100}%;background:#e95b2b`})), el("b", {textContent: Math.round((r.paid + r.plan) / allE * 100) + "%"}))))),
         el("tr", {class: "tot"}, el("td", {textContent: "Tổng chi phí khác"}), el("td", {class: "num", textContent: String(exps.length)}), el("td", {class: "num", textContent: money(sumA(exps.filter(e => e.status === "paid")))}), el("td", {class: "num", textContent: money(sumA(exps.filter(e => e.status !== "paid")))}), el("td", {class: "num", textContent: money(allE)}), el("td", {}))))) : el("div", {class: "empty", textContent: "Không có khoản chi nào trong kỳ này."})); };
   [["cat", "Theo hạng mục"], ["proj", "Theo dự án"]].forEach(([k, l]) => modeSeg.append(el("button", {type: "button", textContent: l, onclick: () => { FIN_OTHER = k; drawO(); }})));
   drawO();
   v.append(el("div", {id: "fin-other", class: "c fin-sec2"}, el("h3", {}, "Chi phí khác chi tiết", el("small", {textContent: `${range ? range.label : "tất cả thời gian"} · gồm đã chi và dự kiến (ngoài chi phí nhân sự)`})),
-    el("div", {class: "fin-kpis"}, ...[["Chi phí khác (vận hành, dự án)", typeSum("")], ["Lãi vay", typeSum("interest")], ["Thuế", typeSum("tax")], ["Tổng", allE]].map(([l, n]) => el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(n)})))),
+    el("div", {class: "fin-kpis"}, ...[["Chi phí khác (vận hành, dự án)", typeSum("")], ["Thưởng/phụ cấp", typeSum("bonus")], ["Lãi vay", typeSum("interest")], ["Thuế", typeSum("tax")], ["Tổng", allE]].map(([l, n]) => el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(n)})))),
     modeSeg, holder));
   // --- theo dự án
   const rowsP = s.by_project.map(r => {
@@ -2242,8 +2252,8 @@ async function financeView() {
   function drawL() {
     sk.sync(); ss.sync();
     const list = entries.filter(inLedger).filter(e => (fk === "all" || e.kind === fk) && (fs === "all" || e.status === fs) && (!fq || [e.category, e.note, e.project_id ? pname(e.project_id) : "Chung"].some(x => (x || "").toLowerCase().includes(fq))));
-    const sum = k => list.filter(e => e.kind === k).reduce((a, e) => a + e.amount, 0);
-    led.replaceChildren(el("div", {class: "fin-sum"}, el("span", {}, "Thu ", el("b", {textContent: money(sum("income"))})), el("span", {}, "Chi ", el("b", {textContent: money(sum("expense"))})), el("span", {style: "color:var(--mute)", textContent: `${list.length} khoản`})), list.length ? entriesTable(list) : el("div", {class: "empty", textContent: "Không có khoản nào khớp bộ lọc."}));
+    const sum = k => list.filter(e => e.kind === k && !isSalary(e)).reduce((a, e) => a + e.amount, 0);
+    led.replaceChildren(el("div", {class: "fin-sum"}, el("span", {}, "Thu ", el("b", {textContent: money(sum("income"))})), el("span", {}, "Chi ", el("b", {textContent: money(sum("expense"))})), el("span", {style: "color:var(--mute)", textContent: `${list.length} khoản` + (list.some(isSalary) ? " · tổng Chi không gồm khoản Trả lương" : "")})), list.length ? entriesTable(list) : el("div", {class: "empty", textContent: "Không có khoản nào khớp bộ lọc."}));
   }
   drawL();
   v.append(el("div", {id: "fin-ledger", class: "c fin-l"}, el("h3", {}, "Sổ thu chi", el("small", {style: "font-weight:400;color:var(--mute)", textContent: range ? range.label : "tất cả thời gian"})), bar, led));

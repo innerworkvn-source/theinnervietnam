@@ -483,6 +483,21 @@ def run(B, env, tmp):
     pf = pm2("POST", "finance", {"kind": "expense", "amount": 1, "exp_type": "tax"})
     check("PM không tạo được khoản chi thuế (chỉ Admin)", pf[0] == 403, pf[:2])
 
+    print("Chi phí nhân sự: trả lương và thưởng theo nhân viên")
+    paid = {"kind": "expense", "status": "paid", "entry_date": date.today().isoformat()}
+    tot = lambda: (sum(r["expense_paid"] for r in adm("GET", "finance/summary")[1]["by_project"]), adm("GET", f"finance/summary?from={date.today()}&to={date.today()}")[1])
+    spent = lambda x: sum(r["expense_paid"] for r in x["by_project"])
+    a0, p0 = tot()
+    check("lương/thưởng thiếu tên nhân viên bị từ chối", all(adm("POST", "finance", {**paid, "amount": 1000, "exp_type": k})[0] == 400 for k in ("salary", "bonus")))
+    sal = adm("POST", "finance", {**paid, "amount": 7_000_000, "exp_type": "salary", "staff_id": 4})
+    a1, p1_ = tot()
+    check("ghi trả lương kèm tên nhân viên", sal[0] == 201 and sal[1]["staff_id"] == 4, sal[1])
+    check("trả lương không cộng vào tổng chi (mọi kỳ và theo kỳ)", a1 == a0 and spent(p1_) == spent(p0))
+    check("thưởng/phụ cấp được cộng vào tổng chi", adm("POST", "finance", {**paid, "amount": 500_000, "exp_type": "bonus", "staff_id": 4})[0] == 201 and tot()[0] == a0 + 500_000)
+    ch = adm("PATCH", f"finance/{sal[1]['id']}", {"exp_type": ""})
+    check("đổi sang loại khác thì bỏ tên nhân viên", ch[0] == 200 and ch[1]["staff_id"] is None, ch[1])
+    check("PM không xem được khoản lương", pm2("GET", "finance")[0] == 403, pm2("GET", "auth/me")[:2])
+
     print("Hồ sơ doanh nghiệp của khách hàng")
     kc = adm("POST", "clients", {"name": "Nhà hàng Hồ sơ", "stage": "won", "boss_name": "Nguyễn Văn Chủ", "industry": "Ăn uống (F&B)", "province": "Đà Nẵng",
                                  "address": "12 Bạch Đằng", "website": "nhahanghoso.vn", "company_size": "small", "tax_code": "0401234567"})

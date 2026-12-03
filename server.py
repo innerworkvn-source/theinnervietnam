@@ -185,6 +185,8 @@ def init_db():
                 c.execute(f"ALTER TABLE clients ADD COLUMN {col} {ddl}")
         if "exp_type" not in {r["name"] for r in c.execute("PRAGMA table_info(finance)")}:
             c.execute("ALTER TABLE finance ADD COLUMN exp_type TEXT NOT NULL DEFAULT ''")  # '' = chi phí khác; interest = lãi vay; tax = thuế
+        if "staff_id" not in {r["name"] for r in c.execute("PRAGMA table_info(finance)")}:  # nhân viên nhận lương / thưởng
+            c.execute("ALTER TABLE finance ADD COLUMN staff_id INTEGER REFERENCES users(id) ON DELETE SET NULL")
         have = {r["name"] for r in c.execute("PRAGMA table_info(users)")}
         for col, ddl in (("is_director", "INTEGER NOT NULL DEFAULT 0"), ("telegram_chat_id", "TEXT"), ("monthly_cost", "REAL NOT NULL DEFAULT 0"), ("job_role", "TEXT NOT NULL DEFAULT ''"),
                          ("title", "TEXT NOT NULL DEFAULT ''"), ("avatar", "TEXT NOT NULL DEFAULT ''")):
@@ -282,7 +284,7 @@ T = {
     "finance": {"w": ("admin",), "order": "entry_date DESC, id DESC", "f": {
         "project_id": fk("projects"), "kind": enum(("income", "expense")), "category": txt(80),
         "amount": num(True), "entry_date": dt(), "status": enum(("planned", "paid")), "note": txt(300),
-        "due_date": dt(), "exp_type": enum(("", "interest", "tax"))}},
+        "due_date": dt(), "exp_type": enum(("", "interest", "tax", "salary", "bonus")), "staff_id": fk("users")}},
 }
 
 
@@ -607,7 +609,7 @@ def brief_data(c, uid, day):
         "hours": q("SELECT u.name,SUM(t.hours) h FROM timesheets t JOIN users u ON u.id=t.user_id "
                    "WHERE t.work_date=? GROUP BY u.id ORDER BY h DESC", day),
         "fin": {r["kind"]: r["s"] for r in c.execute(
-            "SELECT kind,SUM(amount) s FROM finance WHERE entry_date=? AND status='paid' GROUP BY kind", (day,))}}
+            "SELECT kind,SUM(amount) s FROM finance WHERE entry_date=? AND status='paid' AND exp_type!='salary' GROUP BY kind", (day,))}}
 
 
 def brief_sections(kind, data, day, now=None):
@@ -1214,7 +1216,7 @@ class H(BaseHTTPRequestHandler):
             live = "t.approval='approved' AND t.status!='done'"
             tb = ("SELECT t.title,t.due_date,t.status,p.name project,u.name assignee,t.blocked_reason "
                   "FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id WHERE ")
-            fin = lambda kind, st, extra="", *a: one(f"SELECT SUM(amount) FROM finance WHERE kind=? AND status=? {extra}", kind, st, *a)
+            fin = lambda kind, st, extra="", *a: one(f"SELECT SUM(amount) FROM finance WHERE kind=? AND status=? AND exp_type!='salary' {extra}", kind, st, *a)
             data = {
                 "as_of": today,
                 "team": {"active_members": one("SELECT COUNT(*) FROM users WHERE active=1")},
@@ -1705,7 +1707,7 @@ class H(BaseHTTPRequestHandler):
     def snapshot(self, c, me, pr):
         pid = pr["id"]
         f = {(r["kind"], r["status"]): r["s"] for r in c.execute(
-            "SELECT kind,status,SUM(amount) s FROM finance WHERE project_id=? GROUP BY kind,status", (pid,))}
+            "SELECT kind,status,SUM(amount) s FROM finance WHERE project_id=? AND exp_type!='salary' GROUP BY kind,status", (pid,))}
         lo, hi = self.labor_window(c)
         lab = {"cost": self.labor_cost(c, lo, hi)["by_project"].get(pid, 0),
                "h": c.execute("SELECT COALESCE(SUM(hours),0) h FROM timesheets WHERE project_id=?", (pid,)).fetchone()["h"]}
@@ -1822,10 +1824,10 @@ class H(BaseHTTPRequestHandler):
         rng = self.period()
         with db() as c:
             # Kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn; giờ làm theo ngày ghi giờ
-            fw, fa = ((" WHERE (status='paid' AND entry_date BETWEEN ? AND ?) OR "
-                       "(status='planned' AND due_date!='' AND due_date BETWEEN ? AND ?)"), (*rng, *rng)) if rng else ("", ())
+            fw, fa = ((" AND ((status='paid' AND entry_date BETWEEN ? AND ?) OR "
+                       "(status='planned' AND due_date!='' AND due_date BETWEEN ? AND ?))"), (*rng, *rng)) if rng else ("", ())
             lw, la = (" WHERE t.work_date BETWEEN ? AND ?", rng) if rng else ("", ())
-            fin = c.execute("SELECT project_id,kind,status,SUM(amount) s FROM finance" + fw +
+            fin = c.execute("SELECT project_id,kind,status,SUM(amount) s FROM finance WHERE exp_type!='salary'" + fw +
                             " GROUP BY project_id,kind,status", fa).fetchall()
             lab = c.execute("SELECT t.project_id,SUM(t.hours) hours FROM timesheets t" + lw + " GROUP BY t.project_id", la).fetchall()
             lo, hi = self.labor_window(c, rng)
@@ -1837,7 +1839,7 @@ class H(BaseHTTPRequestHandler):
                 lm.append({"m": f"{yy}-{mm:02d}", "s": tot_month})
                 yy, mm = (yy + 1, 1) if mm == 12 else (yy, mm + 1)
             mon = c.execute("SELECT substr(entry_date,1,7) m,kind,SUM(amount) s FROM finance "
-                            "WHERE status='paid' AND entry_date!='' GROUP BY m,kind ORDER BY m").fetchall()
+                            "WHERE status='paid' AND entry_date!='' AND exp_type!='salary' GROUP BY m,kind ORDER BY m").fetchall()
             projs = c.execute("SELECT id FROM projects").fetchall()
             today = vn_now().date().isoformat()
             con = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE source='contract' AND project_id IS NOT NULL GROUP BY project_id").fetchall()
@@ -2468,6 +2470,11 @@ class H(BaseHTTPRequestHandler):
         m = {**(dict(old) if old else {}), **v}
         if m.get("kind") == "income" and m.get("exp_type"):
             raise Err(400, "Lãi vay và thuế chỉ áp dụng cho khoản chi")
+        if m.get("exp_type") in ("salary", "bonus"):
+            if not m.get("staff_id"):
+                raise Err(400, "Chọn tên nhân viên cho khoản lương / thưởng")
+        elif m.get("staff_id"):
+            v["staff_id"] = None
 
     @staticmethod
     def checklist_rule(v):
