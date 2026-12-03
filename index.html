@@ -269,6 +269,7 @@ main{padding:4px 14px 36px}.top h1{font-size:28px}
 .dash .sec{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.dash .sec .period select,.dash .sec .period button{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)}.dash .sec .period option{color:#14211f}
 .dash .dsec{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 10px}.dash .dsec h2{font-size:16px;margin:0}
 .dash .cmp{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}.dash .dl{font-size:11px;padding:2px 8px;border-radius:9px;background:var(--line);color:var(--text);white-space:nowrap}.dash .dl.up{background:var(--greenbg);color:var(--green)}.dash .dl.dn{background:var(--redbg);color:var(--red)}
+.dash .hl.money-off>:not(.sec):not(.cap):not(.money-mask){display:none!important}.dash .hl:not(.money-off)>.money-mask{display:none}.money-mask{font-size:28px;letter-spacing:4px;padding:8px 0}.eye{display:inline-flex;align-items:center;padding:6px 9px;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:999px;cursor:pointer}
 .dash .hero .dl{background:rgba(255,255,255,.16);color:#fff}.dash .hero .dl.up{color:#9ef0c4}.dash .hero .dl.dn{color:#ffb59a}
 .dash .mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:10px}.dash .mg small{display:block;font-size:12px;opacity:.8}.dash .mg .pl-sub{margin-top:2px;opacity:.75}.dash .mg b{font-size:18px;font-weight:500}.dash .mg.dbt{align-items:start}.dash .mg.dbt .key{justify-self:end;min-width:220px}.dash .mg .key{background:rgba(255,255,255,.18);border:2px solid #9ef0c4;border-radius:16px;padding:12px 14px;box-shadow:0 4px 18px rgba(0,0,0,.22)}.dash .key small{display:block;opacity:1;font-weight:600}.dash .key b{font-size:30px;font-weight:700}.dash .key .pl-sub{opacity:.95}
 .dash .lchart{margin-top:12px;max-width:560px}.dash .spark{margin-top:6px;max-width:150px}
@@ -940,6 +941,21 @@ const sparkEl = (vals, labels, fmt) => { const h = el("div", {class: "spark"}); 
 let TL_RANGE = (() => { try { const v = localStorage.getItem("inner-agency-tl"); if (["today", "week", "month"].includes(v)) return v; } catch (_) { /* bỏ qua */ } return "today"; })();
 const TL_OPEN = new Set();
 const pct0 = (a, b) => b ? Math.round(a / b * 100) : 0;
+// nút con mắt: ẩn/hiện số liệu tài chính ở Tổng quan, nhớ theo từng thiết bị
+const HIDE_MONEY_KEY = "inner-agency-hide-money";
+let hideMoney = (() => { try { return localStorage.getItem(HIDE_MONEY_KEY) === "1"; } catch (_) { return false; } })();
+function eyeButton(box) {
+  const btn = el("button", {type: "button", class: "eye"});
+  const paint = () => {
+    const label = hideMoney ? "Hiện số liệu tài chính" : "Ẩn số liệu tài chính";
+    btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${hideMoney ? '<line x1="3" y1="3" x2="21" y2="21"/>' : ""}</svg>`;
+    btn.title = label; btn.setAttribute("aria-label", label);
+    box.classList.toggle("money-off", hideMoney);
+  };
+  btn.onclick = () => { hideMoney = !hideMoney; try { localStorage.setItem(HIDE_MONEY_KEY, hideMoney ? "1" : "0"); } catch (_) { /* bỏ qua */ } paint(); };
+  paint();
+  return btn;
+}
 async function dashboard() {
   const open = tasks.filter(t => t.status !== "done"), blocked = tasks.filter(t => t.status === "blocked"), staff = me.role === "staff";
   const late = open.filter(overdue), td = today(), lim = new Date(); lim.setDate(lim.getDate() + 7);
@@ -988,7 +1004,8 @@ async function dashboard() {
       return why.length ? {lv: "warn", t: "Cần chú ý", s: (cur0.plCash > 0 ? "Đang có lãi nhưng " : "Hòa vốn, ") + why.join(", ")} : {lv: "ok", t: "Tốt", s: `Có lãi ${mg === null ? "" : Math.round(mg) + "%"}, không có công nợ quá hạn`}; })();
     const statusEl = el("div", {class: "stt s-" + stt.lv}, el("small", {textContent: "Tình trạng"}), el("b", {}, el("i", {"aria-hidden": "true"}), stt.t), el("small", {class: "pl-sub", textContent: stt.s}));
     let mgEl, dbtEl;
-    left.append(el("div", {class: "sec"}, el("span", {class: "cap", textContent: "Dòng tiền"}), periodPicker("money")), el("div", {class: "cap", textContent: "Kỳ: " + periodLabel(DP.money)}),
+    left.append(el("div", {class: "sec"}, el("span", {class: "cap", textContent: "Dòng tiền"}), eyeButton(left), periodPicker("money")), el("div", {class: "cap", textContent: "Kỳ: " + periodLabel(DP.money)}),
+      el("div", {class: "money-mask", textContent: "••••••"}),
       el("div", {class: "big"}, el("span", {textContent: money(net).replace(" đ", "")}), el("span", {class: "u", textContent: "đ ròng (tổng thu − giá vốn)"})),
       cmpRow(net, r => D(r).ip - D(r).cogs, mc, true, short),
       mgEl = el("div", {class: "mg"}, ...[
