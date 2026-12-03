@@ -287,6 +287,21 @@ def run(B, env, tmp):
     check("tắt thông báo trên thiết bị", adm("DELETE", "director/push", {"endpoint": sub["endpoint"]})[1].get("devices") == 0)
     adm("POST", "director/push/subscribe", {**sub, "endpoint": base_ep + "/gone"})
     check("thiết bị đã bị thu hồi (404) tự bị xoá khi gửi", adm("POST", "director/push/test")[0] == 502 and adm("GET", "director/info")[1]["push_devices"] == 0)
+    flush = lambda: subprocess.run([sys.executable, "-c", "import server; server.flush_pushes()"], cwd=ROOT, env=env, capture_output=True, text=True)
+    flush()  # xả các thông báo cũ trước khi đếm
+    check("PM tự bật được thông báo thiết bị; nhân viên thì không", pm2("POST", "director/push/subscribe", {**sub, "endpoint": base_ep + "/pm"})[1].get("devices") == 1
+          and pm2("GET", "director/push/info")[1]["push_devices"] == 1 and st("GET", "director/push/info")[0] == 403)
+    check("PM vẫn không xem được mục riêng của Giám đốc", pm2("GET", "director/info")[0] == 403)
+    _, pp3, _ = proj(adm, name="Dự án báo về điện thoại", pm_id=3)
+    tk = adm("POST", "tasks", {"project_id": pp3["id"], "title": "Việc cần duyệt", "assignee_id": 4})[1]
+    sent = lambda: len([g for g in got if g[0] == "/pm"])
+    st("PATCH", f"tasks/{tk['id']}", {"status": "done", "link": "https://docs.google.com/document/d/abc"})
+    r1 = flush()
+    check("nhân viên báo xong: đẩy về thiết bị của PM dự án", sent() == 1, r1.stderr[-300:])
+    flush()
+    check("không đẩy trùng", sent() == 1)
+    adm("DELETE", f"projects/{pp3['id']}")
+    pm2("DELETE", "director/push", {"endpoint": base_ep + "/pm"})
     sink.shutdown()
 
     print("Bảo mật và độ bền")

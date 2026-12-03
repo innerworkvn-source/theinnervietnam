@@ -1887,39 +1887,7 @@ async function todayView() {
       try { renderBrief(box, await api("GET", `director/brief?kind=${kind}&day=${day}`)); } catch (x) { box.replaceChildren(loadErr(x)); }
     }
   }
-  const pushBox = el("div", {class: "panel"});
-  async function loadPush() {
-    let info;
-    try { info = await api("GET", "director/info"); } catch (x) { return pushBox.replaceChildren(loadErr(x)); }
-    const msg = el("div", {style: "margin-top:8px;font-size:13px", role: "status"});
-    const act = (label, cls, fn) => el("button", {class: cls, textContent: label, onclick: async () => { try { await fn(); } catch (x) { msg.style.color = "var(--red)"; msg.textContent = x.message; } }});
-    const parts = [el("h2", {textContent: "Thông báo trên thiết bị"})];
-    const note = t => parts.push(el("div", {style: "color:var(--mute)", textContent: t}));
-    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-    if (!info.push_available) note("Máy chủ chưa hỗ trợ thông báo đẩy (thiếu thư viện cryptography). Nhắc lịch vẫn gửi qua Telegram.");
-    else if (!supported) note(ios && !standalone ? "Trên iPhone/iPad: mở trang này bằng Safari, bấm nút Chia sẻ, chọn “Thêm vào Màn hình chính”, rồi mở app từ biểu tượng vừa tạo và bật thông báo tại đây (cần iOS 16.4 trở lên)." : "Trình duyệt này chưa hỗ trợ thông báo đẩy. Hãy dùng Chrome, Edge, Firefox hoặc Safari bản mới.");
-    else {
-      let reg = null, sub = null;
-      try { reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription(); } catch (x) { /* bỏ qua, hiện nút bật */ }
-      const here = !!sub && Notification.permission === "granted";
-      parts.push(el("div", {}, here ? tag("Đã bật trên thiết bị này", "green") : tag("Chưa bật trên thiết bị này", ""), ` Số thiết bị đang nhận thông báo: ${info.push_devices}. Thông báo tới khi sự kiện sắp diễn ra, cả lúc bạn đã đóng ứng dụng.`));
-      if (Notification.permission === "denied") note("Bạn đã chặn thông báo cho trang này. Hãy mở lại quyền Thông báo trong phần cài đặt trình duyệt/thiết bị rồi tải lại trang.");
-      else if (here) parts.push(el("div", {class: "row", style: "margin-top:8px"}, act("Gửi thông báo thử", "", async () => { await api("POST", "director/push/test"); msg.style.color = "var(--green)"; msg.textContent = "Đã gửi, kiểm tra thiết bị của bạn."; }),
-        act("Tắt trên thiết bị này", "danger", async () => { await api("DELETE", "director/push", {endpoint: sub.endpoint}); await sub.unsubscribe(); loadPush(); })));
-      else parts.push(el("div", {style: "margin-top:8px"}, act("Bật thông báo", "primary", async () => {
-        if (!reg) throw new Error("Không đăng ký được trình nền thông báo. Hãy tải lại trang và thử lại.");
-        if (await Notification.requestPermission() !== "granted") throw new Error("Bạn chưa cho phép thông báo.");
-        const {public_key} = await api("GET", "director/push/key");
-        const key = Uint8Array.from(atob(public_key.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
-        const s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
-        await api("POST", "director/push/subscribe", s.toJSON());
-        loadPush();
-      })));
-    }
-    parts.push(msg);
-    pushBox.replaceChildren(...parts);
-  }
+  const pushBox = pushPanel();
   async function loadTg() {
     let info;
     try { info = await api("GET", "director/info"); } catch (x) { return tgBox.replaceChildren(loadErr(x)); }
@@ -1946,7 +1914,7 @@ async function todayView() {
       ...info.digests.slice(0, 6).map(d => el("div", {style: "font-size:13px"}, `${fdate(d.day)} · ${d.kind === "morning" ? "Sáng" : "Tối"}: ${DIGEST_STATUS[d.status] || d.status}` + (d.last_error ? ` (${d.last_error})` : "")))));
     tgBox.replaceChildren(...parts);
   }
-  loadBriefs(); loadTg(); loadPush();
+  loadBriefs(); loadTg();
   return el("div", {}, head("Hôm nay", el("span", {style: "color:var(--mute)"}, "Ngày"), dayIn), el("div", {class: "panels"}, mBox, eBox), pushBox, tgBox);
 }
 
@@ -1964,6 +1932,44 @@ function applyBrand(b) {
 }
 async function loadBrand() { try { applyBrand(await api("GET", "branding")); } catch (_) { /* dùng tên mặc định */ } }
 
+/* ---------- thông báo trên thiết bị (Giám đốc, PM) ---------- */
+function pushPanel() {
+  const pushBox = el("div", {class: "panel"});
+  async function loadPush() {
+    let info;
+    try { info = await api("GET", "director/push/info"); } catch (x) { return pushBox.replaceChildren(loadErr(x)); }
+    const msg = el("div", {style: "margin-top:8px;font-size:13px", role: "status"});
+    const act = (label, cls, fn) => el("button", {class: cls, textContent: label, onclick: async () => { try { await fn(); } catch (x) { msg.style.color = "var(--red)"; msg.textContent = x.message; } }});
+    const parts = [el("h2", {textContent: "Thông báo trên thiết bị"})];
+    const note = t => parts.push(el("div", {style: "color:var(--mute)", textContent: t}));
+    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    if (!info.push_available) note("Máy chủ chưa hỗ trợ thông báo đẩy (thiếu thư viện cryptography).");
+    else if (!supported) note(ios && !standalone ? "Trên iPhone/iPad: mở trang này bằng Safari, bấm nút Chia sẻ, chọn “Thêm vào Màn hình chính”, rồi mở app từ biểu tượng vừa tạo và bật thông báo tại đây (cần iOS 16.4 trở lên)." : "Trình duyệt này chưa hỗ trợ thông báo đẩy. Hãy dùng Chrome, Edge, Firefox hoặc Safari bản mới.");
+    else {
+      let reg = null, sub = null;
+      try { reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription(); } catch (x) { /* bỏ qua, hiện nút bật */ }
+      const here = !!sub && Notification.permission === "granted";
+      parts.push(el("div", {}, here ? tag("Đã bật trên thiết bị này", "green") : tag("Chưa bật trên thiết bị này", ""), ` Số thiết bị đang nhận thông báo: ${info.push_devices}. Thông báo tới khi nhân viên báo xong, xin dời hạn, cần hỗ trợ${me.is_director ? ", và khi sự kiện sắp diễn ra" : ""}, cả lúc bạn đã đóng ứng dụng.`));
+      if (Notification.permission === "denied") note("Bạn đã chặn thông báo cho trang này. Hãy mở lại quyền Thông báo trong phần cài đặt trình duyệt/thiết bị rồi tải lại trang.");
+      else if (here) parts.push(el("div", {class: "row", style: "margin-top:8px"}, act("Gửi thông báo thử", "", async () => { await api("POST", "director/push/test"); msg.style.color = "var(--green)"; msg.textContent = "Đã gửi, kiểm tra thiết bị của bạn."; }),
+        act("Tắt trên thiết bị này", "danger", async () => { await api("DELETE", "director/push", {endpoint: sub.endpoint}); await sub.unsubscribe(); loadPush(); })));
+      else parts.push(el("div", {style: "margin-top:8px"}, act("Bật thông báo", "primary", async () => {
+        if (!reg) throw new Error("Không đăng ký được trình nền thông báo. Hãy tải lại trang và thử lại.");
+        if (await Notification.requestPermission() !== "granted") throw new Error("Bạn chưa cho phép thông báo.");
+        const {public_key} = await api("GET", "director/push/key");
+        const key = Uint8Array.from(atob(public_key.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
+        const s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
+        await api("POST", "director/push/subscribe", s.toJSON());
+        loadPush();
+      })));
+    }
+    parts.push(msg);
+    pushBox.replaceChildren(...parts);
+  }
+  loadPush();
+  return pushBox;
+}
 async function settingsView() {
   const admin = isAdmin(), v = el("div", {}, head("Cài đặt"));
   /* --- thông tin ứng dụng --- */
@@ -2027,6 +2033,7 @@ async function settingsView() {
       el("div", {style: "color:var(--mute);font-size:12px;margin-top:4px", textContent: "Riêng biệt với logo ứng dụng. Ảnh vuông, PNG khuyến nghị, tối đa 2 MB."}),
       admin ? el("div", {class: "row", style: "margin-top:10px"}, favUp, favDel) : "", msg),
     el("div", {class: "panel"}, el("h2", {textContent: "Tài khoản của tôi"}), accountForm())));
+  if (me.role !== "staff") v.append(pushPanel());
   if (admin) v.append(el("div", {class: "panel"}, el("h2", {textContent: "Công ty"}), el("div", {}, "Thành viên, vai trò và mã công ty để mời người mới: ", el("a", {href: "#/team", textContent: "mở mục Nhân sự", style: "color:var(--accent)"}), ".")));
   return v;
 }

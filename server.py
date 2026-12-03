@@ -227,6 +227,8 @@ def init_db():
             for a in c.execute("SELECT entity_id,user_id,action,detail FROM activity WHERE entity='task' AND action IN ('update','extend_approve') ORDER BY id").fetchall():
                 if a["action"] == "extend_approve" or "due_date" in json.loads(a["detail"] or "{}"):
                     c.execute("UPDATE tasks SET due_by=? WHERE id=?", (a["user_id"], a["entity_id"]))
+        if "push_state" not in {r["name"] for r in c.execute("PRAGMA table_info(notifications)")}:  # 1 = chờ đẩy về điện thoại
+            c.execute("ALTER TABLE notifications ADD COLUMN push_state INTEGER NOT NULL DEFAULT 0")
         if "completed_at" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN completed_at REAL")
             c.execute("UPDATE tasks SET completed_at=updated_at WHERE status='done'")
@@ -786,10 +788,34 @@ def tick(now=None):
                 c.execute("UPDATE events SET reminded=1 WHERE id=?", (e["id"],))
 
 
+PUSH_TITLES = {"result": "Task chờ duyệt", "extension": "Xin dời hạn", "help": "Cần hỗ trợ"}
+
+
+def flush_pushes():
+    """Đẩy về điện thoại các thông báo cần người duyệt xử lý. Mỗi thông báo chỉ thử một lần; Giám đốc nhận thêm qua Telegram."""
+    with db() as c:
+        rows = c.execute("SELECT n.*,u.active,u.is_director,u.role,u.telegram_chat_id chat FROM notifications n JOIN users u ON u.id=n.user_id "
+                         "WHERE n.push_state=1 ORDER BY n.id LIMIT 50").fetchall()
+        for n in rows:
+            c.execute("UPDATE notifications SET push_state=0 WHERE id=?", (n["id"],))
+            c.commit()  # đánh dấu trước khi gọi mạng: không gửi trùng, không giữ khoá ghi
+            if not n["active"] or n["is_read"] or time.time() - n["created_at"] > 3600:
+                continue
+            title = PUSH_TITLES.get(n["kind"], "Inner Agency")
+            if n["role"] in ("admin", "pm"):
+                push_send(c, n["user_id"], title, n["text"], "/" + n["link"])
+            if n["is_director"] and TG_TOKEN and n["chat"]:
+                try:
+                    tg_send(n["chat"], f"{title}: {n['text']}")
+                except TgError:
+                    pass
+
+
 def scheduler_loop():
     while True:
         try:
             tick()
+            flush_pushes()
         except Exception as e:  # noqa
             print("Lỗi bộ lập lịch:", type(e).__name__, e)
         time.sleep(20)
@@ -1500,9 +1526,11 @@ class H(BaseHTTPRequestHandler):
         return self.send_json({"ok": True})
 
     def director(self, me, method, p):
-        if not me["is_director"]:
-            raise Err(403, "Chỉ Giám đốc được dùng mục này")
         sub = "/".join(p[1:])
+        # thông báo trên thiết bị: Giám đốc và PM tự bật cho máy của mình; các mục còn lại chỉ Giám đốc
+        own_push = (sub == "push" or sub.startswith("push/")) and me["role"] in ("admin", "pm")
+        if not me["is_director"] and not own_push:
+            raise Err(403, "Chỉ Giám đốc được dùng mục này")
         with db() as c:
             if sub == "info" and method == "GET":
                 u = c.execute("SELECT telegram_chat_id FROM users WHERE id=?", (me["id"],)).fetchone()
@@ -1510,6 +1538,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({**get_cfg(c), "tg_configured": bool(TG_TOKEN), "bot": TG_USER,
                                        "linked": bool(u["telegram_chat_id"]), "digests": [dict(r) for r in rows],
                                        "push_available": PUSH_OK, "push_devices": push_count(c, me["id"])})
+            if sub == "push/info" and method == "GET":
+                return self.send_json({"push_available": PUSH_OK, "push_devices": push_count(c, me["id"])})
             if sub == "push/key" and method == "GET":
                 if not PUSH_OK:
                     raise Err(400, "Máy chủ chưa hỗ trợ thông báo đẩy (thiếu thư viện cryptography)")
@@ -2068,7 +2098,7 @@ class H(BaseHTTPRequestHandler):
                     self.notify(c, new["assignee_id"], "assigned", f"{me['name']} giao việc cho bạn: {new['title']}", "#/tasks")
                 if tbl == "tasks" and new["done_review"] == "pending" and r["done_review"] != "pending":
                     for uid in self.reviewers(c, new["project_id"], me["id"]):
-                        self.notify(c, uid, "result", f"{me['name']} báo xong: {new['title']}. Vào kiểm tra link và duyệt", "#/")
+                        self.notify(c, uid, "result", f"{me['name']} báo xong: {new['title']}. Vào kiểm tra link và duyệt", "#/", push=True)
                 if tbl == "projects":
                     self.sync_contract(c, me, new, r)
             return self.send_json(dict(new))
@@ -2190,7 +2220,7 @@ class H(BaseHTTPRequestHandler):
                             (tid, me["id"], t["due_date"], nd.isoformat(), reason, time.time()))
             self.log(c, me, "task", tid, "extend_request", t["title"], {"from": t["due_date"], "to": nd.isoformat(), "reason": reason}, t["project_id"])
             for uid in self.reviewers(c, t["project_id"], me["id"]):
-                self.notify(c, uid, "extension", f"{me['name']} xin dời hạn “{t['title']}” sang {nd.strftime('%d/%m/%Y')}: {reason[:80]}", "#/")
+                self.notify(c, uid, "extension", f"{me['name']} xin dời hạn “{t['title']}” sang {nd.strftime('%d/%m/%Y')}: {reason[:80]}", "#/", push=True)
             r = c.execute("SELECT * FROM extensions WHERE id=?", (cur.lastrowid,)).fetchone()
         return self.send_json(dict(r), 201)
 
@@ -2259,7 +2289,7 @@ class H(BaseHTTPRequestHandler):
             c.execute("INSERT INTO comments(task_id,user_id,body,mentions,created_at) VALUES(?,?,?,?,?)", (tid, me["id"], body, json.dumps(sorted(targets)), time.time()))
             self.log(c, me, "task", tid, "help", t["title"], {"snippet": msg[:120]}, t["project_id"])
             for uid in targets:
-                self.notify(c, uid, "help", f"{me['name']} cần hỗ trợ ở “{t['title']}”: {msg[:100]}", "#/tasks")
+                self.notify(c, uid, "help", f"{me['name']} cần hỗ trợ ở “{t['title']}”: {msg[:100]}", "#/tasks", push=True)
         return self.send_json({"ok": True, "sent_to": sorted(targets)}, 201)
 
     @staticmethod
@@ -2505,9 +2535,9 @@ class H(BaseHTTPRequestHandler):
         v["checklist"] = json.dumps(out, ensure_ascii=False)
 
     @staticmethod
-    def notify(c, uid, kind, text, link=""):
+    def notify(c, uid, kind, text, link="", push=False):
         if uid:
-            c.execute("INSERT INTO notifications(user_id,kind,text,link,created_at) VALUES(?,?,?,?,?)", (uid, kind, text[:300], link, time.time()))
+            c.execute("INSERT INTO notifications(user_id,kind,text,link,created_at,push_state) VALUES(?,?,?,?,?,?)", (uid, kind, text[:300], link, time.time(), int(push)))
 
     @staticmethod
     def link_rule(v):
