@@ -1298,7 +1298,7 @@ async function projectDetail(id) {
 }
 
 /* ---------- Tasklist (bảng ngang) trong trang dự án, dùng chung dữ liệu với bảng task ---------- */
-let tlGroup = "assignee", tlStatus = "", tlSearch = "", tlWho = "", tlType = "", tlAdding = null, tlNote = "", taskViewProject = null, tlSort = "";
+let tlGroup = "assignee", tlStatus = "", tlSearch = "", tlWho = "", tlType = "", tlAdding = null, tlNote = "", taskViewProject = null, tlSort = "prio";
 // sắp xếp trong từng nhóm; việc chưa có ngày xếp cuối
 const byTimeline = (a, b) => (a.start_date || a.due_date || "9999").localeCompare(b.start_date || b.due_date || "9999") || (a.due_date || "9999").localeCompare(b.due_date || "9999");
 const PRIO_RANK = {high: 0, normal: 1, low: 2};
@@ -1316,7 +1316,7 @@ function taskListSection(pid) {
   const typ = bind(el("select", {"aria-label": "Lọc theo loại hình công việc"}, opt(["", "Mọi loại hình"]), ...TTYPE.map(opt)), () => tlType, v => { tlType = v; });
   const stf = bind(el("select", {"aria-label": "Lọc trạng thái"}, opt(["", "Mọi trạng thái"]), ...TSTATUS.map(opt)), () => tlStatus, v => { tlStatus = v; });
   const grp = bind(el("select", {"aria-label": "Nhóm theo"}, ...[["assignee", "Nhóm theo nhân sự"], ["type", "Nhóm theo loại hình"], ["status", "Nhóm theo trạng thái"], ["none", "Không nhóm"]].map(opt)), () => tlGroup, v => { tlGroup = v; });
-  const srt = bind(el("select", {"aria-label": "Sắp xếp"}, ...[["", "Sắp xếp mặc định"], ["time", "Theo timeline"], ["prio", "Theo ưu tiên"]].map(opt)), () => tlSort, v => { tlSort = v; });
+  const srt = bind(el("select", {"aria-label": "Sắp xếp"}, ...[["prio", "Ưu tiên Cao trước, rồi timeline"], ["time", "Theo timeline"], ["", "Không sắp xếp"]].map(opt)), () => tlSort, v => { tlSort = v; });
   const count = el("span", {style: "color:var(--mute);font-weight:400"}), wrap = el("div", {class: "tw"});
   const box = el("div", {class: "panel tasklist", style: "margin-top:14px"},
     el("div", {class: "tools"}, el("h2", {style: "margin:0;flex:1;min-width:140px"}, "Tasklist ", count), q, who, typ, stf, grp, srt,
