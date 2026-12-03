@@ -1940,7 +1940,9 @@ class H(BaseHTTPRequestHandler):
                     if r["created_by"] == me["id"] and r["approval"] in ("pending", "rejected"):
                         allowed_keys, resubmit = {"title", "description", "priority", "due_date", "start_date", "task_type", "link", "checklist"}, r["approval"] == "rejected"
                     elif r["assignee_id"] == me["id"] and r["approval"] == "approved":
-                        allowed_keys = {"status", "blocked_reason", "link", "checklist"}
+                        allowed_keys = {"status", "blocked_reason", "link", "checklist", "task_type", "priority", "start_date"}
+                        if not r["due_date"]:  # hạn chưa có thì người làm được chọn; đã có thì đổi qua "Xin dời hạn" để được duyệt
+                            allowed_keys.add("due_date")
                     else:
                         raise Err(403, "Bạn chỉ cập nhật được task được giao cho mình hoặc task bạn đề xuất")
                 elif role not in T[tbl]["w"]:

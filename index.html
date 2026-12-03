@@ -640,7 +640,7 @@ function openTask(t, preset = {}) {
   const tail = [{k: "task_type", label: "Loại hình công việc", type: "select", empty: "— Chưa chọn —", opts: TTYPE}, {k: "priority", label: "Độ ưu tiên", type: "select", opts: Object.entries(PRIO)}, {k: "start_date", label: "Bắt đầu", type: "date"}, {k: "due_date", label: "Kết thúc (hạn)", type: "date"}];
   const proj = {k: "project_id", label: "Dự án", type: "select", int: true, req: true, opts: optsOf(projects)};
   const full = [proj, ...text, {k: "assignee_id", label: "Người phụ trách", type: "select", int: true, empty: "— Chưa giao —", opts: optsOf(activeUsers())}, ...stFields, ...tail];
-  const fields = !staff ? full : !t ? [proj, ...text, ...tail] : own ? [...text, ...tail] : mine ? [...stFields, linkF] : full;
+  const fields = !staff ? full : !t ? [proj, ...text, ...tail] : own ? [...text, ...tail] : mine ? [...stFields, linkF, ...tail.filter(f => f.k !== "due_date" || !t.due_date)] : full;
   const readonly = staff && !!t && !mine && !own;
   let note = "";
   if (!t && staff) note = "Task sẽ chờ Giám đốc hoặc PM của dự án duyệt trước khi lên bảng.";
@@ -1301,17 +1301,21 @@ function taskListSection(pid) {
     const sel = el("select", {class: "pill " + STATUS_PILL[t.status], disabled: !mine, "aria-label": "Trạng thái", onclick: e => e.stopPropagation(),
       onchange: async () => { await moveTask(t.id, sel.value); render(); }}, ...TSTATUS.map(opt));
     sel.value = t.status;
+    // nhân viên được chọn loại hình, ngày, ưu tiên cho việc được giao hoặc việc mình đề xuất chưa duyệt; hạn đã có thì phải "Xin dời hạn"
+    const own = me.role === "staff" && t.created_by === me.id && t.approval !== "approved";
+    const meta = edit || own || (me.role === "staff" && t.assignee_id === me.id && t.approval === "approved");
+    const typeSel = () => { const k = el("select", {class: "cellsel", "aria-label": "Loại hình công việc", onclick: e => e.stopPropagation(), onchange: () => patch(t, {task_type: k.value})}, opt(["", "— Chưa chọn —"]), ...TTYPE.map(opt));
+      k.value = t.task_type || ""; return k; };
     let whoCell, typeCell;
     if (edit) {  // admin/PM đổi người và loại hình ngay trong ô bằng danh sách thả xuống
       const people = [...activeUsers(), ...users.filter(u => u.id === t.assignee_id && !u.active)].sort(byName);
       const a = el("select", {class: "cellsel", "aria-label": "Người thực hiện", onclick: e => e.stopPropagation(), onchange: () => patch(t, {assignee_id: a.value ? Number(a.value) : null})},
         opt(["", "— Chưa giao —"]), ...people.map(u => opt([String(u.id), u.name])));
       a.value = t.assignee_id ? String(t.assignee_id) : ""; whoCell = el("div", {class: "who"}, t.assignee_id ? avatar(uname(t.assignee_id), 20) : "", a);
-      const k = el("select", {class: "cellsel", "aria-label": "Loại hình công việc", onclick: e => e.stopPropagation(), onchange: () => patch(t, {task_type: k.value})}, opt(["", "— Chưa chọn —"]), ...TTYPE.map(opt));
-      k.value = t.task_type || ""; typeCell = k;
+      typeCell = typeSel();
     } else {
       whoCell = t.assignee_id ? el("span", {class: "chip"}, avatar(uname(t.assignee_id), 20), uname(t.assignee_id)) : el("span", {style: "color:var(--mute)", textContent: "Chưa giao"});
-      typeCell = t.task_type ? el("span", {class: "chip", textContent: ttypeName(t.task_type)}) : el("span", {style: "color:var(--mute)", textContent: "—"});
+      typeCell = meta ? typeSel() : t.task_type ? el("span", {class: "chip", textContent: ttypeName(t.task_type)}) : el("span", {style: "color:var(--mute)", textContent: "—"});
     }
     const stop = e => e.stopPropagation();
     // tên việc: bấm vào tên để sửa ngay trong ô (Enter lưu, Esc huỷ)
@@ -1328,11 +1332,12 @@ function taskListSection(pid) {
       titleEl.onclick = e => { stop(e); begin(); };
       titleEl.onkeydown = e => { if (e.key === "Enter") begin(); };
     }
-    const dateCell = (key, label, cls = "") => edit
-      ? el("input", {type: "date", class: "cellsel " + cls, value: t[key] || "", "aria-label": label, onclick: stop, onchange: e => patch(t, {[key]: e.target.value})})
+    const dateCell = (key, label, cls = "") => meta && (key !== "due_date" || edit || own || !t.due_date)
+      // đang gõ dở năm (0002, 0020…) thì chưa lưu
+      ? el("input", {type: "date", class: "cellsel " + cls, value: t[key] || "", "aria-label": label, onclick: stop, onchange: e => { const v = e.target.value; if (!v || v >= "2000") patch(t, {[key]: v}); }})
       : el("span", {class: cls, textContent: fdate(t[key])});
     let prio;
-    if (edit) { prio = el("select", {class: "cellsel", "aria-label": "Độ ưu tiên", onclick: stop, onchange: () => patch(t, {priority: prio.value})}, ...Object.entries(PRIO).map(opt)); prio.value = t.priority; }
+    if (meta) { prio = el("select", {class: "cellsel", "aria-label": "Độ ưu tiên", onclick: stop, onchange: () => patch(t, {priority: prio.value})}, ...Object.entries(PRIO).map(opt)); prio.value = t.priority; }
     else prio = t.priority === "high" ? tag("Cao", "amber") : t.priority === "low" ? tag("Thấp") : "Thường";
     // link sản phẩm: admin/PM và người được giao việc dán link ngay trong ô; người khác chỉ xem
     const canLink = edit || (me.role === "staff" && t.assignee_id === me.id && t.approval === "approved");

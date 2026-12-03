@@ -412,7 +412,12 @@ def run(B, env, tmp):
     check("loại hình không hợp lệ bị từ chối", adm("POST", "tasks", {"project_id": pp["id"], "title": "x", "task_type": "khac"})[0] == 400 and adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": "abc"})[0] == 400)
     check("đổi loại hình và xoá loại hình (về trống)", adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": "design"})[1]["task_type"] == "design" and adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": ""})[1]["task_type"] == "")
     check("đổi người thực hiện ngay trên task (và bỏ giao)", adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": 4})[1]["assignee_id"] == 4 and adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": None})[1]["assignee_id"] is None)
-    check("nhân viên không đổi được người thực hiện hay loại hình của task được giao", st("PATCH", f"tasks/{ts1['id']}", {"assignee_id": 1, "task_type": "photo"})[1]["assignee_id"] == 4)
+    check("nhân viên không đổi được người thực hiện của task được giao", st("PATCH", f"tasks/{ts1['id']}", {"assignee_id": 1})[1]["assignee_id"] == 4)
+    mine = adm("POST", "tasks", {"project_id": pp["id"], "title": "Giao cho nhân viên", "assignee_id": 4})[1]
+    got_ = st("PATCH", f"tasks/{mine['id']}", {"task_type": "photo", "priority": "high", "start_date": "2026-06-01", "due_date": "2026-06-10", "title": "đổi tên"})[1]
+    check("nhân viên chọn được loại hình, ưu tiên, bắt đầu, kết thúc của việc được giao", (got_["task_type"], got_["priority"], got_["start_date"], got_["due_date"], got_["title"]) == ("photo", "high", "2026-06-01", "2026-06-10", "Giao cho nhân viên"), got_)
+    check("hạn đã đặt thì nhân viên không tự đổi hay xoá được", st("PATCH", f"tasks/{mine['id']}", {"due_date": "2026-07-01"})[1]["due_date"] == "2026-06-10" and st("PATCH", f"tasks/{mine['id']}", {"due_date": ""})[1]["due_date"] == "2026-06-10")
+    adm("DELETE", f"tasks/{mine['id']}")
     check("nhân viên đề xuất task được chọn loại hình", st("POST", "tasks", {"project_id": pp["id"], "title": "Đề xuất quay phim", "task_type": "video_shoot"})[1]["task_type"] == "video_shoot")
 
     print("Quy trình tạo dự án")
