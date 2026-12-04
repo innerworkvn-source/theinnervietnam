@@ -1842,13 +1842,16 @@ const toggleEventDone = async (e, btn) => { btn.disabled = true; try { await api
 const doneBtn = e => el("button", {type: "button", class: "evdone" + (e.done ? " on" : ""), textContent: e.done ? "✓ Đã hoàn thành" : "Hoàn thành", title: e.done ? "Bấm để mở lại sự kiện" : "Đánh dấu đã hoàn thành",
   onclick: ev => { ev.stopPropagation(); toggleEventDone(e, ev.currentTarget); }, onkeydown: ev => ev.stopPropagation()});
 function openEvent(e, dayStr) {
-  formDialog({title: e ? "Sửa sự kiện" : "Thêm sự kiện", values: e || {start_at: dayStr + "T09:00", end_at: "", remind_min: 15}, fields: [
+  // Nút Hoàn thành trong hộp sửa: lưu luôn nội dung đang sửa rồi đổi trạng thái hoàn thành
+  let flip = false;
+  const finish = e ? el("button", {type: "button", textContent: e.done ? "Mở lại" : "✓ Hoàn thành", onclick: ev => { flip = true; ev.currentTarget.form.requestSubmit(); flip = false; }}) : "";
+  formDialog({rowLink: finish, title: e ? "Sửa sự kiện" : "Thêm sự kiện", values: e || {start_at: dayStr + "T09:00", end_at: "", remind_min: 15}, fields: [
     {k: "title", label: "Tiêu đề", req: true, max: 200},
     {k: "start_at", label: "Bắt đầu", type: "datetime-local", req: true}, {k: "end_at", label: "Kết thúc (tuỳ chọn)", type: "datetime-local"},
     {k: "remind_min", label: "Nhắc trước (Telegram, thông báo thiết bị)", type: "select", int: true, opts: [[0, "Không nhắc"], [5, "5 phút"], [15, "15 phút"], [30, "30 phút"], [60, "1 giờ"], [1440, "1 ngày"]]},
     {k: "note", label: "Ghi chú", type: "textarea", max: 1000}],
     note: "Lịch này chỉ mình bạn xem được.",
-    onSave: b => api(e ? "PATCH" : "POST", e ? "events/" + e.id : "events", e ? {...b, _ver: e.updated_at} : b), onDelete: e ? () => api("DELETE", "events/" + e.id) : null});
+    onSave: b => api(e ? "PATCH" : "POST", e ? "events/" + e.id : "events", e ? {...b, ...(flip ? {done: e.done ? 0 : 1} : {}), _ver: e.updated_at} : b), onDelete: e ? () => api("DELETE", "events/" + e.id) : null});
 }
 let calMode = "month", calMonth = null, calSel = null;
 const FULL_WD = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
