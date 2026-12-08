@@ -624,7 +624,7 @@ function openExtend(t) {
     onSave: b => api("POST", "tasks/" + t.id + "/extend", b)});
 }
 function openHelp(t) {
-  formDialog({title: "Cần hỗ trợ · " + t.title, note: "Người nhận sẽ có thông báo, nội dung cũng được ghi vào bình luận của task.", fields: [
+  formDialog({title: "Cần hỗ trợ · " + t.title, note: "Người nhận sẽ có thông báo.", fields: [
     {k: "to_user_id", label: "Gửi cho", type: "select", int: true, empty: "— PM của dự án (mặc định) —", opts: activeUsers().filter(u => u.id !== me.id).map(u => [u.id, u.name + (jobName(u) ? " · " + jobName(u) : "")])},
     {k: "message", label: "Bạn đang vướng gì, cần ai giúp gì", type: "textarea", req: true, max: 300}],
     onSave: b => api("POST", "tasks/" + t.id + "/help", {message: b.message, ...(b.to_user_id ? {to_user_id: b.to_user_id} : {})})});
@@ -655,7 +655,7 @@ function openTask(t, preset = {}) {
     rowLink: t && t.link ? linkChip(t.link, true) : "",
     note, fields, values: t || {status: "doing", priority: "normal", assignee_id: canEdit() ? null : me.id, ...preset}, readonly,
     extra: t ? el("div", {}, t.done_review === "pending" ? el("div", {class: "rv-b"}, el("b", {textContent: "Đã báo xong, chờ duyệt kết quả"}), el("span", {textContent: t.link ? " · kiểm tra link ở dưới rồi duyệt." : ""}), canReview(t) ? el("div", {class: "row", style: "gap:8px;margin-top:8px"}, el("button", {type: "button", class: "primary", textContent: "Duyệt kết quả", onclick: async () => { if (await resultAct(t, true)) document.querySelector("dialog[open]")?.close(); }}), el("button", {type: "button", textContent: "Yêu cầu sửa", onclick: async () => { if (await resultAct(t, false)) document.querySelector("dialog[open]")?.close(); }})) : "") : t.done_review === "rejected" && t.status !== "done" && t.review_note ? el("div", {class: "rv-b red"}, el("b", {textContent: "Cần sửa lại: "}), el("span", {textContent: t.review_note})) : "",
-      t.approval === "approved" && t.status !== "done" && t.assignee_id === me.id ? el("div", {class: "row", style: "margin:10px 0 0;gap:8px;flex-wrap:wrap"}, el("button", {type: "button", textContent: "Xin dời hạn", onclick: () => openExtend(t)}), el("button", {type: "button", textContent: "Cần hỗ trợ", onclick: () => openHelp(t)})) : "", taskExtras(t)) : null,
+      t.approval === "approved" && t.status !== "done" && t.assignee_id === me.id ? el("div", {class: "row", style: "margin:10px 0 0;gap:8px;flex-wrap:wrap"}, el("button", {type: "button", textContent: "Xin dời hạn", onclick: () => openExtend(t)}), el("button", {type: "button", textContent: "Cần hỗ trợ", onclick: () => openHelp(t)})) : "") : null,
     onSave: b => api(t ? "PATCH" : "POST", t ? "tasks/" + t.id : "tasks", t ? {...b, _ver: t.updated_at} : b),
     onDelete: t && canEdit() ? () => api("DELETE", "tasks/" + t.id) : null});
 }
@@ -697,17 +697,6 @@ function checklistInto(body, t) {
       a.length && d === a.length && cur.status !== "done" && editable ? el("div", {class: "cl-fin"}, "Đã xong mọi bước. ", el("button", {type: "button", class: "primary", textContent: "Đánh dấu task hoàn thành", onclick: async () => { if (me.role === "staff") { finishTask(cur); return; } try { cur = await api("PATCH", "tasks/" + cur.id, {status: "done", _ver: cur.updated_at}); await reload(); draw(); } catch (x) { alert(x.message); } }})) : "");
   }
   draw();
-}
-function taskExtras(t) {
-  const tabs = el("div", {class: "row", style: "margin-bottom:8px"}), body = el("div");
-  const nc = clOf(t), names = ["Bình luận", nc.length ? `Checklist ${nc.filter(x => x.d).length}/${nc.length}` : "Checklist", "File", "Timeline"];
-  const load = [commentsInto, checklistInto, (b, x) => filesInto(b, "task_id", x.id), (b, x) => timelineInto(b, "task", x.id)];
-  function show(i) {
-    tabs.replaceChildren(...names.map((n, j) => el("button", {type: "button", class: j === i ? "primary" : "", textContent: n, onclick: () => show(j)})));
-    body.replaceChildren(el("div", {class: "empty", textContent: "Đang tải…"})); load[i](body, t);
-  }
-  show(0);
-  return el("div", {style: "margin-top:14px;border-top:1px solid var(--line);padding-top:10px"}, tabs, body);
 }
 async function commentsInto(body, t) {
   let list;
@@ -1398,7 +1387,7 @@ function taskListSection(pid) {
       };
       linkCell = el("div", {style: "display:flex;gap:6px;align-items:center"}, li, linkChip(t.link));
     } else linkCell = t.link ? linkChip(t.link) : el("span", {style: "color:var(--mute)", textContent: "—"});
-    const detail = el("button", {class: "plus", textContent: "⤢", title: "Mở chi tiết (mô tả, bình luận, file, lịch sử)", "aria-label": "Mở chi tiết việc " + t.title, onclick: e => { stop(e); openTask(t); }});
+    const detail = el("button", {class: "plus", textContent: "⤢", title: "Mở chi tiết việc", "aria-label": "Mở chi tiết việc " + t.title, onclick: e => { stop(e); openTask(t); }});
     const del = edit ? el("button", {class: "plus danger-x", textContent: "✕", title: "Xoá việc", "aria-label": "Xoá việc " + t.title,
       onclick: async e => { stop(e); if (!confirm(`Xoá việc “${t.title}”? Không thể hoàn tác.`)) return; try { await api("DELETE", "tasks/" + t.id); await reload(); } catch (x) { alert(x.message); } }}) : "";
     return el("tr", {class: "trow"},
