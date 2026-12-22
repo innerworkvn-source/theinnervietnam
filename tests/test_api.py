@@ -466,6 +466,9 @@ def run(B, env, tmp):
     sm = adm("GET", "finance/summary?from=2031-01-01&to=2031-01-31")[1]["by_project"]
     check("lương chưa trả không tính là tiền đã chi", sum(x["labor_cash"] for x in sm) == 0)
     adm("DELETE", f"finance/{late_sal['id']}")
+    early = adm("POST", "finance", {"kind": "income", "status": "paid", "amount": 8_000_000, "entry_date": "2032-12-05", "due_date": "2033-01-15"})[1]
+    check("doanh thu đã thu sớm tính vào tháng thu thật", pnl(2032)["2032-12"]["revenue"] == 8_000_000 and pnl(2033)["2033-01"]["revenue"] == 0)
+    adm("DELETE", f"finance/{early['id']}")
     check("nhân viên không xem được P&L và khoản cố định", st("GET", "finance/pnl")[0] == 403 and st("GET", "recurring")[0] == 403)
     check("ngày trả không hợp lệ bị từ chối", adm("POST", "recurring", {"name": "x", "amount": 1, "pay_day": 40})[0] == 400)
     rc = adm("POST", "recurring", {"name": "BHXH", "amount": 2_000_000, "pay_day": 25, "month_offset": 0})[1]

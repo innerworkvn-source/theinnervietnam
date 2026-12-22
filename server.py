@@ -2028,8 +2028,8 @@ class H(BaseHTTPRequestHandler):
                 cash = (r["entry_date"] if r["status"] == "paid" else r["due_date"])[:7]
                 if cash in months:
                     months[cash]["cash_in" if income else "cash_out"] += r["amount"]
-                if income:  # doanh thu thuộc tháng theo hạn hợp đồng
-                    k, m = "revenue", (r["due_date"] or r["entry_date"])[:7]
+                if income:  # đã thu thì tính theo ngày thu thật, chưa thu theo hạn (khớp khối Dòng tiền)
+                    k, m = "revenue", cash
                 elif r["exp_type"] == "salary":
                     continue  # nằm trong giá vốn
                 else:

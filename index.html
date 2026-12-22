@@ -2141,7 +2141,7 @@ async function pnlSection() {
     table([["Doanh thu", "revenue"], ["Giá vốn (lương nhân sự)", "cogs"], ["Chi cố định", "fixed"], ["Chi khác", "other"], ["Lãi vay, thuế", "fin"], ["Lãi / lỗ", "profit", true]]),
     el("h4", {textContent: "B. Dòng tiền (theo ngày trả; chưa trả thì theo hạn)"}),
     table([["Tiền vào", "cash_in"], ["Tiền ra", "cash_out"], ["Còn lại", "net", true]]),
-    el("div", {class: "legend", textContent: "Cả hai bảng gồm cả khoản dự kiến. Lương và khoản cố định được tạo trước tối đa 1 tháng nên các tháng xa hơn chưa đủ chi phí."}),
+    el("div", {class: "legend", textContent: "Cả hai bảng gồm cả khoản dự kiến. Doanh thu đã thu tính theo ngày thu, chưa thu theo hạn hợp đồng. Lương và khoản cố định được tạo trước tối đa 1 tháng nên các tháng xa hơn chưa đủ chi phí."}),
     el("h4", {textContent: "Khoản cố định hàng tháng"}),
     el("div", {class: "row", style: "margin-bottom:8px"}, el("button", {type: "button", textContent: "+ Thêm khoản cố định", onclick: () => openRecurring()})),
     rec.length ? tbl(["Tên", "Số tiền", "Ngày trả", "Trả cho", "Tình trạng"], rec.map(r => ({click: () => openRecurring(r), cells: [r.name, money(r.amount), "Ngày " + r.pay_day, r.month_offset ? "Tháng trước" : "Tháng này", r.active ? "Đang áp dụng" : "Ngừng"]})), [1])
