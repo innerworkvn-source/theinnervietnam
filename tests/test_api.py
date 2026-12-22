@@ -446,6 +446,18 @@ def run(B, env, tmp):
     adm("DELETE", f"tasks/{mine['id']}")
     check("nhân viên đề xuất task được chọn loại hình", st("POST", "tasks", {"project_id": pp["id"], "title": "Đề xuất quay phim", "task_type": "video_shoot"})[1]["task_type"] == "video_shoot")
 
+    print("Scope of work tự sinh task")
+    sp = adm("POST", "projects", {"name": "Scope tự sinh", "client_id": base["id"], "pm_id": 2, "start_date": "2026-03-01", "end_date": "2026-09-30",
+                                  "duration_type": "long", "deal_status": "won", "budget": 1_000_000,
+                                  "scope": "# Nội dung\n1. Viết 10 bài đăng\n\n2. Quay 2 video"})[1]
+    sts = lambda: sorted((t for t in adm("GET", "tasks")[1] if t["project_id"] == sp["id"]), key=lambda t: t["id"])
+    check("mỗi dòng scope thành một task đã gắn hạng mục, bỏ dòng tiêu đề và dòng trống",
+          [(t["title"], t["scope_item"]) for t in sts()] == [("Viết 10 bài đăng", "1. Viết 10 bài đăng"), ("Quay 2 video", "2. Quay 2 video")], str(sts()))
+    adm("DELETE", f"tasks/{sts()[0]['id']}")
+    adm("PATCH", f"projects/{sp['id']}", {"scope": "# Nội dung\n1. Viết 10 bài đăng\n2. Thiết kế 5 banner\n3. Quay 2 video"})
+    check("sửa scope chỉ thêm task cho dòng mới; đổi số thứ tự không nhân đôi, task đã xoá không sống lại",
+          [t["title"] for t in sts()] == ["Quay 2 video", "Thiết kế 5 banner"], str(sts()))
+
     print("Quy trình tạo dự án")
     full = {"name": "Dự án đủ thông tin", "client_id": base["id"], "pm_id": 2, "start_date": "2026-03-01", "end_date": "2026-09-30",
             "duration_type": "long", "deal_status": "won", "budget": 60_000_000, "scope": SCOPE, "scope_types": "video_edit,content"}

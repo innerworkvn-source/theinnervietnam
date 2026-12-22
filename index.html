@@ -1206,7 +1206,7 @@ function openProject(p, preset = {}) {
     {k: "budget", label: "Tổng thu của dự án (đ)", type: "number", req: true},
     {k: "contract", label: p ? "Thêm file hợp đồng" : "File hợp đồng", type: "file", hint: "PDF, Word, ảnh… Chỉ Giám đốc và PM xem được."},
     {k: "scope", label: "Scope of work", type: "textarea", rows: 6, req: true, max: 5000,
-      placeholder: "Ghi rõ dự án gồm những hạng mục gì, số lượng, yêu cầu, mốc bàn giao… để chia việc cho nhân viên.", hint: "Tối thiểu 20 ký tự."},
+      placeholder: "Ghi rõ dự án gồm những hạng mục gì, số lượng, yêu cầu, mốc bàn giao… để chia việc cho nhân viên.", hint: "Tối thiểu 20 ký tự. Mỗi dòng mới sẽ tự thành một task; dòng bắt đầu bằng “# ” là tiêu đề, không tạo task."},
     {k: "scope_types", label: "Loại hình công việc trong dự án", type: "checks", req: true, opts: TTYPE},
     ...(p ? [{k: "status", label: "Tiến độ thực hiện", type: "select", opts: Object.entries(PSTATUS)}] : []),
     {k: "description", label: "Ghi chú thêm", type: "textarea", max: 2000}],

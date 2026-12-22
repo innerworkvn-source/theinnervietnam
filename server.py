@@ -12,7 +12,7 @@ Biến môi trường (tuỳ chọn):
 Vai trò: admin (toàn quyền + tài chính + nhân sự), pm (khách hàng, dự án, task),
 staff (xem, cập nhật task được giao, ghi giờ làm). Người đăng ký đầu tiên là admin.
 """
-import sys, base64, contextlib, csv, hashlib, hmac, io, json, math, os, secrets, sqlite3, threading, time, unicodedata, urllib.error, urllib.request
+import sys, base64, contextlib, csv, hashlib, hmac, io, json, math, os, re, secrets, sqlite3, threading, time, unicodedata, urllib.error, urllib.request
 from datetime import date, datetime, timedelta, timezone, time as dtime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -2013,6 +2013,7 @@ class H(BaseHTTPRequestHandler):
                     self.notify(c, r["assignee_id"], "assigned", f"{me['name']} giao việc cho bạn: {r['title']}", "#/tasks")
                 if tbl == "projects":
                     self.sync_contract(c, me, r, None)
+                    self.sync_scope_tasks(c, me, r, None)
             return self.send_json(dict(r), 201)
 
         if len(p) == 2 and p[1].isdigit() and method in ("PATCH", "DELETE"):
@@ -2116,8 +2117,29 @@ class H(BaseHTTPRequestHandler):
                         self.notify(c, uid, "result", f"{me['name']} báo xong: {new['title']}. Vào kiểm tra link và duyệt", "#/", push=True)
                 if tbl == "projects":
                     self.sync_contract(c, me, new, r)
+                    self.sync_scope_tasks(c, me, new, r)
             return self.send_json(dict(new))
         raise Err(404, "Không tìm thấy")
+
+    def sync_scope_tasks(self, c, me, project, old):
+        """Mỗi dòng MỚI trong Scope of work thành một task đã gắn hạng mục. Không sửa hay xoá task đã có;
+        dòng đã có từ trước (kể cả chỉ đổi số thứ tự) không tạo lại, nên task đã xoá không tự sống lại."""
+        def key(line):
+            return " ".join(re.sub(r"^\d+[.)]?\s+", "", line.strip()).split()).lower()
+
+        seen = {key(x) for x in (old["scope"] if old else "").split("\n")}
+        seen |= {key(r["scope_item"]) for r in c.execute("SELECT scope_item FROM tasks WHERE project_id=?", (project["id"],))}
+        for line in (x.strip() for x in project["scope"].split("\n")):
+            k = key(line)
+            if not k or re.match(r"#\s", line) or k in seen:
+                continue
+            seen.add(k)
+            now = time.time()
+            v = {"project_id": project["id"], "title": re.sub(r"^(\d+[.)]?|[-*•+])\s+", "", line)[:200], "scope_item": line[:300],
+                 "approval": "approved", "approved_by": me["id"], "created_by": me["id"], "created_at": now, "updated_at": now}
+            self.task_blocked(v, None, now)
+            cur = c.execute(f"INSERT INTO tasks({','.join(v)}) VALUES({','.join('?'*len(v))})", tuple(v.values()))
+            self.log_change(c, me, "tasks", c.execute("SELECT * FROM tasks WHERE id=?", (cur.lastrowid,)).fetchone(), None, "create")
 
     # ---- duyệt task, bình luận, file, nhật ký
     def qs(self, k):
