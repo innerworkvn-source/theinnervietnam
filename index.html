@@ -956,7 +956,9 @@ function moneyCard(left, {entries, labM, tot, mc, mt, picker}) {
   // Quy ước kế toán: Chi = giá vốn hàng bán (chi phí nhân sự); Ròng = Thu − giá vốn; P&L = Thu − giá vốn − mọi chi phí còn lại (gồm lãi vay và thuế)
   const brk = r => { const ex = entries.filter(e => e.kind === "expense" && e.status === "paid" && inR(e.entry_date, r)), sm = t => ex.filter(e => e.exp_type === t).reduce((a, e) => a + e.amount, 0); return {interest: sm("interest"), tax: sm("tax")}; };
   const pS = (r, k, f) => entries.filter(e => e.kind === k && !isSalary(e) && e.status === "planned" && (!r || (e.due_date && e.due_date <= r.to)) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
-  const salDue = (r, f) => entries.filter(e => isSalary(e) && e.status === "planned" && (!r || (e.due_date && e.due_date <= r.to)) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
+  // tháng làm việc của khoản lương (giống acc_month ở máy chủ): không ghi rõ thì là tháng trước hạn trả
+  const salMonth = e => { if (e.for_month) return e.for_month; if (!e.due_date) return ""; const [y, m] = e.due_date.split("-").map(Number); return ymd(new Date(y, m - 2, 1)).slice(0, 7); };
+  const salDue = (r, f) => entries.filter(e => isSalary(e) && e.status === "planned" && (!r || (salMonth(e) && salMonth(e) <= r.to.slice(0, 7))) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
   const D = r => { const t = r === mc.r ? tot : mt.get(r), b = brk(r), rcv = pS(r, "income"), isFin = e => e.exp_type === "interest" || e.exp_type === "tax", pay = pS(r, "expense", e => !isFin(e)), payFin = pS(r, "expense", isFin);
     const oPaid = t.ep - b.interest - b.tax, fPaid = b.interest + b.tax, o = {ipaid: t.ip, rcv, rcvLate: pS(r, "income", finLate), ip: t.ip + rcv, cogs: t.labor, cashLabor: t.cash, oPaid, pay, payLate: pS(r, "expense", e => !isFin(e) && finLate(e)), payAll: pay + payFin + salDue(r), payAllLate: pS(r, "expense", finLate) + salDue(r, finLate), other: oPaid + pay, fPaid, payFin, fin: fPaid + payFin, ...b};
     o.pl = o.ip - o.cogs - o.other - o.fin; o.plCash = o.ipaid - o.cashLabor - o.oPaid - o.fPaid; return o; };
@@ -983,7 +985,7 @@ function moneyCard(left, {entries, labM, tot, mc, mt, picker}) {
       ["P&L thực tế", cur0.plCash, x => x.plCash, true, cur0.ipaid ? `Tiền mặt, không gồm công nợ · biên ${Math.round(cur0.plCash / cur0.ipaid * 100)}%` : "Chưa có thực thu"]].map(([l, cur, f, good, sub]) =>
       el("div", {class: l === "P&L thực tế" ? "key" : ""}, el("small", {textContent: l}), el("b", {textContent: short(cur), style: cur < 0 ? "color:#ffb59a" : ""}), cmpRow(cur, r => f(D(r)), mc, good, short), sub ? el("small", {class: "pl-sub", textContent: sub}) : "")), statusEl),
     dbtEl = el("div", {class: "mg dbt"}, ...[["Công nợ phải thu", cur0.rcv, cur0.rcvLate, entries.filter(e => e.kind === "income" && finLate(e)).length, "Chưa thu từ khách"],
-      ["Công nợ phải chi", cur0.payAll, cur0.payAllLate, entries.filter(e => e.kind === "expense" && !isSalary(e) && finLate(e)).length, "Chưa trả nhà cung cấp, nhân sự"]].map(([l, n, late, k, hint]) =>
+      ["Công nợ phải chi", cur0.payAll, cur0.payAllLate, entries.filter(e => e.kind === "expense" && finLate(e)).length, "Chưa trả nhà cung cấp, nhân sự"]].map(([l, n, late, k, hint]) =>
       el("div", {}, el("small", {textContent: l}), el("b", {textContent: short(n)}), el("small", {class: "pl-sub", textContent: hint}),
         late ? el("span", {class: "dl dn", textContent: `Quá hạn ${short(late)} (${k} khoản)`}) : el("span", {class: "dl", textContent: "Không có khoản quá hạn"})))),
     (() => { const h = el("div", {class: "lchart"}); h.innerHTML = lineSvg([{name: "Thực thu", vals: inc, color: "#ffffff", fmt: money}, {name: "Giá vốn", vals: lab, color: "#ff8a5c", fmt: money}, {name: "P&L thực tế", vals: pl, color: "#9ef0c4", dash: true, fmt: money}], months.map(mlabel), 560, 130, true); return h; })(),
