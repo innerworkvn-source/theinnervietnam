@@ -1332,10 +1332,11 @@ function taskListSection(pid) {
   const box = el("div", {class: "panel tasklist", style: "margin-top:14px"},
     el("div", {class: "tools"}, el("h2", {style: "margin:0;flex:1;min-width:140px"}, "Tasklist ", count), q, who, typ, stf, grp, srt,
       el("button", {textContent: "Mở bảng task ›", title: "Xem các việc này trên bảng Kanban", onclick: () => { taskViewProject = pid; location.hash = "#/tasks"; }})), wrap);
-  const heads = ["Task", "Loại hình", "Project", "Trạng thái", "Link sản phẩm", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên", ""];
+  const heads = ["Task", "Loại hình", "Hạng mục scope", "Project", "Trạng thái", "Link sản phẩm", "Người thực hiện", "Bắt đầu", "Kết thúc", "Ưu tiên", ""];
 
   const patch = async (t, body) => { try { await api("PATCH", "tasks/" + t.id, body); await reload(); } catch (x) { alert(x.message); render(); } };
   function row(t, n) {
+    const stop = e => e.stopPropagation();
     const mine = me.role !== "staff" || t.assignee_id === me.id, edit = canEdit();
     const chk = el("input", {type: "checkbox", checked: t.status === "done", disabled: !mine, "aria-label": "Đánh dấu hoàn thành", onclick: e => e.stopPropagation(),
       onchange: async () => { await moveTask(t.id, chk.checked ? "done" : "doing"); render(); }});
@@ -1347,6 +1348,12 @@ function taskListSection(pid) {
     const meta = edit || own || (me.role === "staff" && t.assignee_id === me.id && t.approval === "approved");
     const typeSel = () => { const k = el("select", {class: "cellsel", "aria-label": "Loại hình công việc", onclick: e => e.stopPropagation(), onchange: () => patch(t, {task_type: k.value})}, opt(["", "— Chưa chọn —"]), ...TTYPE.map(opt));
       k.value = t.task_type || ""; return k; };
+    // hạng mục scope: mỗi dòng trong Scope of work của dự án (bỏ số thứ tự đầu dòng) là một lựa chọn
+    const scopeLines = (() => { const p = projects.find(x => x.id === t.project_id); return p && p.scope ? p.scope.split("\n").map(x => x.trim()).filter(x => x && !/^#\s/.test(x)) : []; })();
+    const scopeLbl = x => { const y = x.replace(/^\d+[.)]?\s+/, "").replace(/\s+/g, " "); return y.length > 60 ? y.slice(0, 57) + "…" : y; };
+    const scopeCell = () => { if (!edit) return t.scope_item ? el("span", {class: "chip", textContent: scopeLbl(t.scope_item), title: t.scope_item}) : el("span", {style: "color:var(--mute)", textContent: "—"});
+      const k = el("select", {class: "cellsel", "aria-label": "Hạng mục scope", onclick: stop, onchange: () => patch(t, {scope_item: k.value})}, opt(["", "— Chưa gắn —"]), ...[...new Set([...scopeLines, ...(t.scope_item ? [t.scope_item] : [])])].map(x => opt([x, scopeLbl(x)])));
+      k.value = t.scope_item || ""; return k; };
     let whoCell, typeCell;
     if (edit) {  // admin/PM đổi người và loại hình ngay trong ô bằng danh sách thả xuống
       const people = [...activeUsers(), ...users.filter(u => u.id === t.assignee_id && !u.active)].sort(byName);
@@ -1358,7 +1365,6 @@ function taskListSection(pid) {
       whoCell = t.assignee_id ? el("span", {class: "chip"}, avatar(uname(t.assignee_id), 20), uname(t.assignee_id)) : el("span", {style: "color:var(--mute)", textContent: "Chưa giao"});
       typeCell = meta ? typeSel() : t.task_type ? el("span", {class: "chip", textContent: ttypeName(t.task_type)}) : el("span", {style: "color:var(--mute)", textContent: "—"});
     }
-    const stop = e => e.stopPropagation();
     // tên việc: bấm vào tên để sửa ngay trong ô (Enter lưu, Esc huỷ)
     const titleEl = el("span", {class: "title" + (edit ? " editable" : ""), textContent: t.title, title: edit ? "Bấm để sửa tên" : t.title, tabIndex: edit ? 0 : -1});
     if (edit) {
@@ -1397,7 +1403,7 @@ function taskListSection(pid) {
       onclick: async e => { stop(e); if (!confirm(`Xoá việc “${t.title}”? Không thể hoàn tác.`)) return; try { await api("DELETE", "tasks/" + t.id); await reload(); } catch (x) { alert(x.message); } }}) : "";
     return el("tr", {class: "trow"},
       el("td", {class: "sticky"}, el("div", {class: "tcell"}, chk, el("span", {class: "num", textContent: n}), titleEl)),
-      el("td", {}, typeCell), el("td", {}, el("span", {class: "chip", textContent: pname(t.project_id)})), el("td", {}, sel), el("td", {}, linkCell), el("td", {}, whoCell),
+      el("td", {}, typeCell), el("td", {}, scopeCell()), el("td", {}, el("span", {class: "chip", textContent: pname(t.project_id)})), el("td", {}, sel), el("td", {}, linkCell), el("td", {}, whoCell),
       el("td", {}, dateCell("start_date", "Ngày bắt đầu")), el("td", {}, dateCell("due_date", "Ngày kết thúc", overdue(t) ? "late" : "")),
       el("td", {}, prio), el("td", {class: "acts"}, detail, del));
   }

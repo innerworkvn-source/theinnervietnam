@@ -430,6 +430,7 @@ def run(B, env, tmp):
     check("task không chọn loại hình thì để trống", adm("POST", "tasks", {"project_id": pp["id"], "title": "Chưa phân loại"})[1]["task_type"] == "")
     check("loại hình không hợp lệ bị từ chối", adm("POST", "tasks", {"project_id": pp["id"], "title": "x", "task_type": "khac"})[0] == 400 and adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": "abc"})[0] == 400)
     check("đổi loại hình và xoá loại hình (về trống)", adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": "design"})[1]["task_type"] == "design" and adm("PATCH", f"tasks/{made[0]['id']}", {"task_type": ""})[1]["task_type"] == "")
+    check("gắn hạng mục scope vào task và gỡ ra", adm("PATCH", f"tasks/{made[0]['id']}", {"scope_item": "3 Sản xuất nội dung"})[1]["scope_item"] == "3 Sản xuất nội dung" and adm("PATCH", f"tasks/{made[0]['id']}", {"scope_item": ""})[1]["scope_item"] == "")
     check("đổi người thực hiện ngay trên task (và bỏ giao)", adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": 4})[1]["assignee_id"] == 4 and adm("PATCH", f"tasks/{made[1]['id']}", {"assignee_id": None})[1]["assignee_id"] is None)
     check("nhân viên không đổi được người thực hiện của task được giao", st("PATCH", f"tasks/{ts1['id']}", {"assignee_id": 1})[1]["assignee_id"] == 4)
     mine = adm("POST", "tasks", {"project_id": pp["id"], "title": "Giao cho nhân viên", "assignee_id": 4})[1]

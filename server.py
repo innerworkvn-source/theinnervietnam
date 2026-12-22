@@ -112,7 +112,7 @@ def init_db():
           assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
           status TEXT NOT NULL DEFAULT 'todo', priority TEXT NOT NULL DEFAULT 'normal',
           due_date TEXT NOT NULL DEFAULT '', start_date TEXT NOT NULL DEFAULT '',
-          task_type TEXT NOT NULL DEFAULT '',
+          task_type TEXT NOT NULL DEFAULT '', scope_item TEXT NOT NULL DEFAULT '',
           blocked_reason TEXT NOT NULL DEFAULT '', blocked_since REAL,
           created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
           approval TEXT NOT NULL DEFAULT 'approved', approved_by INTEGER, reject_reason TEXT NOT NULL DEFAULT '',
@@ -218,6 +218,8 @@ def init_db():
             c.execute("ALTER TABLE tasks ADD COLUMN start_date TEXT NOT NULL DEFAULT ''")
         if "task_type" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN task_type TEXT NOT NULL DEFAULT ''")
+        if "scope_item" not in have:
+            c.execute("ALTER TABLE tasks ADD COLUMN scope_item TEXT NOT NULL DEFAULT ''")
         if "done_review" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN done_review TEXT NOT NULL DEFAULT ''")
             c.execute("ALTER TABLE tasks ADD COLUMN review_note TEXT NOT NULL DEFAULT ''")
@@ -282,7 +284,7 @@ T = {
         "assignee_id": fk("users"), "status": enum(("todo", "doing", "blocked", "done")),
         "priority": enum(("normal", "low", "high")), "due_date": dt(), "start_date": dt(),
         "task_type": enum(("", "content", "script", "design", "video_edit", "video_shoot", "photo", "retouch", "ads", "plan", "other")), "blocked_reason": txt(500),
-        "link": txt(500), "checklist": txt(6000)}},
+        "link": txt(500), "checklist": txt(6000), "scope_item": txt(300)}},
     "timesheets": {"w": ("admin", "pm", "staff"), "order": "work_date DESC, id DESC", "f": {
         "project_id": fk("projects", True), "task_id": fk("tasks"), "work_date": dt(True),
         "hours": num(True), "note": txt(300)}},
