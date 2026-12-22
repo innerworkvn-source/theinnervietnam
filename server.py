@@ -1308,7 +1308,7 @@ class H(BaseHTTPRequestHandler):
             raise Err(401, "Khoá không đúng")
 
     def ext_report(self):
-        """Số liệu tổng hợp chỉ đọc cho báo cáo công ty. Dùng khoá riêng REPORT_API_KEY; không trả email, điện thoại, lương, ghi chú."""
+        """Số liệu tổng hợp chỉ đọc cho báo cáo công ty. Dùng khoá riêng REPORT_API_KEY; không trả email, điện thoại, ghi chú. Có khoản chi và lương trong tháng (theo yêu cầu Giám đốc)."""
         if len(REPORT_KEY) < 24:
             raise Err(404, "Không tìm thấy")
         tk = ("reportkey", self.client_ip())
@@ -1362,6 +1362,14 @@ class H(BaseHTTPRequestHandler):
                 "WHERE f.kind='income' AND ((f.status='paid' AND substr(f.entry_date,1,7)=?) OR "
                 "(f.status='planned' AND f.due_date!='' AND (substr(f.due_date,1,7)=? OR f.due_date<?))) "
                 "ORDER BY f.status,client,date", month, month, today)
+            # khoản chi thuộc tháng (lương theo tháng làm việc) và khoản chưa trả đã quá hạn
+            rows = c.execute("SELECT f.*,COALESCE(u.name,'') staff,COALESCE(p.name,'') project FROM finance f "
+                             "LEFT JOIN users u ON u.id=f.staff_id LEFT JOIN projects p ON p.id=f.project_id WHERE f.kind='expense'").fetchall()
+        data["finance"]["expense_items"] = [
+            {"category": r["category"], "staff": r["staff"], "project": r["project"], "amount": r["amount"], "status": r["status"],
+             "date": r["entry_date"] if r["status"] == "paid" else r["due_date"]}
+            for r in rows if acc_month(r) == month or (r["status"] == "planned" and r["due_date"] and r["due_date"] < today)]
+        data["finance"]["pnl_month"] = next(x for x in self.finance_pnl()["months"] if x["m"] == month)
         return self.send_json(data)
 
     def ext_add_event(self):

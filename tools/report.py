@@ -49,3 +49,13 @@ for title, st in (("Đã thu trong tháng", "paid"), ("Còn phải thu (đến h
     print(f"\n  {title}: {m(sum(x['amount'] for x in items))}")
     for x in items:
         print(f"   • {x['client'] or '(không gắn khách)'} – {x['project'] or 'Chung'}: {m(x['amount'])} ({x['category'] or '-'}, {x['date']})")
+for title, st in (("Cần chi (chưa trả)", "planned"), ("Đã chi", "paid")):
+    items = [x for x in f.get("expense_items", []) if x["status"] == st]
+    print(f"\n  {title}: {m(sum(x['amount'] for x in items))}")
+    for x in items:
+        print(f"   • {x['category'] or 'Chưa phân loại'}" + (f" – {x['staff']}" if x["staff"] else "") + (f" [{x['project']}]" if x["project"] else "") + f": {m(x['amount'])} ({x['date'] or 'chưa có hạn'})")
+pl = f.get("pnl_month")
+if pl:
+    print(f"\n  P&L tháng {pl['m']}:")
+    for label, k in (("Doanh thu", "revenue"), ("Giá vốn", "cogs"), ("Chi cố định", "fixed"), ("Chi khác", "other"), ("Lãi vay, thuế", "fin"), ("Lãi/lỗ", "profit"), ("Tiền vào", "cash_in"), ("Tiền ra", "cash_out")):
+        print(f"   {label}: {m(pl[k]) if pl[k] >= 0 else '-' + m(-pl[k])}")

@@ -225,6 +225,9 @@ def run(B, env, tmp):
     items = rp[1]["finance"]["income_items"]
     check("báo cáo liệt kê khoản thu theo khách và dự án", isinstance(items, list) and all({"client", "project", "amount", "status", "date"} <= set(x) for x in items)
           and sum(x["amount"] for x in items if x["status"] == "paid") == rp[1]["finance"]["income_paid_this_month"], str(items))
+    fi = rp[1]["finance"]
+    check("báo cáo có danh sách khoản chi và P&L của tháng", isinstance(fi["expense_items"], list) and fi["pnl_month"]["m"] == date.today().isoformat()[:7]
+          and {"revenue", "cogs", "profit", "cash_out"} <= set(fi["pnl_month"]), str(fi.get("pnl_month")))
     check("khoá báo cáo chỉ đọc (POST bị từ chối)", rep(method="POST")[0] in (404, 405, 401, 403))
     check("khoá lịch không mở được báo cáo", rep(key="khoa-thu-nghiem-lich-0123456789")[0] == 401 and rep(key=None)[0] == 401)
     check("khoá báo cáo không sửa được lịch", extx("GET", "ext/events", key="khoa-bao-cao-thu-nghiem-0123456789")[0] in (401, 429))
