@@ -12,7 +12,7 @@ Biến môi trường (tuỳ chọn):
 Vai trò: admin (toàn quyền + tài chính + nhân sự), pm (khách hàng, dự án, task),
 staff (xem, cập nhật task được giao, ghi giờ làm). Người đăng ký đầu tiên là admin.
 """
-import sys, base64, contextlib, csv, hashlib, hmac, io, json, math, os, re, secrets, sqlite3, threading, time, unicodedata, urllib.error, urllib.request
+import sys, base64, contextlib, csv, hashlib, hmac, html, io, json, math, os, re, secrets, sqlite3, threading, time, unicodedata, urllib.error, urllib.request
 from datetime import date, datetime, timedelta, timezone, time as dtime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -497,8 +497,11 @@ def tg_call(method, params, timeout=10):
     return res["result"]
 
 
-def tg_send(chat_id, text):
-    tg_call("sendMessage", {"chat_id": chat_id, "text": text[:3900], "disable_web_page_preview": True})
+def tg_send(chat_id, text, as_html=False):
+    msg = {"chat_id": chat_id, "text": text if as_html else text[:3900], "disable_web_page_preview": True}
+    if as_html:
+        msg["parse_mode"] = "HTML"
+    tg_call("sendMessage", msg)
 
 
 # ---- Web Push (thông báo đẩy trên thiết bị): VAPID + mã hoá aes128gcm (RFC 8291/8292), dùng thư viện `cryptography` nếu có ----
@@ -746,6 +749,24 @@ def brief_text(brief):
     return "\n".join(out).strip()[:3900]
 
 
+BRIEF_MARKS = (("trễ", "🔴"), ("nghẽn", "🔴"), ("hoàn thành", "🟢"), ("thu chi", "💰"), ("lịch", "📅"), ("khách", "📞"), ("giờ làm", "⏱"))
+
+
+def brief_html(content):
+    """Bản gửi Telegram của bản nhắc: in đậm tiêu đề và đầu mục, đánh dấu màu bằng biểu tượng."""
+    out = []
+    for i, line in enumerate(content.split("\n")):
+        if i == 0:
+            line = f"<b>📊 {html.escape(line, quote=False)}</b>"
+        elif line.startswith("▸ "):
+            mark = next((m for word, m in BRIEF_MARKS if word in line.lower()), "🟡")
+            line = f"{mark} <b>{html.escape(line[2:], quote=False)}</b>"
+        else:
+            line = html.escape(line, quote=False)
+        out.append(line)
+    return "\n".join(out)
+
+
 def handle_update(u):
     msg = u.get("message") or {}
     chat = msg.get("chat") or {}
@@ -826,7 +847,7 @@ def tick(now=None):
             err, sent = "", False
             if tg_ok:
                 try:
-                    tg_send(chat, row["content"])
+                    tg_send(chat, brief_html(row["content"]), as_html=True)
                     sent = True
                 except TgError as e:
                     err = str(e)
