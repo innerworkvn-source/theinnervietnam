@@ -1754,7 +1754,8 @@ class H(BaseHTTPRequestHandler):
         f = {(r["kind"], r["status"]): r["s"] for r in c.execute(
             "SELECT kind,status,SUM(amount) s FROM finance WHERE project_id=? AND exp_type!='salary' GROUP BY kind,status", (pid,))}
         lo, hi = self.labor_window(c)
-        lab = {"cost": self.labor_cost(c, lo, hi)["by_project"].get(pid, 0),
+        sal = c.execute("SELECT COALESCE(SUM(amount),0) s FROM finance WHERE project_id=? AND exp_type='salary'", (pid,)).fetchone()["s"]
+        lab = {"cost": self.labor_cost(c, lo, hi)["by_project"].get(pid, 0) + sal,
                "h": c.execute("SELECT COALESCE(SUM(hours),0) h FROM timesheets WHERE project_id=?", (pid,)).fetchone()["h"]}
         vals = (pid, time.time(), pr["budget"], f.get(("income", "paid"), 0), f.get(("income", "planned"), 0),
                 f.get(("expense", "paid"), 0), f.get(("expense", "planned"), 0), lab["cost"], lab["h"])
@@ -1883,6 +1884,7 @@ class H(BaseHTTPRequestHandler):
             while (yy, mm) <= (span_hi.year, span_hi.month):
                 lm.append({"m": f"{yy}-{mm:02d}", "s": tot_month})
                 yy, mm = (yy + 1, 1) if mm == 12 else (yy, mm + 1)
+            sal = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE exp_type='salary'" + fw + " GROUP BY project_id", fa).fetchall()
             mon = c.execute("SELECT substr(entry_date,1,7) m,kind,SUM(amount) s FROM finance "
                             "WHERE status='paid' AND entry_date!='' AND exp_type!='salary' GROUP BY m,kind ORDER BY m").fetchall()
             projs = c.execute("SELECT id FROM projects").fetchall()
@@ -1901,6 +1903,8 @@ class H(BaseHTTPRequestHandler):
         for pid, cost in lc["by_project"].items():
             rows.setdefault(pid, dict(zero))["labor"] = cost
         rows[None]["labor"] = rows[None].get("labor", 0) + lc["unalloc"]
+        for r in sal:  # khoản Trả lương ghi tay cũng là giá vốn nhân sự
+            rows.setdefault(r["project_id"], dict(zero))["labor"] = rows.get(r["project_id"], zero).get("labor", 0) + (r["s"] or 0)
         for r in con:
             rows.setdefault(r["project_id"], dict(zero))["contract_total"] = r["s"] or 0
         for r in late:
