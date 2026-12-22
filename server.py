@@ -1354,6 +1354,14 @@ class H(BaseHTTPRequestHandler):
                             "expense_paid_total": fin("expense", "paid"), "expense_paid_this_month": fin("expense", "paid", "AND substr(entry_date,1,7)=?", month),
                             "payable": fin("expense", "planned"), "payable_overdue": fin("expense", "planned", "AND due_date!='' AND due_date<?", today)},
             }
+            # từng khoản thu của tháng: đã thu theo ngày thu, chưa thu theo hạn (kèm khoản quá hạn từ trước)
+            data["finance"]["income_items"] = q(
+                "SELECT COALESCE(cl.name,'') client,COALESCE(p.name,'') project,f.category,f.amount,f.status,"
+                "CASE WHEN f.status='paid' THEN f.entry_date ELSE f.due_date END date "
+                "FROM finance f LEFT JOIN projects p ON p.id=f.project_id LEFT JOIN clients cl ON cl.id=p.client_id "
+                "WHERE f.kind='income' AND ((f.status='paid' AND substr(f.entry_date,1,7)=?) OR "
+                "(f.status='planned' AND f.due_date!='' AND (substr(f.due_date,1,7)=? OR f.due_date<?))) "
+                "ORDER BY f.status,client,date", month, month, today)
         return self.send_json(data)
 
     def ext_add_event(self):

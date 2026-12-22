@@ -44,3 +44,8 @@ print("\nKHÁCH HÀNG: " + (", ".join(f"{k} {v['count']}" for k, v in c["by_stag
 print(f"\nTÀI CHÍNH: thu tháng này {m(f['income_paid_this_month'])}, chi tháng này {m(f['expense_paid_this_month'])}")
 print(f"  Tổng đã thu {m(f['income_paid_total'])}, tổng đã chi {m(f['expense_paid_total'])}")
 print(f"  Công nợ phải thu {m(f['receivable'])} (quá hạn {m(f['receivable_overdue'])}); phải chi {m(f['payable'])} (quá hạn {m(f['payable_overdue'])})")
+for title, st in (("Đã thu trong tháng", "paid"), ("Còn phải thu (đến hạn tháng này hoặc quá hạn)", "planned")):
+    items = [x for x in f.get("income_items", []) if x["status"] == st]
+    print(f"\n  {title}: {m(sum(x['amount'] for x in items))}")
+    for x in items:
+        print(f"   • {x['client'] or '(không gắn khách)'} – {x['project'] or 'Chung'}: {m(x['amount'])} ({x['category'] or '-'}, {x['date']})")

@@ -222,6 +222,9 @@ def run(B, env, tmp):
     rp = rep()
     check("khoá báo cáo trả số liệu tổng hợp", rp[0] == 200 and {"projects", "tasks", "finance", "clients"} <= set(rp[1]) and rp[1]["tasks"]["overdue"] is not None)
     check("báo cáo không chứa email, điện thoại hay lương", not any(w in json.dumps(rp[1]) for w in ("@x.vn", "monthly_cost", "password")))
+    items = rp[1]["finance"]["income_items"]
+    check("báo cáo liệt kê khoản thu theo khách và dự án", isinstance(items, list) and all({"client", "project", "amount", "status", "date"} <= set(x) for x in items)
+          and sum(x["amount"] for x in items if x["status"] == "paid") == rp[1]["finance"]["income_paid_this_month"], str(items))
     check("khoá báo cáo chỉ đọc (POST bị từ chối)", rep(method="POST")[0] in (404, 405, 401, 403))
     check("khoá lịch không mở được báo cáo", rep(key="khoa-thu-nghiem-lich-0123456789")[0] == 401 and rep(key=None)[0] == 401)
     check("khoá báo cáo không sửa được lịch", extx("GET", "ext/events", key="khoa-bao-cao-thu-nghiem-0123456789")[0] in (401, 429))
