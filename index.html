@@ -1920,6 +1920,10 @@ async function todayView() {
       parts.push(el("div", {}, tag("Đã liên kết", "green"), " Bản nhắc sáng và tổng kết tối được gửi vào Telegram của bạn."),
         el("div", {class: "row", style: "margin-top:8px"}, act("Gửi tin thử", "", async () => { await api("POST", "director/telegram/test"); msg.style.color = "var(--green)"; msg.textContent = "Đã gửi tin thử."; }),
           act("Huỷ liên kết", "danger", async () => { if (confirm("Huỷ liên kết Telegram?")) { await api("DELETE", "director/telegram"); loadTg(); } })));
+    } else if (info.poll === false) {
+      const idIn = el("input", {type: "text", inputMode: "numeric", placeholder: "Chat ID Telegram của bạn, ví dụ 123456789", style: "max-width:320px"});
+      parts.push(el("div", {style: "color:var(--mute)"}, "Bot này dùng chung với trợ lý Claude nên app không tự nghe được lệnh liên kết. Nhập Chat ID Telegram của bạn (dãy số) để nhận bản nhắc."),
+        el("div", {class: "row", style: "margin-top:8px;flex-wrap:wrap"}, idIn, act("Liên kết", "primary", async () => { await api("POST", "director/telegram/chatid", {chat_id: idIn.value.trim()}); loadTg(); })));
     } else {
       if (tgLink && Date.now() < tgLink.exp) parts.push(el("div", {}, "Bấm ", tgLink.url ? el("a", {href: tgLink.url, target: "_blank", rel: "noopener", textContent: "Mở Telegram", style: "color:var(--accent)"}) : "", ` hoặc gửi cho bot ${tgLink.bot ? "@" + tgLink.bot : ""} tin nhắn: `, el("code", {textContent: "/start " + tgLink.code}),
         el("div", {style: "color:var(--mute);font-size:12px", textContent: "Mã dùng một lần, hết hạn sau 15 phút."}), el("button", {style: "margin-top:6px", textContent: "Tôi đã liên kết xong", onclick: loadTg})));

@@ -397,6 +397,7 @@ VN = timezone(timedelta(hours=float(os.environ.get("TZ_HOURS", "7"))))
 TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TG_API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/")
 RETRY_SECS = float(os.environ.get("RETRY_SECS", "60"))
+TG_POLL = os.environ.get("TELEGRAM_POLL", "1") != "0"  # đặt 0 khi chung bot với chương trình khác (chỉ gửi tin, không nghe)
 TG_USER = None  # username của bot, lấy bằng getMe khi khởi động
 WEEKDAY = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
 
@@ -1535,7 +1536,7 @@ class H(BaseHTTPRequestHandler):
             if sub == "info" and method == "GET":
                 u = c.execute("SELECT telegram_chat_id FROM users WHERE id=?", (me["id"],)).fetchone()
                 rows = c.execute("SELECT kind,day,status,last_error FROM digests WHERE user_id=? ORDER BY id DESC LIMIT 14", (me["id"],)).fetchall()
-                return self.send_json({**get_cfg(c), "tg_configured": bool(TG_TOKEN), "bot": TG_USER,
+                return self.send_json({**get_cfg(c), "tg_configured": bool(TG_TOKEN), "bot": TG_USER, "poll": TG_POLL,
                                        "linked": bool(u["telegram_chat_id"]), "digests": [dict(r) for r in rows],
                                        "push_available": PUSH_OK, "push_devices": push_count(c, me["id"])})
             if sub == "push/info" and method == "GET":
@@ -1598,6 +1599,14 @@ class H(BaseHTTPRequestHandler):
                 c.execute("INSERT INTO tg_links VALUES(?,?,?)", (code, me["id"], time.time() + 900))
                 return self.send_json({"code": code, "bot": TG_USER, "expires_in": 900,
                                        "url": f"https://t.me/{TG_USER}?start={code}" if TG_USER else None})
+            if sub == "telegram/chatid" and method == "POST":
+                cid = str(self.body().get("chat_id", "")).strip()
+                if not (cid.isdigit() and 5 <= len(cid) <= 15):
+                    raise Err(400, "Chat ID là dãy số (5–15 chữ số)")
+                c.execute("UPDATE users SET telegram_chat_id=NULL WHERE telegram_chat_id=?", (cid,))
+                c.execute("UPDATE users SET telegram_chat_id=? WHERE id=?", (cid, me["id"]))
+                c.execute("DELETE FROM tg_links WHERE user_id=?", (me["id"],))
+                return self.send_json({"ok": True})
             if sub == "telegram" and method == "DELETE":
                 c.execute("UPDATE users SET telegram_chat_id=NULL WHERE id=?", (me["id"],))
                 return self.send_json({"ok": True})
@@ -2740,7 +2749,9 @@ if __name__ == "__main__":
     UPLOADS.mkdir(parents=True, exist_ok=True)
     if not os.environ.get("NO_SCHEDULER"):
         threading.Thread(target=scheduler_loop, daemon=True).start()
-    if TG_TOKEN:
+    if TG_TOKEN and not TG_POLL:
+        print("TELEGRAM_POLL=0: app chỉ gửi tin Telegram, không nghe tin đến (liên kết bằng Chat ID trong mục Nhắc Telegram).", flush=True)
+    elif TG_TOKEN:
         threading.Thread(target=tg_poll_loop, daemon=True).start()
     else:
         print("Chưa đặt TELEGRAM_BOT_TOKEN: bản nhắc chỉ hiện trong ứng dụng (mục Hôm nay).", flush=True)
