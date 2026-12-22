@@ -956,9 +956,10 @@ function moneyCard(left, {entries, labM, tot, mc, mt, picker}) {
   // Quy ước kế toán: Chi = giá vốn hàng bán (chi phí nhân sự); Ròng = Thu − giá vốn; P&L = Thu − giá vốn − mọi chi phí còn lại (gồm lãi vay và thuế)
   const brk = r => { const ex = entries.filter(e => e.kind === "expense" && e.status === "paid" && inR(e.entry_date, r)), sm = t => ex.filter(e => e.exp_type === t).reduce((a, e) => a + e.amount, 0); return {interest: sm("interest"), tax: sm("tax")}; };
   const pS = (r, k, f) => entries.filter(e => e.kind === k && !isSalary(e) && e.status === "planned" && (!r || (e.due_date && e.due_date <= r.to)) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
+  const salDue = (r, f) => entries.filter(e => isSalary(e) && e.status === "planned" && (!r || (e.due_date && e.due_date <= r.to)) && (!f || f(e))).reduce((a, e) => a + e.amount, 0);
   const D = r => { const t = r === mc.r ? tot : mt.get(r), b = brk(r), rcv = pS(r, "income"), isFin = e => e.exp_type === "interest" || e.exp_type === "tax", pay = pS(r, "expense", e => !isFin(e)), payFin = pS(r, "expense", isFin);
-    const oPaid = t.ep - b.interest - b.tax, fPaid = b.interest + b.tax, o = {ipaid: t.ip, rcv, rcvLate: pS(r, "income", finLate), ip: t.ip + rcv, cogs: t.labor, oPaid, pay, payLate: pS(r, "expense", e => !isFin(e) && finLate(e)), payAll: pay + payFin, payAllLate: pS(r, "expense", finLate), other: oPaid + pay, fPaid, payFin, fin: fPaid + payFin, ...b};
-    o.pl = o.ip - o.cogs - o.other - o.fin; o.plCash = o.ipaid - o.cogs - o.oPaid - o.fPaid; return o; };
+    const oPaid = t.ep - b.interest - b.tax, fPaid = b.interest + b.tax, o = {ipaid: t.ip, rcv, rcvLate: pS(r, "income", finLate), ip: t.ip + rcv, cogs: t.labor, cashLabor: t.cash, oPaid, pay, payLate: pS(r, "expense", e => !isFin(e) && finLate(e)), payAll: pay + payFin + salDue(r), payAllLate: pS(r, "expense", finLate) + salDue(r, finLate), other: oPaid + pay, fPaid, payFin, fin: fPaid + payFin, ...b};
+    o.pl = o.ip - o.cogs - o.other - o.fin; o.plCash = o.ipaid - o.cashLabor - o.oPaid - o.fPaid; return o; };
   const cur0 = D(mc.r), net = cur0.ip - cur0.cogs;
   // Tình trạng tài chính: Báo động nếu P&L thực tế âm; Cần chú ý nếu có công nợ quá hạn, biên thực tế dưới 10% hoặc P&L gồm công nợ âm; còn lại Tốt
   const stt = (() => { const mg = cur0.ipaid ? cur0.plCash / cur0.ipaid * 100 : null, why = [];
@@ -2081,11 +2082,11 @@ const dayDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 86400000);
 const finLate = e => e.status === "planned" && e.due_date && e.due_date < today();
 const finTotals = r => {
   const income = (r.income_paid || 0) + (r.income_planned || 0), expense = (r.expense_paid || 0) + (r.expense_planned || 0), labor = r.labor || 0;
-  return {income, expense, profit: income - expense - labor, actual: (r.income_paid || 0) - (r.expense_paid || 0) - labor};
+  return {income, expense, profit: income - expense - labor, actual: (r.income_paid || 0) - (r.expense_paid || 0) - (r.labor_cash || 0)};
 };
 function sumFin(rows) {
-  const t = {ip: 0, ep: 0, labor: 0, profit: 0, income: 0, actual: 0, late: 0};
-  rows.forEach(r => { t.ip += r.income_paid; t.ep += r.expense_paid; t.labor += r.labor; t.late += r.overdue_income || 0; const x = finTotals(r); t.profit += x.profit; t.income += x.income; t.actual += x.actual; });
+  const t = {ip: 0, ep: 0, labor: 0, cash: 0, profit: 0, income: 0, actual: 0, late: 0};
+  rows.forEach(r => { t.ip += r.income_paid; t.ep += r.expense_paid; t.labor += r.labor; t.cash += r.labor_cash || 0; t.late += r.overdue_income || 0; const x = finTotals(r); t.profit += x.profit; t.income += x.income; t.actual += x.actual; });
   return t;
 }
 function openEntry(e, preset = {}) {
@@ -2099,6 +2100,7 @@ function openEntry(e, preset = {}) {
     {k: "status", label: "Tình trạng", type: "select", opts: [["planned", "Dự kiến (chưa thu/chi)"], ["paid", "Đã thu/chi"]]},
     {k: "due_date", label: "Hạn thu/chi dự kiến", type: "date", showIf: v => v.status === "planned"},
     {k: "entry_date", label: "Ngày thu/chi thực tế", type: "date", showIf: v => v.status === "paid"},
+    {k: "for_month", label: "Lương tháng (bỏ trống = tháng trước ngày trả)", type: "month", showIf: v => v.kind === "expense" && v.exp_type === "salary"},
     {k: "note", label: "Ghi chú", max: 300}],
     note: e && e.source === "contract" ? "Khoản này tự sinh từ giá trị hợp đồng. Sửa số tiền ở đây có thể làm tổng các đợt lệch hợp đồng." : "",
     onSave: b => { b = {...b, exp_type: b.kind === "expense" ? b.exp_type : ""}; if (!["salary", "bonus"].includes(b.exp_type)) b.staff_id = null; return api(e ? "PATCH" : "POST", e ? "finance/" + e.id : "finance", e ? {...b, _ver: e.updated_at} : b); }, onDelete: e ? () => api("DELETE", "finance/" + e.id) : null});
@@ -2115,6 +2117,34 @@ const entriesTable = list => tbl(["Ngày", "Loại", "Dự án", "Hạng mục",
   e.status === "paid" ? tag(e.kind === "income" ? "Đã thu" : "Đã chi", "green") : finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : tag("Dự kiến", "blue"),
   money(e.amount),
   e.status === "planned" ? el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }}) : ""]})), [5]);
+
+let PNL_YEAR = new Date().getFullYear();
+function openRecurring(r) {
+  formDialog({title: r ? "Sửa khoản cố định" : "Khoản cố định hàng tháng", values: r || {pay_day: 10, month_offset: 1, active: 1}, fields: [
+    {k: "name", label: "Tên (ví dụ: Bảo hiểm xã hội, Lương kế toán)", req: true, max: 80},
+    {k: "amount", label: "Số tiền mỗi tháng (đ)", type: "number", req: true},
+    {k: "pay_day", label: "Ngày trả trong tháng (1–31)", type: "number", req: true},
+    {k: "month_offset", label: "Trả cho", type: "select", int: true, opts: [[1, "Tháng trước"], [0, "Tháng này"]]},
+    ...(r ? [{k: "active", label: "Tình trạng", type: "select", int: true, opts: [[1, "Đang áp dụng"], [0, "Ngừng"]]}] : [])],
+    onSave: b => api(r ? "PATCH" : "POST", r ? "recurring/" + r.id : "recurring", r ? {...b, _ver: r.updated_at} : b), onDelete: r ? () => api("DELETE", "recurring/" + r.id) : null});
+}
+async function pnlSection() {
+  const [p, rec] = await Promise.all([api("GET", "finance/pnl?year=" + PNL_YEAR), api("GET", "recurring")]);
+  const table = (rows) => el("div", {class: "tw"}, el("table", {}, el("thead", {}, el("tr", {}, el("th", {textContent: "Khoản"}), ...p.months.map(m => el("th", {class: "num", textContent: mlabel(m.m)})), el("th", {class: "num", textContent: "Cả năm"}))),
+    el("tbody", {}, ...rows.map(([l, k, strong]) => el("tr", {class: strong ? "tot" : ""}, el("td", {textContent: l}),
+      ...[...p.months.map(m => m[k]), p.months.reduce((a, m) => a + m[k], 0)].map(n => el("td", {class: "num", textContent: n ? short(n) : "—", title: money(n), style: n < 0 ? "color:var(--red)" : ""})))))));
+  const year = d => el("button", {type: "button", textContent: d < 0 ? "‹" : "›", "aria-label": d < 0 ? "Năm trước" : "Năm sau", onclick: () => { PNL_YEAR += d; render(); }});
+  return el("div", {id: "fin-pnl", class: "c fin-sec2"}, el("h3", {}, "P&L theo tháng ", year(-1), ` ${p.year} `, year(1)),
+    el("h4", {textContent: "A. Lãi lỗ (khoản thuộc tháng nào tính tháng đó)"}),
+    table([["Doanh thu", "revenue"], ["Giá vốn (lương nhân sự)", "cogs"], ["Chi cố định", "fixed"], ["Chi khác", "other"], ["Lãi vay, thuế", "fin"], ["Lãi / lỗ", "profit", true]]),
+    el("h4", {textContent: "B. Dòng tiền (theo ngày trả; chưa trả thì theo hạn)"}),
+    table([["Tiền vào", "cash_in"], ["Tiền ra", "cash_out"], ["Còn lại", "net", true]]),
+    el("div", {class: "legend", textContent: "Cả hai bảng gồm cả khoản dự kiến. Lương và khoản cố định được tạo trước tối đa 1 tháng nên các tháng xa hơn chưa đủ chi phí."}),
+    el("h4", {textContent: "Khoản cố định hàng tháng"}),
+    el("div", {class: "row", style: "margin-bottom:8px"}, el("button", {type: "button", textContent: "+ Thêm khoản cố định", onclick: () => openRecurring()})),
+    rec.length ? tbl(["Tên", "Số tiền", "Ngày trả", "Trả cho", "Tình trạng"], rec.map(r => ({click: () => openRecurring(r), cells: [r.name, money(r.amount), "Ngày " + r.pay_day, r.month_offset ? "Tháng trước" : "Tháng này", r.active ? "Đang áp dụng" : "Ngừng"]})), [1])
+      : el("div", {class: "empty", textContent: "Chưa có khoản nào."}));
+}
 
 function openSchedule(p, entries) {
   const dlg = $("dlg"), mine = entries.filter(e => e.project_id === p.id && e.source === "contract").sort((a, b) => a.seq - b.seq);
@@ -2171,8 +2201,9 @@ async function financeView() {
   const left = el("div", {class: "hl"});
   moneyCard(left, {entries, labM: s.labor_months || [], tot, mc, mt, picker: el("span")});
   const go = id => () => { const t = document.getElementById(id); if (t) t.scrollIntoView({behavior: "smooth", block: "start"}); };
-  v.append(el("div", {class: "fin-nav", role: "navigation", "aria-label": "Các khối của trang Tài chính"}, ...[["Kết quả", "fin-top"], ["Công nợ", "fin-debt"], ["Nhân sự", "fin-labor"], ["Chi phí khác", "fin-other"], ["Theo dự án", "fin-proj"], ["Sổ thu chi", "fin-ledger"]].map(([l, id]) => el("button", {type: "button", textContent: l, onclick: go(id)}))));
+  v.append(el("div", {class: "fin-nav", role: "navigation", "aria-label": "Các khối của trang Tài chính"}, ...[["Kết quả", "fin-top"], ["P&L tháng", "fin-pnl"], ["Công nợ", "fin-debt"], ["Nhân sự", "fin-labor"], ["Chi phí khác", "fin-other"], ["Theo dự án", "fin-proj"], ["Sổ thu chi", "fin-ledger"]].map(([l, id]) => el("button", {type: "button", textContent: l, onclick: go(id)}))));
   v.append(el("div", {class: "hero", id: "fin-top"}, left));
+  v.append(await pnlSection());
   // --- cần theo dõi: dạng lưới ngang
   const lim = new Date(); lim.setDate(lim.getDate() + 14);
   const watch = entries.filter(e => e.status === "planned" && e.due_date && e.due_date <= ymd(lim)).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
@@ -2183,7 +2214,7 @@ async function financeView() {
         el("div", {class: "fw-r"}, finLate(e) ? el("span", {class: "cc o", textContent: `Trễ ${dayDiff(today(), e.due_date)} ngày`}) : el("small", {textContent: "Hạn " + fdate(e.due_date)}),
           el("button", {type: "button", textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }})))))) : el("div", {class: "empty", textContent: "Không có khoản nào đến hạn hoặc trễ hạn."})));
   // --- CÔNG NỢ phải thu / phải chi: toàn bộ khoản dự kiến chưa thu, chưa trả tại thời điểm xem
-  const td = today(), outstanding = k => entries.filter(e => e.kind === k && !isSalary(e) && e.status === "planned");
+  const td = today(), outstanding = k => entries.filter(e => e.kind === k && e.status === "planned");
   const BK = [["ok", "Chưa đến hạn", "#8fbab3"], ["o30", "Quá hạn 1–30 ngày", "#f2a07f"], ["o60", "Quá hạn 31–60 ngày", "#e95b2b"], ["o60p", "Quá hạn trên 60 ngày", "#a0360f"], ["none", "Chưa có hạn", "#c9d6d4"]];
   const bucket = e => { if (!e.due_date) return "none"; const d = dayDiff(td, e.due_date); return d <= 0 ? "ok" : d <= 30 ? "o30" : d <= 60 ? "o60" : "o60p"; };
   const sumA = a => a.reduce((t, e) => t + e.amount, 0);
@@ -2274,7 +2305,7 @@ async function financeView() {
   }
   drawL();
   v.append(el("div", {id: "fin-ledger", class: "c fin-l"}, el("h3", {}, "Sổ thu chi", el("small", {style: "font-weight:400;color:var(--mute)", textContent: range ? range.label : "tất cả thời gian"})), bar, led));
-  v.append(el("div", {class: "legend", textContent: "Lãi thực tế = đã thu − đã chi − chi phí nhân sự. Lãi dự tính = (thu + chi, gồm khoản dự kiến) − chi phí nhân sự. Chi phí nhân sự là chi phí cố định theo tháng của từng người (đặt ở mục Nhân sự), cộng theo các tháng trong kỳ và chia cho các dự án theo số task người đó hoàn thành. Khoản thu theo hợp đồng tự sinh khi dự án có giá trị hợp đồng và tự điều chỉnh khi giá trị đổi. Khi chọn một kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn thu/chi (khoản chưa có hạn chỉ hiện ở \"Tất cả thời gian\"), chi phí nhân sự theo ngày ghi giờ. Ô \"Cần theo dõi\" và \"Thu đang trễ hạn\" luôn là tình trạng hiện tại."}));
+  v.append(el("div", {class: "legend", textContent: "Lãi thực tế = đã thu − đã chi − lương đã trả. Lãi dự tính = (thu + chi, gồm khoản dự kiến) − chi phí nhân sự. Chi phí nhân sự là chi phí cố định theo tháng của từng người (đặt ở mục Nhân sự), cộng theo các tháng trong kỳ và chia cho các dự án theo số task người đó hoàn thành. Khoản thu theo hợp đồng tự sinh khi dự án có giá trị hợp đồng và tự điều chỉnh khi giá trị đổi. Khi chọn một kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn thu/chi (khoản chưa có hạn chỉ hiện ở \"Tất cả thời gian\"), chi phí nhân sự theo ngày ghi giờ. Ô \"Cần theo dõi\" và \"Thu đang trễ hạn\" luôn là tình trạng hiện tại."}));
   return v;
 }
 

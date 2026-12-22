@@ -144,7 +144,7 @@ def run(B, env, tmp):
     mfirst, mlast = today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     summm = lambda: [r for r in adm("GET", f"finance/summary?from={iso(mfirst)}&to={iso(mlast)}")[1]["by_project"] if r["project_id"] == p1["id"]][0]
     frac = ((mlast - today).days + 1) / mlast.day  # dữ liệu đầu tiên của bài test là hôm nay nên tháng này chỉ tính từ hôm nay
-    check("chi phí nhân sự = chi phí cố định theo tháng (30 triệu), phân bổ vào dự án có giờ làm, theo tỷ lệ ngày kể từ ngày có dữ liệu", abs(summm()["labor"] - 30_000_000 * frac) < 1 and summm()["hours"] == 10, str(summm()))
+    check("tháng đã có khoản lương tự tạo: giá vốn là đủ 30 triệu, chưa trả nên chưa tính tiền đã chi", summm()["labor"] == 30_000_000 and summm()["labor_cash"] == 0 and summm()["hours"] == 10, str(summm()))
     adm("POST", "finance", {"project_id": p1["id"], "kind": "expense", "amount": 8_000_000, "status": "paid", "entry_date": iso(today)})
     pm("PATCH", f"projects/{p1['id']}", {"status": "done"})
     cl = [c for c in adm("GET", "finance/summary")[1]["closings"] if c["project_id"] == p1["id"]]
@@ -458,6 +458,24 @@ def run(B, env, tmp):
     check("sửa scope chỉ thêm task cho dòng mới; đổi số thứ tự không nhân đôi, task đã xoá không sống lại",
           [t["title"] for t in sts()] == ["Quay 2 video", "Thiết kế 5 banner"], str(sts()))
 
+    print("P&L theo tháng và khoản cố định")
+    now_m = date.today().isoformat()[:7]
+    pnl = lambda y: {x["m"]: x for x in adm("GET", f"finance/pnl?year={y}")[1]["months"]}
+    late_sal = adm("POST", "finance", {"kind": "expense", "status": "planned", "amount": 5_000_000, "due_date": "2031-01-10", "exp_type": "salary", "staff_id": 4})[1]
+    check("lương hạn 10/1 là giá vốn tháng 12 (xem lại theo for_month)", [r for r in adm("GET", "finance")[1] if r["id"] == late_sal["id"]][0]["for_month"] == "" and pnl(2031)["2031-01"]["cash_out"] == 5_000_000)
+    sm = adm("GET", "finance/summary?from=2031-01-01&to=2031-01-31")[1]["by_project"]
+    check("lương chưa trả không tính là tiền đã chi", sum(x["labor_cash"] for x in sm) == 0)
+    adm("DELETE", f"finance/{late_sal['id']}")
+    check("nhân viên không xem được P&L và khoản cố định", st("GET", "finance/pnl")[0] == 403 and st("GET", "recurring")[0] == 403)
+    check("ngày trả không hợp lệ bị từ chối", adm("POST", "recurring", {"name": "x", "amount": 1, "pay_day": 40})[0] == 400)
+    rc = adm("POST", "recurring", {"name": "BHXH", "amount": 2_000_000, "pay_day": 25, "month_offset": 0})[1]
+    autos = lambda: [r for r in adm("GET", "finance")[1] if r["recurring_id"] == rc["id"]]
+    check("khoản cố định tự tạo cho tháng này và tháng sau, không tạo trùng", len(autos()) == 2 and len(autos()) == 2 and pnl(now_m[:4])[now_m]["fixed"] == 2_000_000, str(autos()))
+    adm("PATCH", f"recurring/{rc['id']}", {"amount": 3_000_000})
+    check("đổi số tiền thì khoản chưa trả đổi theo", {r["amount"] for r in autos()} == {3_000_000})
+    adm("DELETE", f"recurring/{rc['id']}")
+    check("xoá khoản cố định thì bỏ khoản chưa trả", autos() == [])
+
     print("Quy trình tạo dự án")
     full = {"name": "Dự án đủ thông tin", "client_id": base["id"], "pm_id": 2, "start_date": "2026-03-01", "end_date": "2026-09-30",
             "duration_type": "long", "deal_status": "won", "budget": 60_000_000, "scope": SCOPE, "scope_types": "video_edit,content"}
@@ -563,7 +581,7 @@ def run(B, env, tmp):
     check("PATCH chi phí cố định theo tháng", adm("PATCH", "users/5", {"monthly_cost": 12_500_000})[1].get("ok") is not False and [u for u in adm("GET", "users")[1] if u["id"] == 5][0]["monthly_cost"] == 12_500_000)
     check("chi phí cố định âm bị từ chối", adm("PATCH", "users/5", {"monthly_cost": -1})[0] == 400)
     sm2 = adm("GET", "finance/summary")[1]
-    check("labor_months là tổng chi phí cố định các nhân viên đang hoạt động", sm2["labor_months"] and all(abs(x["s"] - 42_500_000) < 1 for x in sm2["labor_months"]), sm2["labor_months"][:2])
+    check("labor_months: tháng trước khi có khoản tự tạo lấy tổng chi phí cố định, từ tháng này lấy theo sổ", sm2["labor_months"] and all(abs(x["s"] - (42_500_000 if x["m"] < date.today().isoformat()[:7] else 0)) < 1 for x in sm2["labor_months"]), sm2["labor_months"][-3:])
     fut = adm("GET", "finance/summary?from=2099-01-01&to=2099-12-31")[1]["by_project"]
     check("các tháng chưa tới không bị tính chi phí nhân sự", all(r["labor"] == 0 for r in fut))
     ld = adm("GET", "finance/summary")[1].get("labor_detail", [])

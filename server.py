@@ -200,6 +200,14 @@ def init_db():
                          ("seq", "INTEGER NOT NULL DEFAULT 0")):
             if col not in have:
                 c.execute(f"ALTER TABLE finance ADD COLUMN {col} {ddl}")
+        for col, ddl in (("for_month", "TEXT NOT NULL DEFAULT ''"), ("recurring_id", "INTEGER")):
+            if col not in {r["name"] for r in c.execute("PRAGMA table_info(finance)")}:
+                c.execute(f"ALTER TABLE finance ADD COLUMN {col} {ddl}")
+        c.execute("CREATE TABLE IF NOT EXISTS recurring(id INTEGER PRIMARY KEY, name TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, "
+                  "pay_day REAL NOT NULL DEFAULT 10, month_offset REAL NOT NULL DEFAULT 1, active REAL NOT NULL DEFAULT 1, "
+                  "start_month TEXT NOT NULL DEFAULT '', created_at REAL, updated_at REAL)")
+        # khoản đã tự tạo: xoá rồi thì không tạo lại
+        c.execute("CREATE TABLE IF NOT EXISTS auto_log(key TEXT NOT NULL, for_month TEXT NOT NULL, amount REAL NOT NULL DEFAULT 0, PRIMARY KEY(key, for_month))")
         have = {r["name"] for r in c.execute("PRAGMA table_info(tasks)")}
         for col, ddl in (("approval", "TEXT NOT NULL DEFAULT 'approved'"), ("approved_by", "INTEGER"),
                          ("reject_reason", "TEXT NOT NULL DEFAULT ''"), ("link", "TEXT NOT NULL DEFAULT ''"),
@@ -294,8 +302,73 @@ T = {
     "finance": {"w": ("admin",), "order": "entry_date DESC, id DESC", "f": {
         "project_id": fk("projects"), "kind": enum(("income", "expense")), "category": txt(80),
         "amount": num(True), "entry_date": dt(), "status": enum(("planned", "paid")), "note": txt(300),
-        "due_date": dt(), "exp_type": enum(("", "interest", "tax", "salary", "bonus")), "staff_id": fk("users")}},
+        "due_date": dt(), "exp_type": enum(("", "interest", "tax", "salary", "bonus")), "staff_id": fk("users"), "for_month": txt(7)}},
+    "recurring": {"w": ("admin",), "r": ("admin",), "order": "name", "f": {
+        "name": txt(80, True), "amount": num(True), "pay_day": num(), "month_offset": num(), "active": num()}},
 }
+
+
+def add_month(ym, n=1):
+    y, m = divmod(int(ym[:4]) * 12 + int(ym[5:7]) - 1 + n, 12)
+    return f"{y}-{m + 1:02d}"
+
+
+def month_day(ym, day):
+    last = date.fromisoformat(add_month(ym) + "-01") - timedelta(days=1)
+    return f"{ym}-{min(int(day), last.day):02d}"
+
+
+def acc_month(r):
+    """Tháng mà khoản tiền THUỘC VỀ. Lương trả/đến hạn tháng này là lương tháng trước, trừ khi ghi rõ for_month."""
+    if r["for_month"]:
+        return r["for_month"]
+    d = (r["entry_date"] if r["status"] == "paid" else r["due_date"]) or r["due_date"] or r["entry_date"]
+    if not d:
+        return ""
+    return add_month(d[:7], -1) if r["exp_type"] == "salary" else d[:7]
+
+
+def ensure_auto(c):
+    """Tạo khoản chi dự kiến cho lương (hạn ngày 10 tháng sau) và khoản cố định, từ tháng bật tính năng đến tháng kế tiếp."""
+    cur = vn_now().date().isoformat()[:7]
+    c.execute("INSERT INTO auto_log(key,for_month) SELECT 'start',? WHERE NOT EXISTS(SELECT 1 FROM auto_log WHERE key='start')", (cur,))
+    m = c.execute("SELECT for_month FROM auto_log WHERE key='start'").fetchone()["for_month"]
+    recs = c.execute("SELECT * FROM recurring WHERE active=1").fetchall()
+    users = c.execute("SELECT id,monthly_cost FROM users WHERE active=1 AND monthly_cost>0").fetchall()
+    manual = {(r["staff_id"], acc_month(r)) for r in c.execute("SELECT * FROM finance WHERE exp_type='salary' AND source!='auto'")}
+    # người đã nghỉ/bỏ mức lương, khoản cố định đã tắt/xoá: bỏ khoản CHƯA TRẢ từ tháng này trở đi
+    live = {f"u:{u['id']}" for u in users} | {f"r:{r['id']}" for r in recs}
+    for g in c.execute("SELECT key,for_month FROM auto_log WHERE key!='start' AND for_month>=?", (cur,)).fetchall():
+        if g["key"] not in live:
+            kind, i = g["key"].split(":")
+            col = "staff_id" if kind == "u" else "recurring_id"
+            if c.execute(f"DELETE FROM finance WHERE source='auto' AND status='planned' AND {col}=? AND for_month=?", (int(i), g["for_month"])).rowcount:
+                c.execute("DELETE FROM auto_log WHERE key=? AND for_month=?", (g["key"], g["for_month"]))
+
+    def make(key, month, amount, due, category, exp_type, staff, rec):
+        g = c.execute("SELECT amount FROM auto_log WHERE key=? AND for_month=?", (key, month)).fetchone()
+        col, ident = ("staff_id", staff) if staff else ("recurring_id", rec)
+        if not g:
+            now = time.time()
+            c.execute("INSERT INTO finance(kind,category,amount,entry_date,status,note,source,due_date,exp_type,staff_id,recurring_id,for_month,created_at,updated_at) "
+                      "VALUES('expense',?,?,'','planned','Tự tạo hàng tháng','auto',?,?,?,?,?,?,?)", (category, amount, due, exp_type, staff, rec, month, now, now))
+            c.execute("INSERT INTO auto_log(key,for_month,amount) VALUES(?,?,?)", (key, month, amount))
+        elif month >= cur:  # đổi mức tiền/ngày trả: cập nhật khoản chưa trả (không đè khoản đã sửa tay số tiền)
+            if c.execute(f"UPDATE finance SET amount=?,category=?,due_date=? WHERE source='auto' AND status='planned' AND {col}=? "
+                         "AND for_month=? AND amount=?", (amount, category, due, ident, month, g["amount"])).rowcount:
+                c.execute("UPDATE auto_log SET amount=? WHERE key=? AND for_month=?", (amount, key, month))
+
+    while m <= add_month(cur):
+        for u in users:
+            if (u["id"], m) in manual:  # đã ghi tay lương tháng này: bỏ khoản tự tạo để không tính hai lần
+                c.execute("DELETE FROM finance WHERE source='auto' AND status='planned' AND staff_id=? AND for_month=?", (u["id"], m))
+            else:
+                make(f"u:{u['id']}", m, u["monthly_cost"], month_day(add_month(m), 10), "Lương", "salary", u["id"], None)
+        for r in recs:
+            if m >= r["start_month"]:
+                make(f"r:{r['id']}", m, r["amount"], month_day(add_month(m, int(r["month_offset"])), r["pay_day"]), r["name"], "", None, r["id"])
+        m = add_month(m)
+
 
 
 class Err(Exception):
@@ -1135,6 +1208,11 @@ class H(BaseHTTPRequestHandler):
                 raise Err(403, "Chỉ admin được xem tài chính")
             return self.send_json(self.finance_summary())
 
+        if p == ["finance", "pnl"] and method == "GET":
+            if not admin:
+                raise Err(403, "Chỉ admin được xem tài chính")
+            return self.send_json(self.finance_pnl())
+
         if p[0] == "director":
             return self.director(me, method, p)
         if p == ["projects", "renew"] and method == "POST":
@@ -1703,51 +1781,67 @@ class H(BaseHTTPRequestHandler):
                     pass
         return max(min(cand), today - timedelta(days=1095)), today
 
+    @staticmethod
+    def salary_entries(c):
+        out = {}
+        for r in c.execute("SELECT * FROM finance WHERE exp_type='salary' AND staff_id IS NOT NULL"):
+            m = acc_month(r)
+            if m:
+                out.setdefault((r["staff_id"], m), []).append((r["amount"], r["project_id"]))
+        return out
+
     @classmethod
     def labor_window(cls, c, rng=None):
-        """Khoảng tính chi phí nhân sự: không tính trước ngày có dữ liệu đầu tiên và không tính các tháng chưa tới."""
+        """Khoảng tính chi phí nhân sự: đến hết tháng kế tiếp (chỉ tháng đã có khoản lương mới được tính trước)."""
         s_lo, today = cls.labor_span(c)
-        end_m = date(today.year + (today.month == 12), today.month % 12 + 1, 1) - timedelta(days=1)
-        lo, hi = (date.fromisoformat(rng[0]), date.fromisoformat(rng[1])) if rng else (s_lo, end_m)
-        return max(lo, s_lo), min(hi, end_m)
+        end = date.fromisoformat(add_month(today.isoformat()[:7], 2) + "-01") - timedelta(days=1)
+        first = min([s_lo] + [date.fromisoformat(m + "-01") for _, m in cls.salary_entries(c)])
+        lo, hi = (date.fromisoformat(rng[0]), date.fromisoformat(rng[1])) if rng else (first, end)
+        return max(lo, first), min(hi, end)
 
-    @staticmethod
-    def labor_cost(c, lo, hi):
-        """Chi phí nhân sự = chi phí CỐ ĐỊNH THEO THÁNG của từng nhân viên (Giám đốc nhập), cộng theo các tháng trong kỳ
-        (tháng chỉ nằm một phần trong kỳ thì tính theo tỷ lệ ngày). Phân bổ vào dự án theo số task đã hoàn thành của người đó
-        trong tháng (không có task thì theo giờ làm; không có cả hai thì thành chi phí chung)."""
-        out = {"by_project": {}, "unalloc": 0.0, "by_user": {}, "total": 0.0, "by_user_project": {}}
-        users = c.execute("SELECT id,monthly_cost FROM users WHERE active=1 AND monthly_cost>0").fetchall()
+    @classmethod
+    def labor_cost(cls, c, lo, hi):
+        """Chi phí nhân sự theo THÁNG LÀM VIỆC. Tháng nào của người nào đã có khoản Trả lương thì lấy đúng số đó;
+        chưa có thì lấy chi phí cố định theo tháng (tính theo tỷ lệ ngày, không tính tháng chưa tới).
+        Phân bổ vào dự án theo số task đã hoàn thành của người đó trong tháng (không có task thì theo giờ làm;
+        không có cả hai thì thành chi phí chung). legacy_* = phần lấy từ chi phí cố định (coi như đã chi)."""
+        out = {"by_project": {}, "unalloc": 0.0, "by_user": {}, "total": 0.0, "by_user_project": {}, "legacy_by_project": {}}
+        fixed = {r["id"]: r["monthly_cost"] for r in c.execute("SELECT id,monthly_cost FROM users WHERE active=1 AND monthly_cost>0")}
+        sal = cls.salary_entries(c)
+        s_lo, today = cls.labor_span(c)
         if lo > hi:
             return out
         y, m = lo.year, lo.month
-        while users and (y, m) <= (hi.year, hi.month):
+        while (y, m) <= (hi.year, hi.month):
             first = date(y, m, 1)
             last = date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
-            f = ((min(last, hi) - max(first, lo)).days + 1) / last.day
+            ym = first.isoformat()[:7]
+            f = max(0, (min(last, hi) - max(first, lo, s_lo)).days + 1) / last.day if ym <= today.isoformat()[:7] else 0
             a = datetime(y, m, 1, tzinfo=VN).timestamp()
             b = a + last.day * 86400
-            for u in users:
-                cost = u["monthly_cost"] * f
-                w = {r["project_id"]: r["n"] for r in c.execute(
-                    "SELECT project_id,COUNT(*) n FROM tasks WHERE assignee_id=? AND approval='approved' AND status='done' "
-                    "AND completed_at>=? AND completed_at<? GROUP BY project_id", (u["id"], a, b))}
-                if not w:
-                    w = {r["project_id"]: r["h"] for r in c.execute(
-                        "SELECT project_id,SUM(hours) h FROM timesheets WHERE user_id=? AND work_date BETWEEN ? AND ? "
-                        "GROUP BY project_id", (u["id"], first.isoformat(), last.isoformat()))}
-                tot = sum(w.values())
-                if tot > 0:
-                    for pid, n in w.items():
-                        out["by_project"][pid] = out["by_project"].get(pid, 0) + cost * n / tot
-                        k = (u["id"], pid)
-                        out["by_user_project"][k] = out["by_user_project"].get(k, 0) + cost * n / tot
-                else:
-                    out["unalloc"] += cost
-                    k = (u["id"], None)
-                    out["by_user_project"][k] = out["by_user_project"].get(k, 0) + cost
-                out["by_user"][u["id"]] = out["by_user"].get(u["id"], 0) + cost
-                out["total"] += cost
+            for uid in set(fixed) | {u for u, sm in sal if sm == ym}:
+                entries = sal.get((uid, ym))
+                parts = entries or ([(fixed[uid] * f, None)] if f and uid in fixed else [])
+                for cost, project in parts:
+                    w = {project: 1} if project else {r["project_id"]: r["n"] for r in c.execute(
+                        "SELECT project_id,COUNT(*) n FROM tasks WHERE assignee_id=? AND approval='approved' AND status='done' "
+                        "AND completed_at>=? AND completed_at<? GROUP BY project_id", (uid, a, b))}
+                    if not w:
+                        w = {r["project_id"]: r["h"] for r in c.execute(
+                            "SELECT project_id,SUM(hours) h FROM timesheets WHERE user_id=? AND work_date BETWEEN ? AND ? "
+                            "GROUP BY project_id", (uid, first.isoformat(), last.isoformat()))}
+                    tot = sum(w.values())
+                    for pid, n in (w.items() if tot > 0 else [(None, 1)]):
+                        share = cost * n / (tot if tot > 0 else 1)
+                        if pid is None:
+                            out["unalloc"] += share
+                        else:
+                            out["by_project"][pid] = out["by_project"].get(pid, 0) + share
+                        if not entries:
+                            out["legacy_by_project"][pid] = out["legacy_by_project"].get(pid, 0) + share
+                        out["by_user_project"][(uid, pid)] = out["by_user_project"].get((uid, pid), 0) + share
+                    out["by_user"][uid] = out["by_user"].get(uid, 0) + cost
+                    out["total"] += cost
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
         return out
 
@@ -1756,8 +1850,7 @@ class H(BaseHTTPRequestHandler):
         f = {(r["kind"], r["status"]): r["s"] for r in c.execute(
             "SELECT kind,status,SUM(amount) s FROM finance WHERE project_id=? AND exp_type!='salary' GROUP BY kind,status", (pid,))}
         lo, hi = self.labor_window(c)
-        sal = c.execute("SELECT COALESCE(SUM(amount),0) s FROM finance WHERE project_id=? AND exp_type='salary'", (pid,)).fetchone()["s"]
-        lab = {"cost": self.labor_cost(c, lo, hi)["by_project"].get(pid, 0) + sal,
+        lab = {"cost": self.labor_cost(c, lo, hi)["by_project"].get(pid, 0),
                "h": c.execute("SELECT COALESCE(SUM(hours),0) h FROM timesheets WHERE project_id=?", (pid,)).fetchone()["h"]}
         vals = (pid, time.time(), pr["budget"], f.get(("income", "paid"), 0), f.get(("income", "planned"), 0),
                 f.get(("expense", "paid"), 0), f.get(("expense", "planned"), 0), lab["cost"], lab["h"])
@@ -1871,6 +1964,7 @@ class H(BaseHTTPRequestHandler):
     def finance_summary(self):
         rng = self.period()
         with db() as c:
+            ensure_auto(c)
             # Kỳ: khoản đã thu/chi tính theo ngày thực tế, khoản dự kiến theo hạn; giờ làm theo ngày ghi giờ
             fw, fa = ((" AND ((status='paid' AND entry_date BETWEEN ? AND ?) OR "
                        "(status='planned' AND due_date!='' AND due_date BETWEEN ? AND ?))"), (*rng, *rng)) if rng else ("", ())
@@ -1883,10 +1977,12 @@ class H(BaseHTTPRequestHandler):
             span_lo, span_hi = self.labor_span(c)
             tot_month = c.execute("SELECT COALESCE(SUM(monthly_cost),0) s FROM users WHERE active=1 AND monthly_cost>0").fetchone()["s"]
             lm, (yy, mm) = [], (span_lo.year, span_lo.month)
-            while (yy, mm) <= (span_hi.year, span_hi.month):
-                lm.append({"m": f"{yy}-{mm:02d}", "s": tot_month})
+            start = c.execute("SELECT for_month FROM auto_log WHERE key='start'").fetchone()["for_month"]
+            while (yy, mm) <= (span_hi.year, span_hi.month):  # tiền lương đã chi ngoài sổ: chỉ các tháng trước khi có khoản tự tạo
+                lm.append({"m": f"{yy}-{mm:02d}", "s": tot_month if f"{yy}-{mm:02d}" < start else 0})
                 yy, mm = (yy + 1, 1) if mm == 12 else (yy, mm + 1)
-            sal = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE exp_type='salary'" + fw + " GROUP BY project_id", fa).fetchall()
+            sal = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE exp_type='salary' AND status='paid'" +
+                            (" AND entry_date BETWEEN ? AND ?" if rng else "") + " GROUP BY project_id", rng or ()).fetchall()
             mon = c.execute("SELECT substr(entry_date,1,7) m,kind,SUM(amount) s FROM finance "
                             "WHERE status='paid' AND entry_date!='' AND exp_type!='salary' GROUP BY m,kind ORDER BY m").fetchall()
             projs = c.execute("SELECT id FROM projects").fetchall()
@@ -1895,7 +1991,7 @@ class H(BaseHTTPRequestHandler):
             late = c.execute("SELECT project_id,SUM(amount) s FROM finance WHERE kind='income' AND status='planned' "
                              "AND due_date!='' AND due_date<? GROUP BY project_id", (today,)).fetchall()
             closings = [dict(r) for r in c.execute("SELECT * FROM project_closings")]
-        zero = dict(income_paid=0, income_planned=0, expense_paid=0, expense_planned=0, labor=0, hours=0, contract_total=0, overdue_income=0)
+        zero = dict(income_paid=0, income_planned=0, expense_paid=0, expense_planned=0, labor=0, labor_cash=0, hours=0, contract_total=0, overdue_income=0)
         rows = {r["id"]: dict(zero) for r in projs}
         rows[None] = dict(zero)
         for r in fin:
@@ -1905,8 +2001,10 @@ class H(BaseHTTPRequestHandler):
         for pid, cost in lc["by_project"].items():
             rows.setdefault(pid, dict(zero))["labor"] = cost
         rows[None]["labor"] = rows[None].get("labor", 0) + lc["unalloc"]
-        for r in sal:  # khoản Trả lương ghi tay cũng là giá vốn nhân sự
-            rows.setdefault(r["project_id"], dict(zero))["labor"] = rows.get(r["project_id"], zero).get("labor", 0) + (r["s"] or 0)
+        for pid, cost in lc["legacy_by_project"].items():
+            rows.setdefault(pid, dict(zero))["labor_cash"] = cost
+        for r in sal:  # tiền lương thực chi (dòng tiền), khác với giá vốn theo tháng làm việc
+            rows.setdefault(r["project_id"], dict(zero))["labor_cash"] += r["s"] or 0
         for r in con:
             rows.setdefault(r["project_id"], dict(zero))["contract_total"] = r["s"] or 0
         for r in late:
@@ -1915,6 +2013,39 @@ class H(BaseHTTPRequestHandler):
                 "months": [dict(r) for r in mon], "labor_months": [dict(r) for r in lm],
                 "labor_detail": [{"user_id": k[0], "project_id": k[1], "cost": v} for k, v in lc["by_user_project"].items()], "today": today, "closings": closings,
                 "period": {"from": rng[0], "to": rng[1]} if rng else None}
+
+    def finance_pnl(self):
+        """12 tháng: A. lãi lỗ theo tháng phát sinh; B. dòng tiền theo ngày tiền ra/vào (chưa trả thì theo hạn)."""
+        year = self.qs("year") or vn_now().date().isoformat()[:4]
+        if not (year.isdigit() and 2000 <= int(year) <= 2100):
+            raise Err(400, "Năm không hợp lệ")
+        keys = ("revenue", "cogs", "fixed", "other", "fin", "cash_in", "cash_out")
+        months = {f"{year}-{i:02d}": dict.fromkeys(keys, 0) for i in range(1, 13)}
+        with db() as c:
+            ensure_auto(c)
+            for r in c.execute("SELECT * FROM finance").fetchall():
+                income = r["kind"] == "income"
+                cash = (r["entry_date"] if r["status"] == "paid" else r["due_date"])[:7]
+                if cash in months:
+                    months[cash]["cash_in" if income else "cash_out"] += r["amount"]
+                if income:  # doanh thu thuộc tháng theo hạn hợp đồng
+                    k, m = "revenue", (r["due_date"] or r["entry_date"])[:7]
+                elif r["exp_type"] == "salary":
+                    continue  # nằm trong giá vốn
+                else:
+                    k = "fin" if r["exp_type"] in ("interest", "tax") else "fixed" if r["recurring_id"] else "other"
+                    m = acc_month(r)
+                if m in months:
+                    months[m][k] += r["amount"]
+            start = c.execute("SELECT for_month FROM auto_log WHERE key='start'").fetchone()["for_month"]
+            for m, row in months.items():
+                lo, hi = self.labor_window(c, (m + "-01", month_day(m, 31)))
+                lc = self.labor_cost(c, lo, hi)
+                row["cogs"] = lc["total"]
+                if m < start:
+                    row["cash_out"] += sum(lc["legacy_by_project"].values())
+        return {"year": int(year), "months": [dict(m=m, **v, profit=v["revenue"] - v["cogs"] - v["fixed"] - v["other"] - v["fin"],
+                                                   net=v["cash_in"] - v["cash_out"]) for m, v in months.items()]}
 
     LOGGED = {"clients": "client", "projects": "project", "tasks": "task", "finance": "finance"}
 
@@ -1963,6 +2094,8 @@ class H(BaseHTTPRequestHandler):
             if tbl == "events":
                 q, args = q + " WHERE owner_id=?", (me["id"],)
             with db() as c:
+                if tbl == "finance":
+                    ensure_auto(c)
                 rows = c.execute(f"{q} ORDER BY {T[tbl]['order']}", args).fetchall()
             return self.send_json([{**dict(r), "budget": 0} if hide_money else dict(r) for r in rows])
 
@@ -1991,6 +2124,10 @@ class H(BaseHTTPRequestHandler):
                     self.checklist_rule(v)
                 if tbl == "finance":
                     self.fin_rules(v, None)
+                    self.month_rule(v)
+                if tbl == "recurring":
+                    self.recurring_rules(v, None)
+                    v["start_month"] = vn_now().date().isoformat()[:7]
                 if tbl == "clients":
                     if not v.get("owner_id"):
                         v["owner_id"] = me["id"]
@@ -2083,6 +2220,9 @@ class H(BaseHTTPRequestHandler):
                     self.project_rules(v, dict(r))
                 if tbl == "finance":
                     self.fin_rules(v, dict(r))
+                    self.month_rule(v)
+                if tbl == "recurring":
+                    self.recurring_rules(v, dict(r))
                 if tbl == "tasks":
                     self.link_rule(v)
                     self.checklist_rule(v)
@@ -2551,6 +2691,29 @@ class H(BaseHTTPRequestHandler):
                 raise Err(400, "Chọn tên nhân viên cho khoản lương / thưởng")
         elif m.get("staff_id"):
             v["staff_id"] = None
+
+    @staticmethod
+    def recurring_rules(v, old):
+        m = {**(dict(old) if old else {"pay_day": 10, "month_offset": 1}), **v}
+        if old is None:
+            v.setdefault("pay_day", 10)
+            v["pay_day"] = v["pay_day"] or 10
+            m["pay_day"], v["active"] = v["pay_day"], 1
+        if m["amount"] <= 0:
+            raise Err(400, "Số tiền phải lớn hơn 0")
+        if m["pay_day"] != int(m["pay_day"]) or not 1 <= m["pay_day"] <= 31:
+            raise Err(400, "Ngày trả phải từ 1 đến 31")
+        if m["month_offset"] not in (0, 1):
+            raise Err(400, "Chọn trả cho tháng này hoặc tháng trước")
+
+    @staticmethod
+    def month_rule(v):
+        f = v.get("for_month")
+        if f:
+            try:
+                date.fromisoformat(f + "-01")
+            except ValueError:
+                raise Err(400, "Tháng không hợp lệ")
 
     @staticmethod
     def checklist_rule(v):
