@@ -258,6 +258,23 @@ def run(B, env, tmp):
     check("khoá khác không ghi được thu chi", fin(spend, key="khoa-bao-cao-thu-nghiem-0123456789")[0] == 401)
     check("khoá ghi thu chi không đọc được báo cáo", rep(key="khoa-ghi-thu-chi-thu-nghiem-0123456789")[0] in (401, 429))
 
+    print("Sửa task qua khoá ghi")
+    def et(body, key="khoa-ghi-thu-chi-thu-nghiem-0123456789"):
+        rq = urllib.request.Request(B + "ext/task", method="POST", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    tk = adm("POST", "tasks", {"project_id": pj_f["id"], "title": "Bài  Giáng Sinh", "due_date": "2026-12-24"})[1]
+    one = lambda: next(x for x in adm("GET", "tasks")[1] if x["id"] == tk["id"])
+    ch = {"task": "bài giáng sinh", "due_date": "2026-12-23"}
+    pv = et(ch)
+    check("sửa task: chưa xác nhận thì không đổi", pv[0] == 200 and pv[1]["saved"] is False and pv[1]["changes"]["due_date"] == ["2026-12-24", "2026-12-23"] and one()["due_date"] == "2026-12-24", str(pv))
+    check("sửa task: xác nhận thì đổi hạn", et({**ch, "confirm": True})[1].get("saved") is True and one()["due_date"] == "2026-12-23" and one()["status"] == "doing")
+    check("sửa task: báo xong có ngày hoàn thành", et({"task": "giáng sinh", "status": "done", "confirm": True})[0] == 200 and one()["status"] == "done" and one()["completed_at"])
+    check("sửa task: tên không có, trạng thái lạ, không có thay đổi bị từ chối", [et(x)[0] for x in ({"task": "zzz", "status": "done"}, {**ch, "status": "blocked"}, {"task": "giáng sinh"})] == [400] * 3)
+    check("sửa task: khoá khác bị từ chối", et(ch, "khoa-bao-cao-thu-nghiem-0123456789")[0] == 401)
+
     print("Sự kiện: đánh dấu hoàn thành")
     ev = adm("POST", "events", {"title": "Họp xong", "start_at": iso(today) + "T10:00", "remind_min": 15})[1]
     check("sự kiện mới chưa hoàn thành", ev.get("done") == 0)

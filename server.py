@@ -1170,6 +1170,8 @@ class H(BaseHTTPRequestHandler):
             return self.ext_report()
         if p == ["ext", "finance"] and method == "POST":
             return self.ext_add_finance()
+        if p == ["ext", "task"] and method == "POST":
+            return self.ext_edit_task()
         if p == ["ext", "events"] and method in ("POST", "GET"):
             return self.ext_add_event() if method == "POST" else self.ext_list_events()
         if len(p) == 3 and p[:2] == ["ext", "events"] and p[2].isdigit() and method in ("PATCH", "DELETE"):
@@ -1331,8 +1333,8 @@ class H(BaseHTTPRequestHandler):
             self.throttle_fail(tk)
             raise Err(401, "Khoá không đúng")
 
-    def ext_add_finance(self):
-        """Thêm MỘT khoản thu/chi bằng khoá riêng. Không có confirm=true thì chỉ trả bản nháp, không ghi. Không sửa, không xoá."""
+    def fin_auth(self):
+        """Khoá ghi qua Telegram: thêm thu/chi và sửa hạn, trạng thái, link của task. Không xoá gì."""
         if len(FIN_KEY) < 24:
             raise Err(404, "Không tìm thấy")
         tk = ("finkey", self.client_ip())
@@ -1341,6 +1343,51 @@ class H(BaseHTTPRequestHandler):
         if not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), FIN_KEY.encode())):
             self.throttle_fail(tk)
             raise Err(401, "Khoá không đúng")
+    def ext_edit_task(self):
+        """Sửa hạn / trạng thái / link của MỘT task, tìm theo tên. Không có confirm=true thì chỉ xem trước."""
+        self.fin_auth()
+        d = self.body()
+        norm = lambda x: " ".join(unicodedata.normalize("NFC", str(x)).casefold().split())
+        name, pname = norm(d.get("task") or ""), norm(d.get("project") or "")
+        raw = {k: d[k] for k in ("due_date", "status", "link") if d.get(k)}
+        if not name or not raw:
+            raise Err(400, "Cần tên task và ít nhất một thay đổi (hạn, trạng thái, link)")
+        if raw.get("status") not in (None, "doing", "done"):
+            raise Err(400, "Trạng thái chỉ nhận doing hoặc done")
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            rows = [r for r in c.execute("SELECT t.*,p.name pname FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.approval='approved'")
+                    if pname in norm(r["pname"])]
+            hit = [r for r in rows if norm(r["title"]) == name] or [r for r in rows if name in norm(r["title"])]
+            hit = [r for r in hit if r["status"] != "done"] or hit
+            if len(hit) != 1:
+                raise Err(400, "Có nhiều task khớp: " + "; ".join(f"{r['title']} ({r['pname']})" for r in hit[:8]) if hit else "Không tìm thấy task")
+            old = dict(hit[0])
+            v = clean(c, T["tasks"]["f"], raw, False)
+            self.link_rule(v)
+            changes = {k: [old[k], v[k]] for k in v if old[k] != v[k]}
+            out = {"saved": False, "task": old["title"], "project": old["pname"], "changes": changes}
+            now = time.time()
+            if "status" in v:
+                self.task_blocked(v, old, now)
+            elif v.get("due_date") and old["start_date"] and old["start_date"] > v["due_date"]:
+                raise Err(400, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc")
+            if not changes or d.get("confirm") is not True:
+                return self.send_json(out)
+            if "due_date" in changes:
+                v["due_by"] = dr["id"]
+            if "status" in changes:
+                v["done_review"], v["review_note"] = "", ""
+            v["updated_at"] = now
+            c.execute(f"UPDATE tasks SET {','.join(k + '=?' for k in v)} WHERE id=?", (*v.values(), old["id"]))
+            self.log_change(c, dr, "tasks", c.execute("SELECT * FROM tasks WHERE id=?", (old["id"],)).fetchone(), hit[0], "update")
+        return self.send_json({**out, "saved": True})
+
+    def ext_add_finance(self):
+        """Thêm MỘT khoản thu/chi bằng khoá riêng. Không có confirm=true thì chỉ trả bản nháp, không ghi. Không sửa, không xoá."""
+        self.fin_auth()
         d = self.body()
         status = d.get("status") or "paid"
         if d.get("exp_type") in ("salary", "bonus"):
