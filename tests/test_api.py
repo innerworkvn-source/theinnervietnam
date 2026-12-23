@@ -44,7 +44,7 @@ def main():
         s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
     tmp = tempfile.TemporaryDirectory()
     env = dict(os.environ, DB_PATH=tmp.name + "/t.db", UPLOAD_DIR=tmp.name + "/up", TEAM_CODE="c0de", PORT=str(port),
-               NO_SCHEDULER="1", PUSH_ALLOW_HTTP="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="", CALENDAR_API_KEY="khoa-thu-nghiem-lich-0123456789", REPORT_API_KEY="khoa-bao-cao-thu-nghiem-0123456789")
+               NO_SCHEDULER="1", PUSH_ALLOW_HTTP="1", MAX_FILE_MB="1", TELEGRAM_BOT_TOKEN="", CALENDAR_API_KEY="khoa-thu-nghiem-lich-0123456789", REPORT_API_KEY="khoa-bao-cao-thu-nghiem-0123456789", FINANCE_ADD_KEY="khoa-ghi-thu-chi-thu-nghiem-0123456789")
     proc = subprocess.Popen([sys.executable, "server.py"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.2)
     B = f"http://127.0.0.1:{port}/api/"
@@ -231,6 +231,32 @@ def run(B, env, tmp):
     check("khoá báo cáo chỉ đọc (POST bị từ chối)", rep(method="POST")[0] in (404, 405, 401, 403))
     check("khoá lịch không mở được báo cáo", rep(key="khoa-thu-nghiem-lich-0123456789")[0] == 401 and rep(key=None)[0] == 401)
     check("khoá báo cáo không sửa được lịch", extx("GET", "ext/events", key="khoa-bao-cao-thu-nghiem-0123456789")[0] in (401, 429))
+
+    print("Khoá ghi thu chi (chỉ thêm)")
+    def fin(body, key="khoa-ghi-thu-chi-thu-nghiem-0123456789", method="POST"):
+        return rep("ext/finance", key, method) if body is None else post_fin(body, key)
+
+    def post_fin(body, key):
+        rq = urllib.request.Request(B + "ext/finance", method="POST", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    count = lambda: len(adm("GET", "finance")[1])
+    pj_f = next(x for x in adm("GET", "projects")[1] if x["name"] == "Web A")
+    n0 = count()
+    spend = {"kind": "expense", "amount": 512345, "category": "In ấn", "project": "web a"}
+    dr = post_fin(spend, "khoa-ghi-thu-chi-thu-nghiem-0123456789")
+    check("chưa xác nhận thì chỉ trả bản nháp", dr[0] == 200 and dr[1]["saved"] is False and dr[1]["draft"]["project"] == "Web A" and count() == n0, str(dr))
+    ok = fin({**spend, "confirm": True})
+    row = next((x for x in adm("GET", "finance")[1] if x["id"] == ok[1].get("id")), {})
+    check("xác nhận thì ghi đúng khoản chi", ok[0] == 201 and count() == n0 + 1 and row.get("project_id") == pj_f["id"] and row.get("status") == "paid" and row.get("entry_date"), str(ok))
+    check("gửi lại ngay khoản y hệt bị chặn", fin({**spend, "confirm": True})[0] == 409 and count() == n0 + 1)
+    check("bản nháp cảnh báo khoản trùng số tiền", len(fin(spend)[1]["similar"]) == 1)
+    check("dự án không có, lương, số tiền 0, thiếu hạn đều bị từ chối", [fin(x)[0] for x in (
+        {**spend, "project": "không có"}, {**spend, "exp_type": "salary"}, {**spend, "amount": 0}, {**spend, "status": "planned"})] == [400] * 4 and count() == n0 + 1)
+    check("khoá khác không ghi được thu chi", fin(spend, key="khoa-bao-cao-thu-nghiem-0123456789")[0] == 401)
+    check("khoá ghi thu chi không đọc được báo cáo", rep(key="khoa-ghi-thu-chi-thu-nghiem-0123456789")[0] in (401, 429))
 
     print("Sự kiện: đánh dấu hoàn thành")
     ev = adm("POST", "events", {"title": "Họp xong", "start_at": iso(today) + "T10:00", "remind_min": 15})[1]

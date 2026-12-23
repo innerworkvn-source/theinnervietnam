@@ -26,6 +26,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 MAX_USERS = int(os.environ.get("MAX_USERS", "12"))
 SESSION_DAYS = 14
 CAL_KEY = os.environ.get("CALENDAR_API_KEY", "")  # khoá chỉ có quyền thêm lịch cho Giám đốc (tắt nếu ngắn hơn 24 ký tự)
+FIN_KEY = os.environ.get("FINANCE_ADD_KEY", "")  # khoá chỉ được THÊM khoản thu/chi, không sửa/xoá (tắt nếu ngắn hơn 24 ký tự)
 REPORT_KEY = os.environ.get("REPORT_API_KEY", "")  # khoá chỉ ĐỌC số liệu tổng hợp để làm báo cáo (tắt nếu ngắn hơn 24 ký tự)
 COOKIE_SECURE = bool(os.environ.get("COOKIE_SECURE"))  # đặt khi chạy sau HTTPS
 TRUST_PROXY = bool(os.environ.get("TRUST_PROXY"))      # tin X-Forwarded-For khi đứng sau reverse proxy
@@ -1167,6 +1168,8 @@ class H(BaseHTTPRequestHandler):
 
         if p == ["ext", "report"] and method == "GET":
             return self.ext_report()
+        if p == ["ext", "finance"] and method == "POST":
+            return self.ext_add_finance()
         if p == ["ext", "events"] and method in ("POST", "GET"):
             return self.ext_add_event() if method == "POST" else self.ext_list_events()
         if len(p) == 3 and p[:2] == ["ext", "events"] and p[2].isdigit() and method in ("PATCH", "DELETE"):
@@ -1327,6 +1330,65 @@ class H(BaseHTTPRequestHandler):
         if not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), CAL_KEY.encode())):
             self.throttle_fail(tk)
             raise Err(401, "Khoá không đúng")
+
+    def ext_add_finance(self):
+        """Thêm MỘT khoản thu/chi bằng khoá riêng. Không có confirm=true thì chỉ trả bản nháp, không ghi. Không sửa, không xoá."""
+        if len(FIN_KEY) < 24:
+            raise Err(404, "Không tìm thấy")
+        tk = ("finkey", self.client_ip())
+        self.throttle_check(tk, limit=8)
+        auth = self.headers.get("Authorization", "")
+        if not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), FIN_KEY.encode())):
+            self.throttle_fail(tk)
+            raise Err(401, "Khoá không đúng")
+        d = self.body()
+        status = d.get("status") or "paid"
+        if d.get("exp_type") in ("salary", "bonus"):
+            raise Err(400, "Lương / thưởng cần chọn nhân viên: nhập trên web")
+        day = d.get("date") or (vn_now().date().isoformat() if status == "paid" else "")
+        if not day:
+            raise Err(400, "Khoản chưa thu / chưa chi cần có ngày đến hạn")
+        raw = {k: d[k] for k in ("kind", "amount", "category", "note", "exp_type") if k in d}
+        raw.update(status=status, **{("entry_date" if status == "paid" else "due_date"): day})
+        norm = lambda x: unicodedata.normalize("NFC", str(x)).strip().casefold()
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            name = norm(d.get("project") or "")
+            pname = ""
+            if name:
+                rows = c.execute("SELECT id,name FROM projects ORDER BY name").fetchall()
+                hit = [r for r in rows if norm(r["name"]) == name] or [r for r in rows if name in norm(r["name"])]
+                if len(hit) != 1:
+                    raise Err(400, ("Có nhiều dự án khớp: " + ", ".join(r["name"] for r in hit)) if hit
+                              else "Không tìm thấy dự án. Đang có: " + ", ".join(r["name"] for r in rows))
+                raw["project_id"], pname = hit[0]["id"], hit[0]["name"]
+            v = clean(c, T["finance"]["f"], raw, True)
+            if v["amount"] <= 0:
+                raise Err(400, "Số tiền phải lớn hơn 0")
+            self.fin_rules(v, None)
+            ensure_auto(c)
+            # khoản cùng loại, cùng số tiền trong tháng (hoặc đang chờ của cùng dự án): dễ là nhập trùng
+            similar = [dict(r) for r in c.execute(
+                "SELECT f.category,f.amount,f.status,CASE WHEN f.status='paid' THEN f.entry_date ELSE f.due_date END date,"
+                "COALESCE(p.name,'') project FROM finance f LEFT JOIN projects p ON p.id=f.project_id WHERE f.kind=? AND f.amount=? "
+                "AND (substr(CASE WHEN f.status='paid' THEN f.entry_date ELSE f.due_date END,1,7)=? OR (f.status='planned' AND f.project_id=?)) "
+                "ORDER BY date LIMIT 5", (v["kind"], v["amount"], day[:7], v["project_id"]))]
+            draft = {"kind": v["kind"], "amount": v["amount"], "status": v["status"], "date": day, "project": pname,
+                     "category": v["category"], "note": v["note"], "exp_type": v["exp_type"]}
+            if d.get("confirm") is not True:
+                return self.send_json({"saved": False, "draft": draft, "similar": similar})
+            same = ("kind", "amount", "status", "project_id", "category", "note", "entry_date", "due_date")
+            if c.execute(f"SELECT 1 FROM finance WHERE {' AND '.join(k + ' IS ?' for k in same)} AND created_at>?",
+                         (*[v[k] for k in same], time.time() - 600)).fetchone():
+                raise Err(409, "Khoản y hệt vừa được ghi trong 10 phút qua, không ghi thêm")
+            v["created_at"] = v["updated_at"] = time.time()
+            cur = c.execute(f"INSERT INTO finance({','.join(v)}) VALUES({','.join('?' * len(v))})", tuple(v.values()))
+            label = f"{'Thu' if v['kind'] == 'income' else 'Chi'} {int(v['amount']):,}"
+            self.log(c, dr, "finance", cur.lastrowid, "create", label,
+                     {"project_id": v["project_id"], "amount": v["amount"], "kind": v["kind"], "via": "telegram"})
+        return self.send_json({"saved": True, "id": cur.lastrowid, "draft": draft, "similar": similar}, 201)
 
     def ext_report(self):
         """Số liệu tổng hợp chỉ đọc cho báo cáo công ty. Dùng khoá riêng REPORT_API_KEY; không trả email, điện thoại, ghi chú. Có khoản chi và lương trong tháng (theo yêu cầu Giám đốc)."""
