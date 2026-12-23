@@ -275,6 +275,34 @@ def run(B, env, tmp):
     check("sửa task: tên không có, trạng thái lạ, không có thay đổi bị từ chối", [et(x)[0] for x in ({"task": "zzz", "status": "done"}, {**ch, "status": "blocked"}, {"task": "giáng sinh"})] == [400] * 3)
     check("sửa task: khoá khác bị từ chối", et(ch, "khoa-bao-cao-thu-nghiem-0123456789")[0] == 401)
 
+    print("Tạo / sửa qua khoá ghi (không xoá)")
+    def er(body, key="khoa-ghi-thu-chi-thu-nghiem-0123456789", path="ext/record", method="POST"):
+        rq = urllib.request.Request(B + path, method=method, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    names = lambda t, k="name": [x[k] for x in adm("GET", t)[1]]
+    mk = {"type": "client", "fields": {"name": "Khách Qua Bot", "stage": "won"}}
+    check("tạo khách: chưa xác nhận thì chưa ghi", er(mk)[1].get("saved") is False and "Khách Qua Bot" not in names("clients"))
+    check("tạo khách: xác nhận thì ghi, trùng tên bị từ chối", er({**mk, "confirm": True})[0] == 201 and "Khách Qua Bot" in names("clients") and er({**mk, "confirm": True})[0] == 409)
+    who = next(u["name"] for u in adm("GET", "users")[1] if u["active"])
+    pf = {"name": "Dự án Qua Bot", "client": "qua bot", "pm": who, "budget": 4_000_000, "start_date": "2026-12-01", "end_date": "2026-12-31",
+          "duration_type": "short", "scope": "Quay một video giới thiệu và chụp ảnh sự kiện"}
+    made = er({"type": "project", "fields": pf, "confirm": True})
+    check("tạo dự án đủ thông tin", made[0] == 201, str(made))
+    check("giảm giá trị hợp đồng bị chặn (tránh mất khoản thu)", er({"type": "project", "name": "Dự án Qua Bot", "fields": {"budget": 1_000_000}, "confirm": True})[0] == 400)
+    t1 = er({"type": "task", "fields": {"project": "Dự án Qua Bot", "title": "Task qua bot", "assignee": who, "due_date": "2026-12-30"}, "confirm": True})
+    check("tạo task và giao người", t1[0] == 201 and t1[1]["assignee_id"], str(t1))
+    t2 = er({"type": "task", "name": "task qua bot", "fields": {"title": "Task đã đổi tên"}, "confirm": True})
+    check("đổi tên task", t2[0] == 200 and t2[1]["title"] == "Task đã đổi tên", str(t2))
+    paid = er({"type": "paid", "name": "Dự án Qua Bot", "fields": {}, "confirm": True})
+    check("đánh dấu đã thu khoản đang chờ", paid[0] == 200 and paid[1]["status"] == "paid" and paid[1]["amount"] == 4_000_000, str(paid))
+    check("trường ngoài danh sách bị từ chối (lương, phân quyền)", er({"type": "task", "name": "Task đã đổi tên", "fields": {"approval": "approved"}})[0] == 400
+          and er({"type": "users", "fields": {}})[0] == 400)
+    check("không có đường xoá", er({}, method="DELETE")[0] >= 400 and er({}, path=f"tasks/{t1[1]['id']}", method="DELETE")[0] == 401 and "Task đã đổi tên" in names("tasks", "title"))
+    check("khoá khác bị từ chối", er(mk, "khoa-bao-cao-thu-nghiem-0123456789")[0] == 401)
+
     print("Sự kiện: đánh dấu hoàn thành")
     ev = adm("POST", "events", {"title": "Họp xong", "start_at": iso(today) + "T10:00", "remind_min": 15})[1]
     check("sự kiện mới chưa hoàn thành", ev.get("done") == 0)

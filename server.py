@@ -1172,6 +1172,8 @@ class H(BaseHTTPRequestHandler):
             return self.ext_add_finance()
         if p == ["ext", "task"] and method == "POST":
             return self.ext_edit_task()
+        if p == ["ext", "record"] and method == "POST":
+            return self.ext_record()
         if p == ["ext", "events"] and method in ("POST", "GET"):
             return self.ext_add_event() if method == "POST" else self.ext_list_events()
         if len(p) == 3 and p[:2] == ["ext", "events"] and p[2].isdigit() and method in ("PATCH", "DELETE"):
@@ -1384,6 +1386,101 @@ class H(BaseHTTPRequestHandler):
             c.execute(f"UPDATE tasks SET {','.join(k + '=?' for k in v)} WHERE id=?", (*v.values(), old["id"]))
             self.log_change(c, dr, "tasks", c.execute("SELECT * FROM tasks WHERE id=?", (old["id"],)).fetchone(), hit[0], "update")
         return self.send_json({**out, "saved": True})
+
+    # trường được phép đặt qua khoá ghi; không có nhân sự, phân quyền, lương, và không có đường xoá
+    EXT_FIELDS = {"task": ("tasks", ("project", "title", "due_date", "start_date", "assignee", "description", "priority", "task_type", "link")),
+                  "project": ("projects", ("name", "client", "pm", "budget", "start_date", "end_date", "duration_type", "status", "description", "scope", "scope_types")),
+                  "client": ("clients", ("name", "contact", "email", "phone", "note", "stage", "wait_reason", "lost_reason", "source", "need",
+                                         "expected_value", "next_contact", "boss_name", "industry", "province", "address"))}
+
+    def ext_record(self):
+        """Tạo / sửa task, dự án, khách hàng, hoặc đánh dấu một khoản đã thu/đã chi. Không xoá. Không có confirm=true thì chỉ xem trước.
+        {type: task|project|client|paid, name: tên bản ghi cần sửa (bỏ trống = tạo mới), fields: {...}, confirm}"""
+        self.fin_auth()
+        d = self.body()
+        kind, fields = d.get("type"), d.get("fields")
+        if kind not in (*self.EXT_FIELDS, "paid") or not isinstance(fields, dict):
+            raise Err(400, "Cần type (task, project, client, paid) và fields")
+        norm = lambda x: " ".join(unicodedata.normalize("NFC", str(x)).casefold().split())
+        name = norm(d.get("name") or "")
+
+        def pick(rows, text, label, what):
+            hit = [r for r in rows if norm(r[label]) == text] or [r for r in rows if text in norm(r[label])]
+            if len(hit) != 1:
+                raise Err(400, f"Có nhiều {what} khớp: " + "; ".join(r[label] for r in hit[:8]) if hit
+                          else f"Không tìm thấy {what}. Đang có: " + "; ".join(r[label] for r in rows[:30]))
+            return dict(hit[0])
+
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            me, old = dict(dr), None
+            if kind == "paid":
+                tbl = "finance"
+                day = fields.get("date") or vn_now().date().isoformat()
+                rows = [dict(r) for r in c.execute(
+                    "SELECT f.*, COALESCE(p.name,'') pname, COALESCE(cl.name,'') cname FROM finance f LEFT JOIN projects p ON p.id=f.project_id "
+                    "LEFT JOIN clients cl ON cl.id=p.client_id WHERE f.status='planned' ORDER BY f.due_date")]
+                for r in rows:
+                    r["label"] = f"{'Thu' if r['kind'] == 'income' else 'Chi'} {int(r['amount']):,} {r['category']} {r['pname']} {r['cname']} (hạn {r['due_date']})"
+                hit = [r for r in rows if name in norm(r["label"])
+                       and (not fields.get("amount") or r["amount"] == fields["amount"]) and (not fields.get("kind") or r["kind"] == fields["kind"])]
+                if len(hit) != 1:
+                    raise Err(400, ("Có nhiều khoản khớp: " if hit else "Không tìm thấy khoản đang chờ. Đang chờ: ")
+                              + "; ".join(r["label"] for r in (hit or rows)[:15]))
+                old, data = hit[0], {"status": "paid", "entry_date": day}
+                clean(c, T[tbl]["f"], data, False)
+                shown = {"khoản": old["label"], "status": ["planned", "paid"], "entry_date": day}
+            else:
+                tbl, allowed = self.EXT_FIELDS[kind]
+                bad = [k for k in fields if k not in allowed]
+                if bad:
+                    raise Err(400, "Không được đặt qua đây: " + ", ".join(bad))
+                data, shown = dict(fields), dict(fields)
+                for key, col, sql, label, what in (
+                        ("project", "project_id", "SELECT id,name FROM projects ORDER BY name", "name", "dự án"),
+                        ("client", "client_id", "SELECT id,name FROM clients ORDER BY name", "name", "khách hàng"),
+                        ("assignee", "assignee_id", "SELECT id,name FROM users WHERE active=1 ORDER BY name", "name", "nhân sự"),
+                        ("pm", "pm_id", "SELECT id,name FROM users WHERE active=1 ORDER BY name", "name", "nhân sự")):
+                    if key in data:
+                        hit = pick(c.execute(sql).fetchall(), norm(data.pop(key)), label, what)
+                        data[col], shown[key] = hit["id"], hit["name"]
+                title = "title" if kind == "task" else "name"
+                if name:
+                    rows = c.execute(f"SELECT * FROM {tbl}" + (" WHERE status!='done' AND approval='approved'" if kind == "task" else "")).fetchall()
+                    old = pick(rows, name, title, "mục")
+                v = clean(c, T[tbl]["f"], data, old is None)
+                if not data:
+                    raise Err(400, "Không có gì để tạo hoặc sửa")
+                if old is None:
+                    if title not in data:
+                        raise Err(400, "Cần tên")
+                    twin = c.execute(f"SELECT {title}{',project_id' if kind == 'task' else ''} FROM {tbl}").fetchall()
+                    if any(norm(r[title]) == norm(v[title]) and (kind != "task" or r["project_id"] == v["project_id"]) for r in twin):
+                        raise Err(409, "Đã có mục cùng tên, không tạo thêm")
+                if kind == "project":
+                    if old is not None:  # các thay đổi này làm app tự bỏ khoản thu dự kiến hoặc số liệu đã chốt: chỉ làm trên web
+                        if "budget" in v and v["budget"] < old["budget"]:
+                            raise Err(400, "Giảm giá trị hợp đồng sẽ xoá bớt khoản thu dự kiến: làm trên web")
+                        if old["status"] == "done" and v.get("status", "done") != "done":
+                            raise Err(400, "Mở lại dự án đã hoàn thành: làm trên web")
+                    self.project_rules(dict(v), old)
+                if kind == "client":
+                    self.client_rules(c, dict(v), old, old["id"] if old else None)
+                if kind == "task":
+                    self.link_rule(dict(v))
+                if old is not None:
+                    shown = {k: [old[k], v[k]] for k in v if old[k] != v[k]}
+        target = old.get("title", old.get("name", "")) if old else ""
+        if d.get("confirm") is not True:
+            return self.send_json({"saved": False, "type": kind, "target": target, "changes": shown})
+        # dùng đúng đường ghi của web để giữ mọi quy tắc, nhật ký, thông báo
+        self.body = lambda *a: dict(data)
+        try:
+            return self.crud(me, "PATCH", [tbl, str(old["id"])]) if old else self.crud(me, "POST", [tbl])
+        finally:
+            del self.body
 
     def ext_add_finance(self):
         """Thêm MỘT khoản thu/chi bằng khoá riêng. Không có confirm=true thì chỉ trả bản nháp, không ghi. Không sửa, không xoá."""
