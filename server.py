@@ -1174,6 +1174,8 @@ class H(BaseHTTPRequestHandler):
             return self.ext_edit_task()
         if p == ["ext", "record"] and method == "POST":
             return self.ext_record()
+        if p == ["ext", "approve"] and method == "POST":
+            return self.ext_approve()
         if p == ["ext", "events"] and method in ("POST", "GET"):
             return self.ext_add_event() if method == "POST" else self.ext_list_events()
         if len(p) == 3 and p[:2] == ["ext", "events"] and p[2].isdigit() and method in ("PATCH", "DELETE"):
@@ -1481,6 +1483,26 @@ class H(BaseHTTPRequestHandler):
             return self.crud(me, "PATCH", [tbl, str(old["id"])]) if old else self.crud(me, "POST", [tbl])
         finally:
             del self.body
+
+    def ext_approve(self):
+        """Duyệt kết quả task đã "Báo xong". Không có confirm=true thì chỉ liệt kê. Khi xác nhận phải nêu đúng id đã xem,
+        để task báo xong sau lúc xem không bị duyệt lẫn."""
+        self.fin_auth()
+        d = self.body()
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            rows = [dict(r) for r in c.execute(
+                "SELECT t.id,t.title,p.name project,COALESCE(u.name,'') assignee,t.link FROM tasks t JOIN projects p ON p.id=t.project_id "
+                "LEFT JOIN users u ON u.id=t.assignee_id WHERE t.done_review='pending' ORDER BY p.name,t.title")]
+            if d.get("confirm") is not True:
+                return self.send_json({"saved": False, "pending": rows})
+            ids = d.get("ids")
+            if not isinstance(ids, list) or not ids or not all(type(i) is int for i in ids):
+                raise Err(400, "Cần danh sách id task đã xem")
+            done = [self.apply_review(c, dict(dr), i, True, "")["title"] for i in dict.fromkeys(ids)]
+        return self.send_json({"saved": True, "approved": done})
 
     def ext_add_finance(self):
         """Thêm MỘT khoản thu/chi bằng khoá riêng. Không có confirm=true thì chỉ trả bản nháp, không ghi. Không sửa, không xoá."""
@@ -2565,24 +2587,28 @@ class H(BaseHTTPRequestHandler):
         if not accept and not note:
             raise Err(400, "Cần ghi lý do yêu cầu sửa")
         with db() as c:
-            t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
-            if not t:
-                raise Err(404, "Không tìm thấy task")
-            if t["done_review"] != "pending":
-                raise Err(400, "Task này không ở trạng thái chờ duyệt kết quả")
-            pr = c.execute("SELECT pm_id FROM projects WHERE id=?", (t["project_id"],)).fetchone()
-            if not (me["role"] == "admin" or (me["role"] == "pm" and pr and pr["pm_id"] == me["id"])):
-                raise Err(403, "Chỉ Giám đốc hoặc PM của dự án này được duyệt kết quả")
-            now = time.time()
-            if accept:
-                c.execute("UPDATE tasks SET done_review='approved',review_note=?,updated_at=? WHERE id=?", (note, now, tid))
-            else:
-                c.execute("UPDATE tasks SET status='doing',completed_at=NULL,done_review='rejected',review_note=?,updated_at=? WHERE id=?", (note, now, tid))
-            self.log(c, me, "task", tid, "result_ok" if accept else "result_redo", t["title"], {} if accept else {"reason": note}, t["project_id"])
-            if t["assignee_id"] and t["assignee_id"] != me["id"]:
-                self.notify(c, t["assignee_id"], "result", (f"{me['name']} đã duyệt kết quả: {t['title']}" if accept else f"{me['name']} yêu cầu sửa: {t['title']} ({note})"), "#/tasks")
-            r = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
-        return self.send_json(dict(r))
+            r = self.apply_review(c, me, tid, accept, note)
+        return self.send_json(r)
+
+    def apply_review(self, c, me, tid, accept, note):
+        t = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        if not t:
+            raise Err(404, "Không tìm thấy task")
+        if t["done_review"] != "pending":
+            raise Err(400, "Task này không ở trạng thái chờ duyệt kết quả")
+        pr = c.execute("SELECT pm_id FROM projects WHERE id=?", (t["project_id"],)).fetchone()
+        if not (me["role"] == "admin" or (me["role"] == "pm" and pr and pr["pm_id"] == me["id"])):
+            raise Err(403, "Chỉ Giám đốc hoặc PM của dự án này được duyệt kết quả")
+        now = time.time()
+        if accept:
+            c.execute("UPDATE tasks SET done_review='approved',review_note=?,updated_at=? WHERE id=?", (note, now, tid))
+        else:
+            c.execute("UPDATE tasks SET status='doing',completed_at=NULL,done_review='rejected',review_note=?,updated_at=? WHERE id=?", (note, now, tid))
+        self.log(c, me, "task", tid, "result_ok" if accept else "result_redo", t["title"], {} if accept else {"reason": note}, t["project_id"])
+        if t["assignee_id"] and t["assignee_id"] != me["id"]:
+            self.notify(c, t["assignee_id"], "result", (f"{me['name']} đã duyệt kết quả: {t['title']}" if accept else f"{me['name']} yêu cầu sửa: {t['title']} ({note})"), "#/tasks")
+        r = c.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        return dict(r)
 
     # ---- thông báo, xin dời hạn, gọi hỗ trợ, mục tiêu tháng
     def list_notifications(self, me):

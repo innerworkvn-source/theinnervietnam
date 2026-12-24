@@ -303,6 +303,21 @@ def run(B, env, tmp):
     check("không có đường xoá", er({}, method="DELETE")[0] >= 400 and er({}, path=f"tasks/{t1[1]['id']}", method="DELETE")[0] == 401 and "Task đã đổi tên" in names("tasks", "title"))
     check("khoá khác bị từ chối", er(mk, "khoa-bao-cao-thu-nghiem-0123456789")[0] == 401)
 
+    print("Duyệt kết quả qua khoá ghi")
+    sid = st("GET", "me")[1]["user"]["id"]
+    st("POST", "login", {"email": "Lan@x.vn", "password": "matkhau123"})
+    wait = [st("POST", "tasks", {"project_id": pj_f["id"], "title": f"Chờ duyệt {i}"})[1] for i in (1, 2)]
+    for t in wait:
+        st("PATCH", f"tasks/{t['id']}", {"status": "done", "link": "https://example.com/a"})
+    ap = lambda body, **kw: er(body, path="ext/approve", **kw)
+    seen = ap({})[1]["pending"]
+    state = lambda i: next(x["done_review"] for x in adm("GET", "tasks")[1] if x["id"] == i)
+    check("liệt kê task chờ duyệt, chưa duyệt gì", {t["id"] for t in wait} <= {x["id"] for x in seen} and state(wait[0]["id"]) == "pending", str(seen))
+    check("xác nhận mà không nêu id bị từ chối", ap({"confirm": True})[0] == 400)
+    check("một id sai thì không duyệt cái nào", ap({"confirm": True, "ids": [wait[0]["id"], 999999]})[0] == 404 and state(wait[0]["id"]) == "pending")
+    check("chỉ duyệt đúng id đã nêu", ap({"confirm": True, "ids": [wait[0]["id"]]})[0] == 200 and state(wait[0]["id"]) == "approved" and state(wait[1]["id"]) == "pending")
+    check("khoá khác không duyệt được", ap({}, key="khoa-bao-cao-thu-nghiem-0123456789")[0] == 401)
+
     print("Sự kiện: đánh dấu hoàn thành")
     ev = adm("POST", "events", {"title": "Họp xong", "start_at": iso(today) + "T10:00", "remind_min": 15})[1]
     check("sự kiện mới chưa hoàn thành", ev.get("done") == 0)
