@@ -35,6 +35,10 @@ print("\nDỰ ÁN: " + (", ".join(f"{k} {v}" for k, v in p["by_status"].items())
 for x in p["active"]:
     print(f"  - {x['name']}: {x['done']}/{x['tasks']} task xong" + (f", {x['overdue']} trễ hạn" if x["overdue"] else "") + (f", hạn {x['end_date']}" if x["end_date"] else ""))
 print("\nTASK: " + (", ".join(f"{ST.get(k, k)} {v}" for k, v in t["by_status"].items()) or "chưa có") + f" · chờ duyệt {t['pending_approval']} · xong trong tháng {t['completed_this_month']} · giờ làm tháng {d['hours_this_month']:g}")
+if t.get("done_today") is not None:
+    print(f"  Xong hôm nay: {len(t['done_today'])}")
+    for x in t["done_today"]:
+        print(f"   • {x['title']} [{x['project'] or '-'}] {x['assignee'] or 'chưa giao'}")
 for title, key_ in (("Trễ hạn", "overdue"), ("Đang nghẽn", "blocked"), ("Sắp đến hạn (3 ngày)", "due_soon")):
     if t[key_]:
         print(f"  {title}:")

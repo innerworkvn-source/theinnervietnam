@@ -221,6 +221,9 @@ def run(B, env, tmp):
             return e.code, json.loads(e.read() or b"{}")
     rp = rep()
     check("khoá báo cáo trả số liệu tổng hợp", rp[0] == 200 and {"projects", "tasks", "finance", "clients"} <= set(rp[1]) and rp[1]["tasks"]["overdue"] is not None)
+    _, td, _ = adm("POST", "tasks", {"project_id": p0["id"], "title": "Việc xong hôm nay", "status": "done"})
+    names = lambda: [x["title"] for x in rep()[1]["tasks"]["done_today"]]
+    check("báo cáo liệt kê task xong hôm nay", "Việc xong hôm nay" in names() and "Việc nghẽn mới" not in names(), str(names()))
     check("báo cáo không chứa email, điện thoại hay lương", not any(w in json.dumps(rp[1]) for w in ("@x.vn", "monthly_cost", "password")))
     items = rp[1]["finance"]["income_items"]
     check("báo cáo liệt kê khoản thu theo khách và dự án", isinstance(items, list) and all({"client", "project", "amount", "status", "date"} <= set(x) for x in items)

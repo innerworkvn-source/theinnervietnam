@@ -1592,6 +1592,9 @@ class H(BaseHTTPRequestHandler):
                           "overdue": q(tb + live + " AND t.due_date!='' AND t.due_date<? ORDER BY t.due_date LIMIT 30", today),
                           "blocked": q(tb + live + " AND t.status='blocked' ORDER BY t.blocked_since LIMIT 30"),
                           "due_soon": q(tb + live + " AND t.due_date>=? AND t.due_date<=? ORDER BY t.due_date LIMIT 30", today, soon),
+                          "done_today": q("SELECT t.title,p.name project,u.name assignee FROM tasks t LEFT JOIN projects p ON p.id=t.project_id "
+                                          "LEFT JOIN users u ON u.id=t.assignee_id WHERE t.approval='approved' AND t.status='done' AND t.completed_at>=? "
+                                          "ORDER BY t.completed_at", datetime.fromisoformat(today).replace(tzinfo=VN).timestamp()),
                           "completed_this_month": one("SELECT COUNT(*) FROM tasks WHERE status='done' AND completed_at>=?",
                                                        datetime.fromisoformat(month + "-01").replace(tzinfo=VN).timestamp())},
                 "hours_this_month": one("SELECT SUM(hours) FROM timesheets WHERE substr(work_date,1,7)=?", month),
