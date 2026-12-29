@@ -49,7 +49,7 @@ button.link{background:none;border:0;color:var(--accent);padding:0;border-radius
 .fin .mbw{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}.fin .mb{display:inline-block;width:60px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.fin .mb i{display:block;height:100%;border-radius:4px}
 .fin .fin-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.fin .fin-sum{display:flex;gap:18px;flex-wrap:wrap;margin:2px 4px 8px;font-size:13px}.fin .fin-sum b{font-weight:700;font-size:15px}
 .fin .hero{margin-bottom:12px}
-.fin .fin-nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;position:sticky;top:0;z-index:5;padding:6px 0;background:linear-gradient(var(--bg2,#f4f8f7) 70%,transparent)}.fin .fin-nav button{font-size:13px;padding:6px 14px}
+.fin .fin-nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;position:sticky;top:var(--th,0px);z-index:5;padding:6px 0;background:linear-gradient(var(--bg2,#f4f8f7) 70%,transparent)}.fin .fin-nav button{font-size:13px;padding:6px 14px}
 .fin .fin-sec h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px;margin:16px 2px 8px}.fin .fin-sec h2 small{font-weight:400;color:var(--mute);font-size:12px}
 .fin .fin-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
 .fin .debt-p .dp-h{display:flex;gap:12px;align-items:center}.fin .debt-p .dp-h small{display:block;color:var(--mute);font-size:12px}.fin .debt-p .dp-h b{display:block;font-size:26px;font-weight:800}.fin .debt-p .dp-h small.bad{color:var(--red);font-weight:600}
@@ -127,7 +127,8 @@ a.pillbtn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
 .err{color:var(--red);margin-top:10px;min-height:1.4em;font-size:13px}
 .row{display:flex;gap:8px;align-items:center}
-.topbar{display:flex;align-items:center;gap:14px;padding:16px 28px;flex-wrap:wrap}
+.topbar{display:flex;align-items:center;gap:14px;padding:16px 28px;flex-wrap:wrap;position:sticky;top:0;z-index:40;background:var(--bg1)}
+html{scroll-padding-top:var(--th,0px)}
 .brand{font-weight:600;font-size:17px;display:flex;align-items:center;gap:9px;white-space:nowrap}
 .dot{width:28px;height:28px;border-radius:50%;background:var(--ink);display:inline-block;position:relative;flex:none}
 .dot::after{content:"";position:absolute;inset:29%;border-radius:50%;background:var(--orange)}
@@ -374,6 +375,8 @@ if (location.protocol === "file:") {
   throw new Error("Mở bằng file://");
 }
 const $ = id => document.getElementById(id);
+// thanh menu luôn dính trên cùng: ghi lại chiều cao để thanh phụ và cuộn tới mục không bị che
+if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--th", document.querySelector(".topbar").offsetHeight + "px")).observe(document.querySelector(".topbar"));
 const el = (t, p = {}, ...k) => {
   const e = document.createElement(t);
   for (const [a, v] of Object.entries(p)) { if (a === "class") e.className = v; else if (a === "style") e.style.cssText = v; else if (a.startsWith("aria-") || a.startsWith("data-")) e.setAttribute(a, v); else e[a] = v; }
