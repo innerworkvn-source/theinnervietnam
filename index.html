@@ -215,6 +215,20 @@ td.num,th.num{text-align:right}
 .bar{height:8px;background:var(--chip);border-radius:99px;min-width:70px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:99px;background:repeating-linear-gradient(135deg,#e95b2b 0 5px,#c24a1f 5px 7px)}
 .banner{margin-bottom:14px;padding:11px 18px;border-radius:20px;background:var(--redbg);color:var(--red);border:1px solid var(--red);cursor:pointer}
+.seg{display:inline-flex;border:1px solid var(--line,#d8e2df);border-radius:10px;overflow:hidden;background:#fff}.seg button{border:0;border-radius:0;background:transparent;padding:6px 12px;cursor:pointer}.seg button.on{background:var(--accent);color:#fff}
+.tk-title{margin:22px 0 10px;font-size:18px}.tk-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}.tk-chk{font-size:13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;width:auto}.tk-chk input{width:auto;margin:0}
+.tk-leg{font-size:12px;color:var(--mute);margin-left:auto}.tk-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}
+.tk-wrap{overflow-x:auto;border:1px solid var(--line,#d8e2df);border-radius:14px;background:#fff}.tk{font-size:13px}
+.tk-row{display:grid;align-items:stretch;border-bottom:1px solid #eef2f1;position:relative;min-height:46px;cursor:pointer}.tk-row:hover{background:#f6faf9}
+.tk-head{cursor:default;position:sticky;top:0;background:#f3f7f6;z-index:3;min-height:0}.tk-head:hover{background:#f3f7f6}
+.tk-l{position:sticky;left:0;z-index:2;background:inherit;background-color:#fff;padding:6px 10px;border-right:1px solid #e3ebe9;display:flex;flex-direction:column;justify-content:center;min-width:0;grid-column:1;grid-row:1}
+.tk-head .tk-l{background:#f3f7f6;justify-content:center;font-weight:600}.tk-l b,.tk-l small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tk-l small{color:var(--mute);font-size:11px}
+.tk-c{text-align:center;padding:5px 2px;border-left:1px solid #e3ebe9;display:flex;flex-direction:column;line-height:1.25}.tk-c small{color:var(--mute);font-size:11px}.tk-c.we{background:#f7f0ee}.tk-c.now{background:#fde8df;color:#b8421a}
+.tk-bg{border-left:1px solid #eef2f1;grid-row:1}.tk-bg.now{background:#fff4ef}
+.tk-bar{grid-row:1;align-self:center;height:24px;border-radius:8px;padding:0 8px;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;white-space:nowrap;z-index:1;margin:0 2px}
+.tk-bar.cl{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:0}.tk-bar.cr{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}
+.tk-bar.todo,.tk-leg i.todo{background:#8fa7a2}.tk-bar.doing,.tk-leg i.doing{background:#005a50}.tk-bar.bad,.tk-leg i.bad{background:#e95b2b}.tk-bar.ok,.tk-leg i.ok{background:#3c9b6b}
+.tk-und{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
 .board{display:grid;grid-template-columns:repeat(4,minmax(215px,1fr));gap:12px;align-items:start;overflow-x:auto;background:#06332d;border-radius:30px;padding:16px;
 --card:#0f4a42;--col:#0a3d36;--text:#eef6f4;--mute:#9dbfb8;--line:rgba(255,255,255,.12);--accent:#ffb391;--accbg:#4d2c20;--red:#ff9a8f;--redbg:#4d2523;--amber:#f6c36d;--amberbg:#4a3b1d;--green:#7ee2ae;--greenbg:#1d4a38;--chip:#1c5b52;color:var(--text)}
 .col{background:var(--col);border-radius:22px;padding:12px;min-height:150px}
@@ -514,7 +528,7 @@ async function reload() {
 
 /* ---------- định tuyến ---------- */
 const NAV = [["#/", "Tổng quan", "admin pm staff"], ["#/projects", "Dự án", "admin pm staff"], ["#/tasks", "Bảng task", "admin pm staff"],
-  ["#/clients", "Khách hàng", "admin pm"], ["#/performance", "Hiệu suất", "admin pm staff"], ["#/finance", "Tài chính", "admin"], ["#/team", "Nhân sự", "admin"], ["#/calendar", "Lịch cá nhân", "director"]];
+  ["#/clients", "Khách hàng", "admin pm"], ["#/performance", "Hiệu suất", "admin pm staff"], ["#/finance", "Tài chính", "admin"], ["#/docs", "Tài liệu", "admin pm"], ["#/team", "Nhân sự", "admin"], ["#/calendar", "Lịch cá nhân", "director"]];
 window.onhashchange = () => me && render();
 async function render() {
   const id = ++renderId, h = location.hash || "#/";
@@ -529,7 +543,7 @@ async function render() {
     const m = h.match(/^#\/project\/(\d+)$/);
     if (m) view = await projectDetail(Number(m[1]));
     else view = await ({"#/": dashboard, "#/projects": projectsView, "#/tasks": tasksView, "#/clients": clientsView,
-      "#/timesheet": timesheetView, "#/performance": performanceView, "#/finance": financeView, "#/team": teamView, "#/audit": auditView, "#/today": todayView, "#/calendar": calendarView, "#/settings": settingsView}[h] || dashboard)();
+      "#/timesheet": timesheetView, "#/performance": performanceView, "#/finance": financeView, "#/docs": docsView, "#/team": teamView, "#/audit": auditView, "#/today": todayView, "#/calendar": calendarView, "#/settings": settingsView}[h] || dashboard)();
   } catch (x) { view = el("div", {class: "panel"}, el("div", {class: "err", role: "alert", textContent: x.message}), el("button", {textContent: "Thử lại", onclick: () => render()})); }
   if (id === renderId) $("main").replaceChildren(view);
 }
@@ -716,22 +730,43 @@ async function commentsInto(body, t) {
     }}) : "")) : [el("div", {class: "empty", textContent: "Chưa có bình luận nào. Hãy viết bình luận đầu tiên."})]),
     ta, err, el("div", {class: "row end", style: "margin-top:6px"}, send));
 }
+const DOC_TYPES = {contract: "Hợp đồng", appendix: "Phụ lục hợp đồng", quote: "Báo giá", acceptance: "Biên bản nghiệm thu", handover: "Biên bản bàn giao", liquidation: "Biên bản thanh lý", other: "Tài liệu khác"};
+const DOC_STATUS = {draft: "Nháp", sent: "Đã gửi khách", signed: "Đã ký"}, DOC_COLOR = {draft: "", sent: "amber", signed: "green"};
 async function contractInto(body, id, onChange) {
   let list;
   try { list = (await api("GET", `files?project_id=${id}`)).filter(f => f.kind === "contract"); } catch (x) { return body.replaceChildren(loadErr(x)); }
-  if (onChange) onChange(list.length);
+  if (onChange) onChange(list.filter(f => f.doc_type === "contract").length);
   const input = el("input", {type: "file"}), msg = el("div", {class: "err", role: "alert"});
-  const up = el("button", {type: "button", class: "primary", textContent: "Tải hợp đồng", onclick: async () => {
-    if (!input.files[0]) { msg.textContent = "Chọn file hợp đồng trước."; return; }
+  const typeSel = el("select", {}, ...Object.entries(DOC_TYPES).map(([k, l]) => el("option", {value: k, textContent: l}))),
+    stSel = el("select", {}, ...Object.entries(DOC_STATUS).map(([k, l]) => el("option", {value: k, textContent: l, selected: k === "signed"}))),
+    title = el("input", {type: "text", maxLength: 150, placeholder: "Tên / số văn bản (không bắt buộc)"}),
+    date = el("input", {type: "date"}), note = el("input", {type: "text", maxLength: 500, placeholder: "Ghi chú (không bắt buộc)"});
+  const up = el("button", {type: "button", class: "primary", textContent: "Tải lên", onclick: async () => {
+    if (!input.files[0]) { msg.textContent = "Chọn file trước."; return; }
     up.disabled = true; msg.textContent = "";
-    try { await uploadContract(id, input.files[0]); await contractInto(body, id, onChange); } catch (x) { msg.textContent = x.message; up.disabled = false; }
+    try { await uploadContract(id, input.files[0], {doc_type: typeSel.value, doc_status: stSel.value, signed_date: date.value, doc_note: note.value, doc_title: title.value}); await contractInto(body, id, onChange); } catch (x) { msg.textContent = x.message; up.disabled = false; }
   }});
-  body.replaceChildren(...(list.length ? list.map(f => el("div", {class: "item", style: "cursor:default"},
-    el("div", {style: "min-width:0"}, el("a", {href: "/api/files/" + f.id, textContent: f.filename, style: "color:var(--accent);word-break:break-all"}), el("small", {textContent: `${fsize(f.size)} · ${uname(f.user_id)} · ${when(f.created_at)}`})),
-    el("button", {type: "button", class: "link", textContent: "Xoá", onclick: async () => {
-      if (!confirm("Xoá file hợp đồng này?")) return;
+  const editDoc = f => {
+    const t = el("select", {}, ...Object.entries(DOC_TYPES).map(([k, l]) => el("option", {value: k, textContent: l, selected: k === f.doc_type}))),
+      s2 = el("select", {}, ...Object.entries(DOC_STATUS).map(([k, l]) => el("option", {value: k, textContent: l, selected: k === f.doc_status}))),
+      ti = el("input", {type: "text", maxLength: 150, value: f.doc_title || "", placeholder: "Tên / số văn bản"}), d = el("input", {type: "date", value: f.signed_date || ""}), n = el("input", {type: "text", maxLength: 500, value: f.doc_note || "", placeholder: "Ghi chú"}), e2 = el("div", {class: "err", role: "alert"});
+    const save = el("button", {type: "button", class: "primary", textContent: "Lưu", onclick: async () => {
+      save.disabled = true;
+      try { await api("PATCH", `files/${f.id}/doc`, {doc_type: t.value, doc_status: s2.value, signed_date: d.value, doc_note: n.value, doc_title: ti.value}); await contractInto(body, id, onChange); } catch (x) { e2.textContent = x.message; save.disabled = false; }
+    }});
+    return el("div", {class: "item", style: "cursor:default;display:block"}, el("div", {class: "row", style: "flex-wrap:wrap"}, t, s2, d), ti, n, e2, el("div", {class: "row end", style: "margin-top:6px"}, el("button", {type: "button", textContent: "Huỷ", onclick: () => contractInto(body, id, onChange)}), save));
+  };
+  const rowOf = f => { const node = el("div", {class: "item", style: "cursor:default"},
+    el("div", {style: "min-width:0"}, el("div", {}, tag(DOC_TYPES[f.doc_type] || "Hợp đồng", "blue"), " ", tag(DOC_STATUS[f.doc_status] || "Đã ký", DOC_COLOR[f.doc_status] || "green"), " ", el("b", {textContent: f.doc_title || ""})),
+      el("a", {href: "/api/files/" + f.id, textContent: f.filename, style: "color:var(--accent);word-break:break-all"}),
+      el("small", {textContent: [f.signed_date ? "Ngày ký " + fdate(f.signed_date) : "", fsize(f.size), uname(f.user_id), when(f.created_at)].filter(Boolean).join(" · ")}), f.doc_note ? el("small", {textContent: f.doc_note, style: "display:block"}) : ""),
+    el("span", {}, el("button", {type: "button", class: "link", textContent: "Sửa", onclick: () => node.replaceWith(editDoc(f))}), " ", el("button", {type: "button", class: "link", textContent: "Xoá", onclick: async () => {
+      if (!confirm("Xoá tài liệu này?")) return;
       try { await api("DELETE", "files/" + f.id); await contractInto(body, id, onChange); } catch (x) { alert(x.message); }
-    }}))) : [el("div", {class: "empty", textContent: "Chưa có file hợp đồng."})]),
+    }}))); return node; };
+  const rows = list.length ? Object.keys(DOC_TYPES).flatMap(k => list.filter(f => f.doc_type === k)).map(rowOf) : [el("div", {class: "empty", textContent: "Chưa có tài liệu. Tải hợp đồng, phụ lục, biên bản nghiệm thu… lên đây."})];
+  body.replaceChildren(...rows,
+    el("div", {style: "margin-top:10px;font-weight:600", textContent: "Thêm tài liệu"}), el("div", {class: "row", style: "flex-wrap:wrap;margin-top:6px"}, typeSel, stSel, date), el("div", {style: "margin-top:6px"}, title), el("div", {style: "margin-top:6px"}, note),
     el("div", {style: "margin-top:8px"}, input), msg, el("div", {class: "row end", style: "margin-top:6px"}, up));
 }
 async function filesInto(body, key, id) {
@@ -1179,8 +1214,9 @@ function clientsByStage(stage) {
 }
 const DURATION = {short: "Ngắn hạn", long: "Dài hạn"}, DEAL = {won: "Đã chốt", unsure: "Chưa chốt", waiting: "Đang đợi phản hồi"}, DEALCOLOR = {won: "green", unsure: "amber", waiting: "blue"};
 const scopeTypesOf = v => String(v || "").split(",").filter(Boolean).map(ttypeName).filter(Boolean);
-async function uploadContract(pid, file) {
-  const r = await fetch(`/api/files?project_id=${pid}&kind=contract&name=${encodeURIComponent(file.name)}`, {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file});
+async function uploadContract(pid, file, meta = {}) {
+  const q = Object.entries(meta).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
+  const r = await fetch(`/api/files?project_id=${pid}&kind=contract&name=${encodeURIComponent(file.name)}${q}`, {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file});
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || "Tải lên thất bại");
 }
@@ -1271,7 +1307,7 @@ async function projectDetail(id) {
     canEdit() && el("button", {class: "primary", textContent: "+ Việc", onclick: () => openTask(null, {project_id: id})})));
   const info = (k, val) => el("div", {}, el("small", {textContent: k, style: "display:block;color:var(--mute)"}), val);
   const contractWarn = canEdit() && p.deal_status === "won" ? el("div", {class: "banner hidden", style: "background:var(--amberbg);color:var(--amber);border-color:var(--amber);cursor:default",
-    textContent: "Dự án đã chốt nhưng chưa có file hợp đồng. Hãy tải hợp đồng ở khung “Hợp đồng” bên dưới."}) : "";
+    textContent: "Dự án đã chốt nhưng chưa có file hợp đồng. Hãy tải hợp đồng ở khung “Hợp đồng & nghiệm thu” bên dưới."}) : "";
   const cb = el("div"), sb = el("div", {class: "scope"});
   v.append(contractWarn, el("div", {class: "panel", style: "margin-bottom:14px"}, el("div", {class: "grid", style: "margin:0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"},
     info("Khách hàng", cname(p.client_id)), info("PM / Account", p.pm_id ? uname(p.pm_id) : "—"),
@@ -1307,7 +1343,7 @@ async function projectDetail(id) {
     v.append(entriesTable(entries.filter(e => e.project_id === id)), el("div", {class: "row", style: "margin-top:8px"},
       el("button", {textContent: "+ Khoản thu/chi", onclick: () => openEntry(null, {project_id: id})}), el("button", {textContent: "Chia đợt thanh toán", onclick: () => openSchedule(p, entries)})));
   }
-  if (canEdit()) v.append(el("div", {class: "panel", style: "margin-top:14px"}, el("h2", {textContent: "Hợp đồng"}), cb));  // khung Hợp đồng nằm cuối trang dự án
+  if (canEdit()) v.append(el("div", {class: "panel", style: "margin-top:14px"}, el("h2", {textContent: "Hợp đồng & nghiệm thu"}), cb));  // khung Hợp đồng nằm cuối trang dự án
   return v;
 }
 
@@ -1465,6 +1501,56 @@ function taskListSection(pid) {
   return box;
 }
 
+/* ---------- bảng task: dòng thời gian theo ngày / tuần ---------- */
+let tkZoom = "day", tkOff = 0, tkShowDone = false;
+function taskTimeline(list, rerender) {
+  const U = 86400000, parse = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  const dm = ms => { const d = new Date(ms); return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0"); };
+  const td = parse(today()), N = tkZoom === "day" ? 14 : 8, unit = tkZoom === "day" ? 1 : 7, cw = tkZoom === "day" ? 40 : 76;
+  const mon = td - ((new Date(td).getUTCDay() + 6) % 7) * U;               // thứ Hai của tuần này
+  const start = mon - (tkZoom === "day" ? 0 : 7 * U) + tkOff * (tkZoom === "day" ? 7 : 28) * U;
+  const idx = ms => Math.floor((ms - start) / U / unit);
+  const rows = list.filter(t => tkShowDone || t.status !== "done");
+  const dated = rows.filter(t => t.start_date || t.due_date).map(t => { const a = parse(t.start_date || t.due_date), b = parse(t.due_date || t.start_date); return {t, a: Math.min(a, b), b: Math.max(a, b)}; })
+    .sort((x, y) => x.a - y.a || x.b - y.b);
+  const undated = rows.filter(t => !t.start_date && !t.due_date);
+  const grid = `minmax(170px,230px) repeat(${N},minmax(${cw}px,1fr))`;
+  const cols = [...Array(N)].map((_, i) => start + i * unit * U);
+  const isNow = i => tkZoom === "day" ? cols[i] === td : td >= cols[i] && td < cols[i] + 7 * U;
+  const tbl = el("div", {class: "tk", style: `min-width:${230 + N * cw}px`});
+  tbl.append(el("div", {class: "tk-row tk-head", style: `grid-template-columns:${grid}`}, el("div", {class: "tk-l", textContent: "Việc"}),
+    ...cols.map((c, i) => el("div", {class: "tk-c" + (isNow(i) ? " now" : "") + (tkZoom === "day" && [0, 6].includes(new Date(c).getUTCDay()) ? " we" : "")},
+      tkZoom === "day" ? [el("b", {textContent: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][new Date(c).getUTCDay()]}), el("small", {textContent: dm(c)})]
+        : [el("b", {textContent: dm(c)}), el("small", {textContent: "– " + dm(c + 6 * U)})]))));
+  const stColor = t => t.status === "done" ? "ok" : t.status === "blocked" || overdue(t) ? "bad" : t.status === "doing" ? "doing" : "todo";
+  let shown = 0;
+  dated.forEach(({t, a, b}) => {
+    if (!(idx(b) >= 0 && idx(a) <= N - 1)) return;
+    shown++;
+    const i0 = Math.max(idx(a), 0), i1 = Math.min(idx(b), N - 1);
+    tbl.append(el("div", {class: "tk-row", style: `grid-template-columns:${grid}`, tabIndex: 0, onclick: () => openTask(t), onkeydown: e => { if (e.key === "Enter") openTask(t); }},
+      el("div", {class: "tk-l", title: t.title}, el("b", {textContent: t.title}), el("small", {textContent: [pname(t.project_id), t.assignee_id ? uname(t.assignee_id) : "chưa giao"].join(" · ")})),
+      ...cols.map((_, i) => el("div", {class: "tk-bg" + (isNow(i) ? " now" : ""), style: `grid-column:${i + 2}`})),
+      el("div", {class: "tk-bar " + stColor(t) + (idx(a) < 0 ? " cl" : "") + (idx(b) > N - 1 ? " cr" : ""), style: `grid-column:${i0 + 2} / ${i1 + 3}`,
+        title: `${t.title} · ${fdate(t.start_date || t.due_date)} → ${fdate(t.due_date || t.start_date)}`}, el("span", {textContent: t.due_date ? "Hạn " + fdate(t.due_date).slice(0, 5) : ""}))));
+  });
+  if (!shown) tbl.append(el("div", {class: "empty", style: "padding:18px", textContent: "Không có việc nào rơi vào khoảng thời gian này."}));
+  const seg = (v, l, cur, set) => el("button", {type: "button", class: cur === v ? "on" : "", textContent: l, onclick: () => { set(v); tkOff = 0; rerender(); }});
+  const range = `${dm(start)} – ${dm(start + (N * unit - 1) * U)}`;
+  const nav = el("div", {class: "tk-nav"},
+    el("div", {class: "seg"}, seg("day", "Theo ngày", tkZoom, v => { tkZoom = v; }), seg("week", "Theo tuần", tkZoom, v => { tkZoom = v; })),
+    el("button", {type: "button", textContent: "‹", "aria-label": "Trước", onclick: () => { tkOff--; rerender(); }}),
+    el("button", {type: "button", textContent: "Hôm nay", onclick: () => { tkOff = 0; rerender(); }}),
+    el("button", {type: "button", textContent: "›", "aria-label": "Sau", onclick: () => { tkOff++; rerender(); }}),
+    el("b", {textContent: range}),
+    el("label", {class: "tk-chk"}, el("input", {type: "checkbox", checked: tkShowDone, onchange: e => { tkShowDone = e.target.checked; rerender(); }}), " Hiện việc đã xong"),
+    el("span", {class: "tk-leg"}, el("i", {class: "todo"}), "Chưa làm ", el("i", {class: "doing"}), "Đang làm ", el("i", {class: "bad"}), "Trễ/nghẽn ", el("i", {class: "ok"}), "Xong"));
+  const out = el("div", {class: "tk-box"}, nav, el("div", {class: "tk-wrap"}, tbl));
+  if (undated.length) out.append(el("div", {class: "tk-und"}, el("b", {textContent: `Chưa đặt ngày (${undated.length}): `}),
+    ...undated.map(t => el("button", {type: "button", class: "chip", textContent: t.title, onclick: () => openTask(t)}))));
+  return out;
+}
+
 /* ---------- bảng task ---------- */
 async function tasksView() {
   const fp = el("select", {onchange: draw}, el("option", {value: "", textContent: "Mọi dự án"}), ...optsOf(projects).map(([v, l]) => el("option", {value: v, textContent: l})));
@@ -1510,7 +1596,7 @@ async function tasksView() {
       return col;
     }));
     const b = nb ? el("div", {class: "banner", textContent: `⚠ ${nb} việc đang bị nghẽn — bấm để ${only ? "xem tất cả" : "chỉ xem việc nghẽn"}`, onclick: () => { only = !only; draw(); }}) : "";
-    box.replaceChildren(b, board);
+    box.replaceChildren(b, board, el("h2", {class: "tk-title", textContent: "Timeline theo ngày / tuần"}), taskTimeline(list, draw));
   }
   draw();
   return el("div", {}, head("Bảng task", fp, fu, el("button", {class: "primary", textContent: canEdit() ? "+ Tạo việc" : "+ Đề xuất việc", onclick: () => openTask(null, fp.value ? {project_id: Number(fp.value)} : {})})), approvalPanel() || "", box);
@@ -2077,6 +2163,158 @@ function accountForm() {
   return el("div", {}, el("label", {textContent: "Tên hiển thị", style: "margin-top:0"}), nameIn,
     el("div", {style: "color:var(--mute);font-size:13px;margin-top:8px", textContent: `${me.email} · ${ROLE[me.role]}`}),
     el("div", {class: "row", style: "margin-top:10px"}, save, el("button", {textContent: "Đổi mật khẩu", onclick: openPassword})), msg);
+}
+
+/* ---------- tài liệu: khung văn bản (hợp đồng, hóa đơn, biên bản nghiệm thu, đề nghị thanh toán) → xuất PDF ---------- */
+const DOC_ST = {draft: "Nháp", sent: "Đã gửi", signed: "Đã ký / xác nhận", paid: "Đã thanh toán"};
+const DOC_ST_COLOR = {draft: "", sent: "amber", signed: "blue", paid: "green"};
+const hx = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const hb = s => hx(s).replace(/\n/g, "<br>");
+const dparts = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? {y: m[1], m: String(+m[2]), d: String(+m[3])} : null; };
+const dlong = d => { const p = dparts(d); return p ? `ngày ${p.d} tháng ${p.m} năm ${p.y}` : "ngày ..... tháng ..... năm ........"; };
+function viWords(n) {  // đọc số tiền bằng chữ
+  n = Math.round(Number(n) || 0); if (!n) return "Không đồng";
+  const dg = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"], U = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ", " triệu tỷ"];
+  const three = (x, full) => { const tr = Math.floor(x / 100), ch = Math.floor(x % 100 / 10), dv = x % 10, s = [];
+    if (tr || full) s.push(dg[tr] + " trăm");
+    if (ch > 1) { s.push(dg[ch] + " mươi"); s.push(dv === 1 ? "mốt" : dv === 5 ? "lăm" : dv ? dg[dv] : ""); }
+    else if (ch === 1) { s.push("mười"); s.push(dv === 5 ? "lăm" : dv ? dg[dv] : ""); }
+    else if (dv) { if (tr || full) s.push("lẻ"); s.push(dg[dv]); }
+    return s.filter(Boolean).join(" "); };
+  const g = []; for (let x = n; x > 0; x = Math.floor(x / 1000)) g.push(x % 1000);
+  const out = []; for (let i = g.length - 1; i >= 0; i--) if (g[i]) out.push(three(g[i], i < g.length - 1) + U[i]);
+  const t = out.join(" ").trim(); return t.charAt(0).toUpperCase() + t.slice(1) + " đồng";
+}
+const nf = n => new Intl.NumberFormat("vi-VN", {maximumFractionDigits: 0}).format(Math.round(Number(n) || 0));
+function docItems(text) {  // mỗi dòng: Nội dung | Số lượng | Đơn giá
+  return String(text || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const [name, q, pr] = l.split("|").map(x => x.trim()); const qty = parseFloat(String(q || "1").replace(",", ".")) || 1, price = parseFloat(String(pr || "0").replace(/[.\s]/g, "").replace(",", ".")) || 0; return {name, qty, price, total: qty * price}; });
+}
+const partyA = co => `<p><b>BÊN A: ${hx(co.name || "(Tên công ty — nhập ở Thông tin công ty)")}</b><br>Địa chỉ: ${hx(co.address)}<br>Mã số thuế: ${hx(co.tax_code)}${co.phone ? " · Điện thoại: " + hx(co.phone) : ""}<br>Đại diện: ${hx(co.rep_name)}${co.rep_title ? " — " + hx(co.rep_title) : ""}<br>Tài khoản: ${hx(co.bank_account)}${co.bank_name ? " tại " + hx(co.bank_name) : ""}</p>`;
+const partyB = d => `<p><b>BÊN B: ${hx(d.b_name)}</b><br>Địa chỉ: ${hx(d.b_addr)}<br>Mã số thuế: ${hx(d.b_tax)}${d.b_phone ? " · Điện thoại: " + hx(d.b_phone) : ""}<br>Đại diện: ${hx(d.b_rep)}${d.b_title ? " — " + hx(d.b_title) : ""}</p>`;
+const signBlock = (l, r, rl = "ĐẠI DIỆN BÊN A", rr = "ĐẠI DIỆN BÊN B") => `<table class="sg"><tr><td><b>${rl}</b><br><i>(Ký, ghi rõ họ tên, đóng dấu)</i><div class="sp"></div>${hx(l || "")}</td><td><b>${rr}</b><br><i>(Ký, ghi rõ họ tên, đóng dấu)</i><div class="sp"></div>${hx(r || "")}</td></tr></table>`;
+const docHeader = () => `<div class="c"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập – Tự do – Hạnh phúc</b><br>—————</div>`;
+const PARTY_FIELDS = [
+  {k: "b_name", label: "Bên B · Tên công ty / cá nhân", req: true}, {k: "b_addr", label: "Bên B · Địa chỉ"}, {k: "b_tax", label: "Bên B · Mã số thuế"},
+  {k: "b_rep", label: "Bên B · Người đại diện"}, {k: "b_title", label: "Bên B · Chức vụ"}, {k: "b_phone", label: "Bên B · Điện thoại"}];
+// Mỗi loại văn bản = số hiệu + danh sách ô nhập + hàm điền sẵn + hàm dựng nội dung. Thêm loại mới chỉ cần thêm một mục ở đây.
+const DOC_KINDS = {
+  contract: {label: "Hợp đồng dịch vụ", prefix: "HD",
+    fields: [...PARTY_FIELDS,
+      {k: "service", label: "Nội dung dịch vụ / phạm vi công việc", type: "textarea", rows: 5}, {k: "value", label: "Giá trị hợp đồng (chưa VAT)", type: "number"}, {k: "vat", label: "VAT (%)", type: "number"},
+      {k: "start", label: "Ngày bắt đầu", type: "date"}, {k: "end", label: "Ngày kết thúc", type: "date"},
+      {k: "payment", label: "Điều khoản thanh toán", type: "textarea", rows: 4, hint: "Ví dụ: Đợt 1: 50% sau khi ký. Đợt 2: 50% sau nghiệm thu."},
+      {k: "terms", label: "Điều khoản khác", type: "textarea", rows: 4}],
+    fill: x => ({service: x.project ? x.project.scope : "", value: x.project ? x.project.budget : 0, vat: 8, start: x.project ? x.project.start_date : "", end: x.project ? x.project.end_date : "",
+      payment: "Thanh toán bằng chuyển khoản theo các đợt do hai bên thống nhất.", terms: "Hai bên cam kết thực hiện đúng các điều khoản của hợp đồng. Mọi tranh chấp được giải quyết bằng thương lượng; nếu không thành sẽ đưa ra Tòa án có thẩm quyền."}),
+    title: (d, x) => "Hợp đồng dịch vụ" + (x.project ? " · " + x.project.name : ""),
+    body: (d, doc, co) => { const v = Number(d.value) || 0, vat = Number(d.vat) || 0, tax = v * vat / 100;
+      return `${docHeader()}<h1>HỢP ĐỒNG DỊCH VỤ</h1><p class="c">Số: ${hx(doc.number)}</p><p class="c"><i>${hx(co.city || "")}${co.city ? ", " : ""}${dlong(doc.doc_date)}</i></p>
+      <p>Căn cứ Bộ luật Dân sự và nhu cầu, khả năng của hai bên, hôm nay chúng tôi gồm:</p>${partyA(co)}${partyB(d)}
+      <p><b>Điều 1. Nội dung dịch vụ</b><br>${hb(d.service)}</p>
+      <p><b>Điều 2. Thời gian thực hiện</b><br>Từ ${dlong(d.start)} đến ${dlong(d.end)}.</p>
+      <p><b>Điều 3. Giá trị hợp đồng và thanh toán</b><br>Giá trị hợp đồng (chưa VAT): <b>${nf(v)} đồng</b>${vat ? `<br>Thuế GTGT ${vat}%: ${nf(tax)} đồng<br>Tổng cộng: <b>${nf(v + tax)} đồng</b> (${hx(viWords(v + tax))})` : ""}<br>${hb(d.payment)}</p>
+      <p><b>Điều 4. Quyền và nghĩa vụ</b><br>Bên A thực hiện dịch vụ đúng nội dung, chất lượng và thời hạn. Bên B cung cấp đầy đủ thông tin, tài liệu cần thiết và thanh toán đúng hạn.</p>
+      <p><b>Điều 5. Điều khoản chung</b><br>${hb(d.terms)}<br>Hợp đồng được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.</p>${signBlock(co.rep_name, d.b_rep)}`; }},
+  invoice: {label: "Hóa đơn / Phiếu thu", prefix: "HDon",
+    fields: [...PARTY_FIELDS, {k: "items", label: "Hạng mục (mỗi dòng: Nội dung | Số lượng | Đơn giá)", type: "textarea", rows: 5, hint: "Ví dụ: Thiết kế bộ nhận diện | 1 | 20000000"},
+      {k: "vat", label: "VAT (%)", type: "number"}, {k: "pay_method", label: "Hình thức thanh toán"}, {k: "note", label: "Ghi chú", type: "textarea", rows: 2}],
+    fill: x => ({items: x.project ? `${x.project.name} | 1 | ${x.project.budget || 0}` : "", vat: 8, pay_method: "Chuyển khoản", note: ""}),
+    title: (d, x) => "Hóa đơn" + (x.project ? " · " + x.project.name : ""),
+    body: (d, doc, co) => { const it = docItems(d.items), sub = it.reduce((a, r) => a + r.total, 0), vat = Number(d.vat) || 0, tax = sub * vat / 100;
+      return `<h1>HÓA ĐƠN DỊCH VỤ</h1><p class="c">Số: ${hx(doc.number)} · Ngày ${hx(dlong(doc.doc_date).replace("ngày ", ""))}</p>
+      <p><b>Đơn vị bán hàng:</b> ${hx(co.name)}<br>Địa chỉ: ${hx(co.address)}<br>Mã số thuế: ${hx(co.tax_code)}<br>Tài khoản: ${hx(co.bank_account)}${co.bank_name ? " tại " + hx(co.bank_name) : ""}</p>
+      <p><b>Đơn vị mua hàng:</b> ${hx(d.b_name)}<br>Địa chỉ: ${hx(d.b_addr)}<br>Mã số thuế: ${hx(d.b_tax)}<br>Hình thức thanh toán: ${hx(d.pay_method)}</p>
+      <table class="gr"><tr><th>STT</th><th>Nội dung</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr>${it.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${hx(r.name)}</td><td class="r">${r.qty}</td><td class="r">${nf(r.price)}</td><td class="r">${nf(r.total)}</td></tr>`).join("")}
+      <tr><td colspan="4" class="r">Cộng tiền hàng</td><td class="r">${nf(sub)}</td></tr><tr><td colspan="4" class="r">Thuế GTGT ${vat}%</td><td class="r">${nf(tax)}</td></tr><tr><td colspan="4" class="r"><b>Tổng thanh toán</b></td><td class="r"><b>${nf(sub + tax)}</b></td></tr></table>
+      <p>Số tiền bằng chữ: <i>${hx(viWords(sub + tax))}</i></p>${d.note ? `<p>Ghi chú: ${hb(d.note)}</p>` : ""}${signBlock(co.rep_name, "", "NGƯỜI BÁN HÀNG", "NGƯỜI MUA HÀNG")}`; }},
+  acceptance: {label: "Biên bản nghiệm thu", prefix: "NT",
+    fields: [...PARTY_FIELDS, {k: "contract_no", label: "Theo hợp đồng số"}, {k: "contract_date", label: "Ngày ký hợp đồng", type: "date"},
+      {k: "works", label: "Hạng mục đã hoàn thành", type: "textarea", rows: 5, hint: "Mỗi dòng một hạng mục."}, {k: "value", label: "Giá trị nghiệm thu", type: "number"},
+      {k: "result", label: "Kết luận", type: "select", opts: [["Đạt yêu cầu, chấp nhận nghiệm thu", "Đạt yêu cầu, chấp nhận nghiệm thu"], ["Đạt một phần, cần chỉnh sửa theo ghi chú", "Đạt một phần, cần chỉnh sửa theo ghi chú"], ["Chưa đạt yêu cầu", "Chưa đạt yêu cầu"]]},
+      {k: "note", label: "Ý kiến / ghi chú", type: "textarea", rows: 3}],
+    fill: x => ({contract_no: "", contract_date: "", works: x.project ? x.project.scope : "", value: x.project ? x.project.budget : 0, result: "Đạt yêu cầu, chấp nhận nghiệm thu", note: ""}),
+    title: (d, x) => "Biên bản nghiệm thu" + (x.project ? " · " + x.project.name : ""),
+    body: (d, doc, co) => `${docHeader()}<h1>BIÊN BẢN NGHIỆM THU</h1><p class="c">Số: ${hx(doc.number)}</p><p class="c"><i>${dlong(doc.doc_date)}</i></p>
+      <p>Căn cứ hợp đồng dịch vụ số <b>${hx(d.contract_no || ".....")}</b>${d.contract_date ? " ký " + hx(dlong(d.contract_date)) : ""}. Hai bên gồm:</p>${partyA(co)}${partyB(d)}
+      <p><b>Nội dung nghiệm thu</b><br>${hb(d.works)}</p><p>Giá trị nghiệm thu: <b>${nf(d.value)} đồng</b> (${hx(viWords(d.value))})</p>
+      <p><b>Kết luận:</b> ${hx(d.result)}.</p>${d.note ? `<p>Ý kiến khác: ${hb(d.note)}</p>` : ""}<p>Biên bản được lập thành 02 bản, mỗi bên giữ 01 bản có giá trị như nhau.</p>${signBlock(co.rep_name, d.b_rep)}`},
+  payment: {label: "Đề nghị thanh toán", prefix: "DNTT",
+    fields: [...PARTY_FIELDS, {k: "contract_no", label: "Theo hợp đồng số"}, {k: "phase", label: "Đợt thanh toán", hint: "Ví dụ: Đợt 2 — sau nghiệm thu"},
+      {k: "amount", label: "Số tiền đề nghị (đã gồm VAT)", type: "number"}, {k: "reason", label: "Nội dung đề nghị", type: "textarea", rows: 3},
+      {k: "due", label: "Hạn thanh toán", type: "date"}, {k: "attach", label: "Hồ sơ kèm theo", type: "textarea", rows: 2, hint: "Ví dụ: Biên bản nghiệm thu, hóa đơn."}],
+    fill: x => ({contract_no: "", phase: "", amount: x.project ? x.project.budget : 0, reason: x.project ? "Thanh toán dịch vụ: " + x.project.name : "", due: "", attach: "Biên bản nghiệm thu; Hóa đơn"}),
+    title: (d, x) => "Đề nghị thanh toán" + (x.project ? " · " + x.project.name : ""),
+    body: (d, doc, co) => `<div class="c"><b>${hx(co.name)}</b></div><h1>GIẤY ĐỀ NGHỊ THANH TOÁN</h1><p class="c">Số: ${hx(doc.number)}</p><p class="c"><i>${dlong(doc.doc_date)}</i></p>
+      <p><b>Kính gửi:</b> ${hx(d.b_name)}${d.b_rep ? " — " + hx(d.b_rep) : ""}</p><p>Theo hợp đồng số <b>${hx(d.contract_no || ".....")}</b>${d.phase ? ", " + hx(d.phase) : ""}, ${hx(co.name)} đề nghị Quý công ty thanh toán:</p>
+      <p>Số tiền: <b>${nf(d.amount)} đồng</b><br>Bằng chữ: <i>${hx(viWords(d.amount))}</i><br>Nội dung: ${hb(d.reason)}${d.due ? `<br>Hạn thanh toán: ${hx(dlong(d.due))}` : ""}</p>
+      <p><b>Thông tin nhận tiền</b><br>Chủ tài khoản: ${hx(co.name)}<br>Số tài khoản: ${hx(co.bank_account)}<br>Ngân hàng: ${hx(co.bank_name)}</p>${d.attach ? `<p>Hồ sơ kèm theo: ${hb(d.attach)}</p>` : ""}<p>Rất mong nhận được sự quan tâm của Quý công ty. Trân trọng cảm ơn.</p>${signBlock(co.rep_name, "", "NGƯỜI ĐỀ NGHỊ", "BÊN NHẬN ĐỀ NGHỊ")}`},
+};
+const DOC_CSS = `@page{size:A4;margin:18mm 16mm}body{font:13pt/1.5 "Times New Roman",Times,serif;color:#000;margin:0;padding:0}h1{text-align:center;font-size:17pt;margin:14pt 0 4pt}p{margin:6pt 0;text-align:justify}.c{text-align:center}.r{text-align:right}
+.sg{width:100%;margin-top:18pt;border-collapse:collapse}.sg td{width:50%;text-align:center;vertical-align:top}.sp{height:70pt}.gr{width:100%;border-collapse:collapse;margin:8pt 0}.gr th,.gr td{border:1px solid #000;padding:4pt 6pt}.gr th{background:#eee}`;
+const docHtml = (doc, co) => { const k = DOC_KINDS[doc.kind]; let d = {}; try { d = JSON.parse(doc.data || "{}"); } catch (_) {} return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${hx(doc.number || doc.title)}</title><style>${DOC_CSS}</style></head><body>${k.body(d, doc, co)}</body></html>`; };
+let docCompany = null;
+async function loadDocs() {
+  const list = await api("GET", "documents");
+  const cr = list.find(x => x.kind === "company"); docCompany = cr || null;
+  let co = {}; try { co = cr ? JSON.parse(cr.data || "{}") : {}; } catch (_) {}
+  return {docs: list.filter(x => x.kind !== "company"), co};
+}
+function previewDoc(doc, co) {
+  const dlg = $("dlg"), fr = el("iframe", {srcdoc: docHtml(doc, co), style: "width:100%;height:68vh;border:1px solid var(--line,#ddd);background:#fff", title: "Xem trước văn bản"});
+  dlg.replaceChildren(el("h3", {textContent: `${DOC_KINDS[doc.kind].label} · ${doc.number}`}), el("div", {class: "caption", textContent: "Bấm “In / Lưu PDF”, trong hộp thoại in chọn đích là “Lưu dưới dạng PDF”."}), fr,
+    el("div", {class: "row end", style: "margin-top:10px"}, el("button", {type: "button", textContent: "Đóng", onclick: () => dlg.close()}),
+      el("button", {type: "button", class: "primary", textContent: "In / Lưu PDF", onclick: () => { fr.contentWindow.focus(); fr.contentWindow.print(); }})));
+  dlg.style.width = "min(900px,95vw)"; dlg.addEventListener("close", () => { dlg.style.width = ""; }, {once: true}); if (dlg.open) dlg.close(); dlg.showModal();
+}
+const COMPANY_FIELDS = [{k: "name", label: "Tên công ty", req: true}, {k: "address", label: "Địa chỉ"}, {k: "city", label: "Nơi lập văn bản (thành phố)"}, {k: "tax_code", label: "Mã số thuế"}, {k: "phone", label: "Điện thoại"},
+  {k: "rep_name", label: "Người đại diện"}, {k: "rep_title", label: "Chức vụ"}, {k: "bank_account", label: "Số tài khoản"}, {k: "bank_name", label: "Ngân hàng"}];
+function openCompany(rec, co, after) {
+  formDialog({title: "Thông tin công ty (Bên A)", values: co, fields: COMPANY_FIELDS, note: "Dùng cho mọi văn bản. Chỉ nhập một lần.",
+    onSave: async b => { const body = {kind: "company", title: "Thông tin công ty", data: JSON.stringify(b)}; await (rec ? api("PATCH", "documents/" + rec.id, body) : api("POST", "documents", body)); after(); }});
+}
+function openDocForm(kind, doc, ctx, co, after) {
+  const K = DOC_KINDS[kind], d0 = doc ? JSON.parse(doc.data || "{}") : ctx.fill;
+  const n = ctx.docs.filter(x => x.kind === kind).length + 1, num = doc ? doc.number : `${K.prefix}-${new Date().getFullYear()}-${String(n).padStart(3, "0")}`;
+  const fields = [{k: "number", label: "Số văn bản", req: true}, {k: "doc_date", label: "Ngày lập", type: "date", req: true},
+    {k: "status", label: "Trạng thái", type: "select", opts: Object.entries(DOC_ST)}, ...K.fields.map(f => ({...f, k: "d_" + f.k}))];
+  const values = {number: num, doc_date: doc ? doc.doc_date : today(), status: doc ? doc.status : "draft", ...Object.fromEntries(Object.entries(d0).map(([k, v]) => ["d_" + k, v]))};
+  formDialog({title: (doc ? "Sửa " : "Tạo ") + K.label.toLowerCase(), values, fields,
+    onSave: async b => {
+      const data = {}; K.fields.forEach(f => { data[f.k] = b["d_" + f.k]; });
+      const body = {kind, number: b.number, doc_date: b.doc_date, status: b.status, title: K.title(data, ctx), project_id: doc ? doc.project_id : ctx.project_id, client_id: doc ? doc.client_id : ctx.client_id, data: JSON.stringify(data)};
+      const saved = await (doc ? api("PATCH", "documents/" + doc.id, {...body, _ver: doc.updated_at}) : api("POST", "documents", body));
+      after(); setTimeout(() => previewDoc(saved, co), 60);
+    }, onDelete: doc ? () => api("DELETE", "documents/" + doc.id).then(after) : null});
+}
+function newDoc(docs, co, after) {
+  formDialog({title: "Tạo văn bản mới", values: {kind: "contract", project_id: "", client_id: ""}, note: "Chọn loại và dự án, thông tin khách hàng sẽ được điền sẵn.",
+    fields: [{k: "kind", label: "Loại văn bản", type: "select", opts: Object.entries(DOC_KINDS).map(([k, v]) => [k, v.label])},
+      {k: "project_id", label: "Dự án", type: "select", int: true, empty: "— Không chọn —", opts: optsOf(projects)}, {k: "client_id", label: "Khách hàng", type: "select", int: true, empty: "— Không chọn —", opts: optsOf(clients), hint: "Để trống nếu đã chọn dự án."}],
+    onSave: b => {
+      const project = projects.find(p => p.id === b.project_id) || null, cid = b.client_id || (project && project.client_id) || null, client = clients.find(c => c.id === cid) || null;
+      const base = {b_name: client ? client.name : "", b_addr: client ? client.address : "", b_tax: client ? client.tax_code : "", b_rep: client ? client.boss_name || client.contact : "", b_title: "", b_phone: client ? client.phone : ""};
+      const ctx = {project, client, project_id: project ? project.id : null, client_id: cid, docs, fill: {...base, ...DOC_KINDS[b.kind].fill({project, client})}};
+      setTimeout(() => openDocForm(b.kind, null, ctx, co, after), 60);
+    }});
+}
+let docKind = "";
+async function docsView() {
+  let state; try { state = await loadDocs(); } catch (x) { return el("div", {}, head("Tài liệu"), loadErr(x)); }
+  const {docs, co} = state, redraw = () => render();
+  const rec = docCompany, q = el("input", {type: "search", placeholder: "Tìm số, tiêu đề, khách…", "aria-label": "Tìm văn bản", style: "width:220px", oninput: () => draw()});
+  const seg = el("div", {class: "segc", role: "group", "aria-label": "Loại văn bản"}, ...[["", "Tất cả"], ...Object.entries(DOC_KINDS).map(([k, v]) => [k, v.label])].map(([k, l]) => el("button", {type: "button", textContent: l, onclick: () => { docKind = k; draw(); }})));
+  const box = el("div");
+  function draw() {
+    [...seg.children].forEach((b, i) => b.classList.toggle("on", ["", ...Object.keys(DOC_KINDS)][i] === docKind));
+    const s = q.value.trim().toLowerCase();
+    const list = docs.filter(x => (!docKind || x.kind === docKind) && (!s || [x.number, x.title, cname(x.client_id)].join(" ").toLowerCase().includes(s)));
+    box.replaceChildren(tbl(["Số", "Loại", "Tiêu đề", "Khách hàng", "Ngày lập", "Trạng thái", ""], list.map(x => ({click: () => previewDoc(x, co), cells: [el("b", {textContent: x.number}), DOC_KINDS[x.kind].label, x.title, x.client_id ? cname(x.client_id) : "—", fdate(x.doc_date), tag(DOC_ST[x.status], DOC_ST_COLOR[x.status]),
+      el("span", {}, el("button", {type: "button", class: "link", textContent: "In / PDF", onclick: e => { e.stopPropagation(); previewDoc(x, co); }}), " ", el("button", {type: "button", class: "link", textContent: "Sửa", onclick: e => { e.stopPropagation(); openDocForm(x.kind, x, {docs, project_id: x.project_id, client_id: x.client_id, project: projects.find(p => p.id === x.project_id) || null}, co, redraw); }}))]}))));
+  }
+  const v = el("div", {}, head("Tài liệu", el("button", {textContent: "Thông tin công ty", onclick: () => openCompany(rec, co, redraw)}), el("button", {class: "primary", textContent: "+ Tạo văn bản", onclick: () => newDoc(docs, co, redraw)})),
+    !co.name ? el("div", {class: "banner", style: "background:var(--amberbg);color:var(--amber);border-color:var(--amber);cursor:pointer", textContent: "Chưa có thông tin công ty (Bên A). Bấm vào đây để nhập một lần, văn bản sẽ tự điền.", onclick: () => openCompany(rec, co, redraw)}) : "",
+    el("div", {class: "row", style: "flex-wrap:wrap;margin-bottom:10px"}, seg, q), box);
+  draw(); return v;
 }
 
 /* ---------- tài chính (admin) ---------- */

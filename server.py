@@ -98,6 +98,12 @@ def init_db():
           user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
           contact_date TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'call', content TEXT NOT NULL,
           created_at REAL NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS documents(
+          id INTEGER PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'contract', number TEXT NOT NULL DEFAULT '',
+          title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft', doc_date TEXT NOT NULL DEFAULT '',
+          project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL, client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+          data TEXT NOT NULL DEFAULT '{}', created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          created_at REAL NOT NULL, updated_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS projects(
           id INTEGER PRIMARY KEY, name TEXT NOT NULL,
           client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
@@ -223,6 +229,11 @@ def init_db():
                 c.execute(f"ALTER TABLE projects ADD COLUMN {col} {ddl}")  # dự án cũ coi như đã chốt
         if "kind" not in {r["name"] for r in c.execute("PRAGMA table_info(attachments)")}:
             c.execute("ALTER TABLE attachments ADD COLUMN kind TEXT NOT NULL DEFAULT 'file'")
+        acols = {r["name"] for r in c.execute("PRAGMA table_info(attachments)")}
+        for col, ddl in (("doc_type", "TEXT NOT NULL DEFAULT 'contract'"), ("doc_status", "TEXT NOT NULL DEFAULT 'signed'"),
+                         ("signed_date", "TEXT NOT NULL DEFAULT ''"), ("doc_note", "TEXT NOT NULL DEFAULT ''"), ("doc_title", "TEXT NOT NULL DEFAULT ''")):
+            if col not in acols:  # tài liệu hợp đồng/nghiệm thu: loại, trạng thái, ngày ký, ghi chú
+                c.execute(f"ALTER TABLE attachments ADD COLUMN {col} {ddl}")
         if "start_date" not in have:
             c.execute("ALTER TABLE tasks ADD COLUMN start_date TEXT NOT NULL DEFAULT ''")
         if "task_type" not in have:
@@ -267,6 +278,29 @@ def txt(n, req=False): return ("t", n, req, "")
 def fk(tbl, req=False): return ("fk", tbl, req, None)
 def enum(vals): return ("e", vals, False, vals[0])
 def num(req=False): return ("n", None, req, 0)
+DOC_TYPES = {"contract": "Hợp đồng", "appendix": "Phụ lục hợp đồng", "quote": "Báo giá", "acceptance": "Biên bản nghiệm thu",
+             "handover": "Biên bản bàn giao", "liquidation": "Biên bản thanh lý", "other": "Tài liệu khác"}
+DOC_STATUS = {"draft": "Nháp", "sent": "Đã gửi khách", "signed": "Đã ký"}
+FILE_FIELDS = ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at", "kind", "doc_type", "doc_status", "signed_date", "doc_note", "doc_title")
+
+
+def doc_meta(get):
+    """Đọc và kiểm tra thông tin tài liệu hợp đồng/nghiệm thu từ một hàm lấy giá trị theo tên."""
+    typ, st = get("doc_type") or "contract", get("doc_status") or "signed"
+    if typ not in DOC_TYPES:
+        raise Err(400, "Loại tài liệu không hợp lệ")
+    if st not in DOC_STATUS:
+        raise Err(400, "Trạng thái tài liệu không hợp lệ")
+    d = (get("signed_date") or "").strip()
+    if d:
+        try:
+            datetime.strptime(d, "%Y-%m-%d")
+        except ValueError:
+            raise Err(400, "Ngày ký không hợp lệ")
+    return {"doc_type": typ, "doc_status": st, "signed_date": d, "doc_note": (get("doc_note") or "").strip()[:500],
+            "doc_title": (get("doc_title") or "").strip()[:150]}
+
+
 def dt(req=False): return ("d", None, req, "")
 
 
@@ -279,6 +313,11 @@ T = {
         # hồ sơ doanh nghiệp: chủ DN / người đại diện, ngành nghề, khu vực, địa chỉ, website, quy mô, mã số thuế
         "boss_name": txt(120), "industry": txt(80), "province": txt(80), "address": txt(240), "website": txt(200),
         "company_size": enum(("", "micro", "small", "medium", "large")), "tax_code": txt(20)}},
+    # khung văn bản: mỗi văn bản (hợp đồng, hóa đơn, biên bản nghiệm thu, đề nghị thanh toán) lưu thông tin nhập ở cột data (JSON)
+    "documents": {"w": ("admin", "pm"), "r": ("admin", "pm"), "order": "doc_date DESC, id DESC", "f": {
+        "kind": enum(("contract", "invoice", "acceptance", "payment", "company")), "number": txt(60), "title": txt(200),
+        "status": enum(("draft", "sent", "signed", "paid")), "doc_date": dt(), "project_id": fk("projects"),
+        "client_id": fk("clients"), "data": txt(40000)}},
     "client_contacts": {"w": ("admin", "pm"), "r": ("admin", "pm"), "order": "contact_date DESC, id DESC", "f": {
         "client_id": fk("clients", True), "contact_date": dt(True),
         "channel": enum(("call", "meeting", "email", "chat", "other")), "content": txt(1000, True)}},
@@ -1285,6 +1324,8 @@ class H(BaseHTTPRequestHandler):
             return self.upload(me)
         if len(p) == 2 and p[0] == "files" and p[1].isdigit() and method in ("GET", "DELETE"):
             return self.download(me, int(p[1])) if method == "GET" else self.delete_file(me, int(p[1]))
+        if len(p) == 3 and p[0] == "files" and p[1].isdigit() and p[2] == "doc" and method == "PATCH":
+            return self.edit_doc(me, int(p[1]))
         if p == ["activity"] and method == "GET":
             return self.activity(me)
 
@@ -2338,6 +2379,17 @@ class H(BaseHTTPRequestHandler):
             detail = {"project_id": new["project_id"], "amount": new["amount"], "kind": new["kind"]}
         self.log(c, me, self.LOGGED[tbl], new["id"], action, label, detail, pid)
 
+    @staticmethod
+    def doc_rules(v):
+        """Thông tin nhập của văn bản phải là một đối tượng JSON."""
+        if "data" in v:
+            try:
+                ok = isinstance(json.loads(v["data"] or "{}"), dict)
+            except ValueError:
+                ok = False
+            if not ok:
+                raise Err(400, "Dữ liệu văn bản không hợp lệ")
+
     def crud(self, me, method, p):
         tbl, spec = p[0], T[p[0]]["f"]
         role = me["role"]
@@ -2382,6 +2434,9 @@ class H(BaseHTTPRequestHandler):
                     self.check_task_project(c, v)
                 if tbl == "client_contacts":
                     v["user_id"] = me["id"]
+                if tbl == "documents":
+                    self.doc_rules(v)
+                    v["created_by"] = me["id"]
                 if tbl == "events":
                     self.event_rules(v, None)
                     v["owner_id"] = me["id"]
@@ -2482,6 +2537,8 @@ class H(BaseHTTPRequestHandler):
                     self.check_task_project(c, merged)
                 if tbl == "clients":
                     self.client_rules(c, v, dict(r), rid)
+                if tbl == "documents":
+                    self.doc_rules(v)
                 if tbl == "events":
                     self.event_rules(v, dict(r))
                 if tbl == "projects":
@@ -2835,7 +2892,7 @@ class H(BaseHTTPRequestHandler):
                                  (int(pid), 1 if me["role"] in ("admin", "pm") else 0)).fetchall()
             else:
                 raise Err(400, "Thiếu task_id hoặc project_id")
-        return self.send_json([{k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at", "kind")} for r in rows])
+        return self.send_json([{k: r[k] for k in FILE_FIELDS} for r in rows])
 
     def upload(self, me):
         tid, pid = self.qs("task_id"), self.qs("project_id")
@@ -2858,6 +2915,7 @@ class H(BaseHTTPRequestHandler):
             raise Err(400, f"Loại file không được phép (.{ext or '?'}). Cho phép: {', '.join(sorted(ALLOWED_EXT))}")
         if n <= 0:
             raise Err(400, "File rỗng")
+        meta = doc_meta(self.qs) if kind == "contract" else {}
         data = self.rfile.read(n)
         stored = secrets.token_hex(16) + "." + ext
         with db() as c:
@@ -2871,9 +2929,11 @@ class H(BaseHTTPRequestHandler):
                 label, project_id, entity, eid = pr["name"], int(pid), "project", int(pid)
             (UPLOADS / stored).write_bytes(data)
             try:
-                cur = c.execute("INSERT INTO attachments(task_id,project_id,filename,stored,size,user_id,created_at,kind) "
-                                "VALUES(?,?,?,?,?,?,?,?)", (int(tid) if tid else None, int(pid) if pid else None,
-                                                            name, stored, n, me["id"], time.time(), kind))
+                cur = c.execute("INSERT INTO attachments(task_id,project_id,filename,stored,size,user_id,created_at,kind,"
+                                "doc_type,doc_status,signed_date,doc_note,doc_title) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                (int(tid) if tid else None, int(pid) if pid else None, name, stored, n, me["id"], time.time(), kind,
+                                 meta.get("doc_type", "contract"), meta.get("doc_status", "signed"), meta.get("signed_date", ""),
+                                 meta.get("doc_note", ""), meta.get("doc_title", "")))
                 if kind == "contract":  # không ghi tên file hợp đồng vào dòng thời gian mà nhân viên đọc được
                     self.log(c, me, entity, eid, "contract", label, {}, project_id)
                 else:
@@ -2882,7 +2942,7 @@ class H(BaseHTTPRequestHandler):
                 (UPLOADS / stored).unlink(missing_ok=True)
                 raise
             r = c.execute("SELECT * FROM attachments WHERE id=?", (cur.lastrowid,)).fetchone()
-        return self.send_json({k: r[k] for k in ("id", "task_id", "project_id", "filename", "size", "user_id", "created_at", "kind")}, 201)
+        return self.send_json({k: r[k] for k in FILE_FIELDS}, 201)
 
     def file_row(self, c, me, fid):
         r = c.execute("SELECT * FROM attachments WHERE id=?", (fid,)).fetchone()
@@ -2907,6 +2967,22 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
         self.end_headers()
         self.wfile.write(data)
+
+    def edit_doc(self, me, fid):
+        if me["role"] not in ("admin", "pm"):
+            raise Err(403, "Chỉ Admin hoặc PM được sửa tài liệu hợp đồng")
+        d = self.body()
+        with db() as c:
+            r = self.file_row(c, me, fid)
+            if r["kind"] != "contract" or not r["project_id"]:
+                raise Err(400, "Chỉ sửa được thông tin tài liệu hợp đồng của dự án")
+            m = doc_meta(lambda k: str(d[k]) if k in d and d[k] is not None else r[k])
+            c.execute("UPDATE attachments SET doc_type=?,doc_status=?,signed_date=?,doc_note=?,doc_title=? WHERE id=?",
+                      (m["doc_type"], m["doc_status"], m["signed_date"], m["doc_note"], m["doc_title"], fid))
+            pr = c.execute("SELECT name FROM projects WHERE id=?", (r["project_id"],)).fetchone()
+            self.log(c, me, "project", r["project_id"], "contract", pr["name"], {}, r["project_id"])
+            r = c.execute("SELECT * FROM attachments WHERE id=?", (fid,)).fetchone()
+        return self.send_json({k: r[k] for k in FILE_FIELDS})
 
     def delete_file(self, me, fid):
         with db() as c:
