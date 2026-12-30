@@ -2357,7 +2357,7 @@ const entriesTable = list => tbl(["Ngày", "Loại", "Dự án", "Hạng mục",
   e.status === "paid" ? fdate(e.entry_date) : e.due_date ? "Hạn " + fdate(e.due_date) : "—",
   tag(e.kind === "income" ? "Thu" : "Chi", e.kind === "income" ? "green" : "amber"), e.project_id ? pname(e.project_id) : "Chung",
   el("span", {}, [e.staff_id ? uname(e.staff_id) : "", e.category || e.note].filter(Boolean).join(" · ") || "—", e.source === "contract" ? " " : "", e.source === "contract" ? tag("Hợp đồng", "blue") : "", e.exp_type ? " " : "", e.exp_type ? tag(EXP[e.exp_type], "amber") : ""),
-  e.status === "paid" ? tag(e.kind === "income" ? "Đã thu" : "Đã chi", "green") : finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : tag("Dự kiến", "blue"),
+  e.status === "paid" ? tag(e.kind === "income" ? "Đã thu" : "Đã chi", e.kind === "income" ? "green" : "amber") : finLate(e) ? tag(`Trễ ${dayDiff(today(), e.due_date)} ngày`, "red") : tag("Dự kiến", "blue"),
   money(e.amount),
   e.status === "planned" ? el("button", {textContent: e.kind === "income" ? "Đã thu" : "Đã chi", onclick: ev => { ev.stopPropagation(); markPaid(e); }}) : ""]})), [5]);
 
