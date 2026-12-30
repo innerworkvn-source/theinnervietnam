@@ -1442,8 +1442,8 @@ class H(BaseHTTPRequestHandler):
         self.fin_auth()
         d = self.body()
         kind, fields = d.get("type"), d.get("fields")
-        if kind not in (*self.EXT_FIELDS, "paid") or not isinstance(fields, dict):
-            raise Err(400, "Cần type (task, project, client, paid) và fields")
+        if kind not in (*self.EXT_FIELDS, "paid", "due") or not isinstance(fields, dict):
+            raise Err(400, "Cần type (task, project, client, paid, due) và fields")
         norm = lambda x: " ".join(unicodedata.normalize("NFC", str(x)).casefold().split())
         name = norm(d.get("name") or "")
 
@@ -1459,7 +1459,7 @@ class H(BaseHTTPRequestHandler):
             if not dr:
                 raise Err(409, "Chưa có Giám đốc đang hoạt động")
             me, old = dict(dr), None
-            if kind == "paid":
+            if kind in ("paid", "due"):
                 tbl = "finance"
                 day = fields.get("date") or vn_now().date().isoformat()
                 rows = [dict(r) for r in c.execute(
@@ -1472,9 +1472,16 @@ class H(BaseHTTPRequestHandler):
                 if len(hit) != 1:
                     raise Err(400, ("Có nhiều khoản khớp: " if hit else "Không tìm thấy khoản đang chờ. Đang chờ: ")
                               + "; ".join(r["label"] for r in (hit or rows)[:15]))
-                old, data = hit[0], {"status": "paid", "entry_date": day}
+                old = hit[0]
+                if kind == "paid":
+                    data = {"status": "paid", "entry_date": day}
+                    shown = {"khoản": old["label"], "status": ["planned", "paid"], "entry_date": day}
+                else:  # chỉ dời hạn khoản chưa thu/chi, không đổi số tiền hay tình trạng
+                    if not fields.get("due_date"):
+                        raise Err(400, "Cần due_date (YYYY-MM-DD)")
+                    data = {"due_date": fields["due_date"]}
+                    shown = {"khoản": old["label"], "due_date": [old["due_date"], data["due_date"]]}
                 clean(c, T[tbl]["f"], data, False)
-                shown = {"khoản": old["label"], "status": ["planned", "paid"], "entry_date": day}
             else:
                 tbl, allowed = self.EXT_FIELDS[kind]
                 bad = [k for k in fields if k not in allowed]

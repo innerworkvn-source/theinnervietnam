@@ -299,6 +299,12 @@ def run(B, env, tmp):
     check("tạo task và giao người", t1[0] == 201 and t1[1]["assignee_id"], str(t1))
     t2 = er({"type": "task", "name": "task qua bot", "fields": {"title": "Task đã đổi tên"}, "confirm": True})
     check("đổi tên task", t2[0] == 200 and t2[1]["title"] == "Task đã đổi tên", str(t2))
+    mv = {"type": "due", "name": "Dự án Qua Bot", "fields": {"due_date": "2027-01-10"}}
+    fdue = lambda: [(r["due_date"], r["status"], r["amount"]) for r in adm("GET", "finance")[1] if r["project_id"] == made[1]["id"]]
+    before = fdue()
+    check("dời hạn thu: chưa xác nhận thì không ghi", er(mv)[1]["saved"] is False and fdue() == before)
+    check("dời hạn thu: chỉ đổi hạn", er({**mv, "confirm": True})[0] == 200 and fdue() == [("2027-01-10", "planned", 4_000_000)], str(fdue()))
+    check("dời hạn thu: thiếu hạn hoặc sai ngày bị từ chối", er({**mv, "fields": {}})[0] == 400 and er({**mv, "fields": {"due_date": "10/01"}})[0] == 400)
     paid = er({"type": "paid", "name": "Dự án Qua Bot", "fields": {}, "confirm": True})
     check("đánh dấu đã thu khoản đang chờ", paid[0] == 200 and paid[1]["status"] == "paid" and paid[1]["amount"] == 4_000_000, str(paid))
     check("trường ngoài danh sách bị từ chối (lương, phân quyền)", er({"type": "task", "name": "Task đã đổi tên", "fields": {"approval": "approved"}})[0] == 400
