@@ -1525,6 +1525,22 @@ class H(BaseHTTPRequestHandler):
                     data = {"due_date": fields["due_date"]}
                     shown = {"khoản": old["label"], "due_date": [old["due_date"], data["due_date"]]}
                 clean(c, T[tbl]["f"], data, False)
+                part = fields.get("paid_amount") if kind == "paid" else None
+                if part is not None:  # thu/chi một phần: khoản cũ thành phần đã trả, phần còn lại vẫn chờ với hạn cũ
+                    if type(part) is not int or not 0 < part < old["amount"]:
+                        raise Err(400, "Số tiền trả một phần phải lớn hơn 0 và nhỏ hơn số tiền của khoản")
+                    rest = old["amount"] - part
+                    shown.update(amount=[old["amount"], part], còn_lại=rest)
+                    if d.get("confirm") is True:
+                        now = time.time()
+                        cols = [k[1] for k in c.execute("PRAGMA table_info(finance)") if k[1] != "id"]
+                        row = dict(c.execute("SELECT * FROM finance WHERE id=?", (old["id"],)).fetchone())
+                        row.update(amount=rest, created_at=now, updated_at=now)
+                        c.execute(f"INSERT INTO finance({','.join(cols)}) VALUES({','.join('?' * len(cols))})", [row[k] for k in cols])
+                        c.execute("UPDATE finance SET amount=?,status='paid',entry_date=?,updated_at=? WHERE id=?", (part, day, now, old["id"]))
+                        self.log(c, me, "finance", old["id"], "update", old["label"],
+                                 {"project_id": old["project_id"], "amount": [old["amount"], part], "remaining": rest, "via": "telegram"})
+                        return self.send_json({"saved": True, "type": kind, "changes": shown})
             else:
                 tbl, allowed = self.EXT_FIELDS[kind]
                 bad = [k for k in fields if k not in allowed]

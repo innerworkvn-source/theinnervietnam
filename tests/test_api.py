@@ -325,6 +325,13 @@ def run(B, env, tmp):
     check("đính file: đuôi nguy hiểm và sai khoá bị từ chối", raw(q.replace(".pdf", ".exe"), b"MZ")[0] == 400 and raw(q, b"x", key="sai")[0] == 401)
     check("nhân viên không xem được file khách hàng", st("GET", f"files?client_id={cid}")[0] in (401, 403) and st("GET", f"files/{up[1]['id']}")[0] in (401, 404))
     check("xoá khách thì file đi theo", adm("DELETE", f"clients/{cid}")[0] == 200 and adm("GET", f"files/{up[1]['id']}")[0] == 404)
+    pp = {"type": "paid", "name": "Dự án Qua Bot", "fields": {"paid_amount": 1_000_000}}
+    mine = lambda: sorted((r["status"], r["amount"], r["due_date"]) for r in adm("GET", "finance")[1] if r["project_id"] == made[1]["id"])
+    check("trả một phần: chưa xác nhận thì không ghi", er(pp)[1]["saved"] is False and mine() == [("planned", 4_000_000, "2027-01-10")])
+    check("trả một phần: số tiền không hợp lệ bị từ chối", all(er({**pp, "fields": {"paid_amount": x}, "confirm": True})[0] == 400 for x in (0, 4_000_000, 9_000_000)))
+    check("trả một phần: tách phần đã thu và phần còn chờ", er({**pp, "confirm": True})[0] == 200 and mine() == [("paid", 1_000_000, "2027-01-10"), ("planned", 3_000_000, "2027-01-10")], str(mine()))
+    adm("PATCH", f"finance/{next(r['id'] for r in adm('GET', 'finance')[1] if r['project_id'] == made[1]['id'] and r['status'] == 'planned')}", {"amount": 4_000_000})
+    adm("DELETE", f"finance/{next(r['id'] for r in adm('GET', 'finance')[1] if r['project_id'] == made[1]['id'] and r['status'] == 'paid')}")
     paid = er({"type": "paid", "name": "Dự án Qua Bot", "fields": {}, "confirm": True})
     check("đánh dấu đã thu khoản đang chờ", paid[0] == 200 and paid[1]["status"] == "paid" and paid[1]["amount"] == 4_000_000, str(paid))
     check("thu xong thì lịch tự đóng", [e["done"] for e in ev()] == [1], str(ev()))

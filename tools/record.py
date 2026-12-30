@@ -5,6 +5,7 @@
   python3 tools/record.py client --name "ADM" phone=0900000000 --confirm
   python3 tools/record.py paid --name "PVNA" amount=5000000 date=2026-12-23
   python3 tools/record.py due --name "PVNA" amount=5000000 due_date=2027-01-10
+  python3 tools/record.py paid --name "Lukita" paid_amount=2000000     (trả một phần, còn lại vẫn chờ)
 
 Dùng chung khoá .finance-key (hoặc biến FINANCE_ADD_KEY).
 """
@@ -16,7 +17,7 @@ ap.add_argument("type", choices=("task", "project", "client", "paid", "due")); a
 ap.add_argument("--name", default="", help="tên mục cần sửa; bỏ trống là tạo mới"); ap.add_argument("--confirm", action="store_true")
 a = ap.parse_args()
 fields = dict(x.split("=", 1) for x in a.fields)
-for k in ("budget", "amount", "expected_value"):
+for k in ("budget", "amount", "expected_value", "paid_amount"):
     if k in fields:
         fields[k] = int(fields[k])
 
