@@ -1683,7 +1683,26 @@ function openClientDetail(id) {
       c.stage === "won" && el("button", {class: "primary", textContent: "Tạo dự án", onclick: () => { dlg.close(); openProject(null, {client_id: c.id, name: "Dự án " + c.name, budget: c.expected_value || 0}); }}),
       el("span", {class: "sp"}), el("button", {textContent: "Đóng", onclick: () => dlg.close()})),
     el("h4", {textContent: "Nhật ký liên hệ", style: "margin:0 0 4px;color:var(--mute)"}), ...log);
+  if (canEdit()) { const box = el("div"); dlg.append(el("h4", {textContent: "File (báo giá, hợp đồng…)", style: "margin:14px 0 4px;color:var(--mute)"}), box); clientFiles(box, id); }
   if (!dlg.open) dlg.showModal();
+}
+async function clientFiles(box, id) {
+  let list;
+  try { list = await api("GET", `files?client_id=${id}`); } catch (x) { return box.replaceChildren(loadErr(x)); }
+  const msg = el("div", {class: "err", role: "alert"});
+  const input = el("input", {type: "file", "aria-label": "Tải file cho khách hàng", onchange: async () => {
+    const file = input.files[0]; if (!file) return;
+    input.disabled = true; msg.textContent = "";
+    try {
+      const r = await fetch(`/api/files?client_id=${id}&name=${encodeURIComponent(file.name)}`, {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Tải lên thất bại");
+      await clientFiles(box, id);
+    } catch (x) { msg.textContent = x.message; input.disabled = false; }
+  }});
+  box.replaceChildren(...(list.length ? list.map(f => el("div", {class: "item", style: "cursor:default"},
+    el("a", {href: "/api/files/" + f.id, textContent: f.filename, style: "color:var(--accent);word-break:break-all"}), el("small", {textContent: [fsize(f.size), when(f.created_at)].join(" · ")})))
+    : [el("div", {class: "empty", textContent: "Chưa có file nào."})]), input, msg);
 }
 function openContact(c) {
   formDialog({title: "Ghi lần liên hệ · " + c.name, values: {contact_date: today(), channel: "call", client_id: c.id, next_contact: c.next_contact}, fields: [

@@ -201,6 +201,10 @@ def init_db():
                 c.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
         if "done" not in {r["name"] for r in c.execute("PRAGMA table_info(events)")}:
             c.execute("ALTER TABLE events ADD COLUMN done INTEGER NOT NULL DEFAULT 0")  # 1 = đã hoàn thành
+        if "src" not in {r["name"] for r in c.execute("PRAGMA table_info(events)")}:
+            c.execute("ALTER TABLE events ADD COLUMN src TEXT NOT NULL DEFAULT ''")  # 'fin:...' = lịch tự tạo từ sổ thu chi
+        if "client_id" not in {r["name"] for r in c.execute("PRAGMA table_info(attachments)")}:
+            c.execute("ALTER TABLE attachments ADD COLUMN client_id INTEGER REFERENCES clients(id) ON DELETE CASCADE")
         ensure_director(c)
         have = {r["name"] for r in c.execute("PRAGMA table_info(finance)")}
         for col, ddl in (("source", "TEXT NOT NULL DEFAULT 'manual'"), ("due_date", "TEXT NOT NULL DEFAULT ''"),
@@ -692,6 +696,37 @@ def director_row(c):
     return c.execute("SELECT * FROM users WHERE is_director=1 AND active=1 AND role='admin' LIMIT 1").fetchone()
 
 
+def sync_fin_events(c):
+    """Lịch Giám đốc theo sổ thu chi: mỗi (hạn, thu/chi) còn khoản dự kiến có một sự kiện; thu/chi hết hoặc dời hạn thì tự đóng.
+    Đánh dấu xong bằng tay thì giữ nguyên, chỉ mở lại khi danh sách khoản của ngày đó thay đổi."""
+    dr = director_row(c)
+    if not dr:
+        return
+    groups = {}
+    for r in c.execute("SELECT f.kind,f.amount,f.category,f.due_date,COALESCE(p.name,'') project,COALESCE(u.name,'') staff "
+                       "FROM finance f LEFT JOIN projects p ON p.id=f.project_id LEFT JOIN users u ON u.id=f.staff_id "
+                       "WHERE f.status='planned' AND f.due_date!='' ORDER BY f.due_date,f.id"):
+        groups.setdefault(f"fin:{r['kind']}:{r['due_date']}", []).append(r)
+    old = {r["src"]: r for r in c.execute("SELECT * FROM events WHERE owner_id=? AND src LIKE 'fin:%'", (dr["id"],))}
+    money = lambda n: f"{int(round(n)):,}".replace(",", ".") + "đ"
+    now = time.time()
+    for src, rows in groups.items():
+        _, kind, day = src.split(":")
+        head = "💰 Thu" if kind == "income" else "💸 Chi"
+        title = f"{head} {money(sum(r['amount'] for r in rows))} ({len(rows)} khoản)"
+        note = "\n".join(" · ".join(x for x in (r["project"], r["category"], r["staff"], money(r["amount"])) if x) for r in rows)[:1000]
+        e = old.get(src)
+        if e is None:
+            c.execute("INSERT INTO events(owner_id,title,start_at,note,remind_min,src,created_at,updated_at) VALUES(?,?,?,?,30,?,?,?)",
+                      (dr["id"], title, day + "T09:00", note, src, now, now))
+        elif e["note"] != note or e["title"] != title:
+            c.execute("UPDATE events SET title=?,note=?,done=0,updated_at=? WHERE id=?", (title, note, now, e["id"]))
+    closed = "\n(đã hết khoản chờ)"
+    for src, e in old.items():
+        if src not in groups and not e["note"].endswith(closed):
+            c.execute("UPDATE events SET done=1,note=?,updated_at=? WHERE id=?", (e["note"] + closed, now, e["id"]))
+
+
 def ensure_director(c):
     if director_row(c):
         return
@@ -903,6 +938,7 @@ def tick(now=None):
             else:
                 c.execute("UPDATE digests SET status='failed',last_attempt=?,attempts=attempts+1,last_error=? WHERE id=?",
                           (time.time(), err, row["id"]))
+        sync_fin_events(c)
         for e in c.execute("SELECT * FROM events WHERE owner_id=? AND remind_min>0 AND reminded=0 AND done=0", (uid,)).fetchall():
             start = datetime.fromisoformat(e["start_at"])
             if now < start - timedelta(minutes=e["remind_min"]):
@@ -1213,6 +1249,10 @@ class H(BaseHTTPRequestHandler):
             return self.ext_edit_task()
         if p == ["ext", "record"] and method == "POST":
             return self.ext_record()
+        if p == ["ext", "tasks"] and method == "POST":
+            return self.ext_list_tasks()
+        if p == ["ext", "client-file"] and method == "POST":
+            return self.ext_client_file()
         if p == ["ext", "approve"] and method == "POST":
             return self.ext_approve()
         if p == ["ext", "events"] and method in ("POST", "GET"):
@@ -1335,6 +1375,9 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(self.import_clients(me, str(self.body(1_000_000).get("csv", ""))))
 
         if len(p) <= 2 and p[0] in T:
+            if p == ["events"] and method == "GET":
+                with db() as c:
+                    sync_fin_events(c)
             return self.crud(me, method, p)
         raise Err(404, "Không tìm thấy")
 
@@ -1532,6 +1575,39 @@ class H(BaseHTTPRequestHandler):
         finally:
             del self.body
 
+    def ext_list_tasks(self):
+        """Liệt kê task của MỘT dự án (chỉ đọc). {project: tên, all: true để gồm cả task đã xong}"""
+        self.fin_auth()
+        d = self.body()
+        norm = lambda x: " ".join(unicodedata.normalize("NFC", str(x)).casefold().split())
+        name = norm(d.get("project") or "")
+        with db() as c:
+            rows = c.execute("SELECT id,name FROM projects ORDER BY name").fetchall()
+            hit = [r for r in rows if norm(r["name"]) == name] or [r for r in rows if name and name in norm(r["name"])]
+            if len(hit) != 1:
+                raise Err(400, ("Có nhiều dự án khớp: " if hit else "Không tìm thấy dự án. Đang có: ") + "; ".join(r["name"] for r in (hit or rows)[:30]))
+            tasks = [dict(r) for r in c.execute(
+                "SELECT t.id,t.title,t.status,t.due_date,COALESCE(u.name,'') assignee FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id "
+                "WHERE t.project_id=? AND t.approval='approved' AND (? OR t.status!='done') ORDER BY t.status='done',t.due_date='',t.due_date,t.id",
+                (hit[0]["id"], d.get("all") is True))]
+        return self.send_json({"project": hit[0]["name"], "tasks": tasks})
+
+    def ext_client_file(self):
+        """Đính một file vào khách hàng (?client=tên&name=file). Chỉ thêm, không sửa hay xoá file."""
+        self.fin_auth()
+        norm = lambda x: " ".join(unicodedata.normalize("NFC", str(x)).casefold().split())
+        name = norm(self.qs("client"))
+        with db() as c:
+            dr = director_row(c)
+            if not dr:
+                raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            rows = c.execute("SELECT id,name FROM clients ORDER BY name").fetchall()
+        hit = [r for r in rows if norm(r["name"]) == name] or [r for r in rows if name and name in norm(r["name"])]
+        if len(hit) != 1:
+            raise Err(400, ("Có nhiều khách khớp: " if hit else "Không tìm thấy khách. Đang có: ") + "; ".join(r["name"] for r in (hit or rows)[:30]))
+        self.query = {"client_id": [str(hit[0]["id"])], "name": [self.qs("name")]}
+        return self.upload(dict(dr))
+
     def ext_approve(self):
         """Duyệt kết quả task đã "Báo xong". Không có confirm=true thì chỉ liệt kê. Khi xác nhận phải nêu đúng id đã xem,
         để task báo xong sau lúc xem không bị duyệt lẫn."""
@@ -1698,6 +1774,7 @@ class H(BaseHTTPRequestHandler):
             dr = director_row(c)
             if not dr:
                 raise Err(409, "Chưa có Giám đốc đang hoạt động")
+            sync_fin_events(c)
             rows = c.execute("SELECT id,title,start_at,end_at,note,remind_min,done FROM events WHERE owner_id=? AND substr(start_at,1,10)>=? "
                              "AND substr(start_at,1,10)<=? ORDER BY start_at LIMIT 50", (dr["id"], frm, to)).fetchall()
         return self.send_json([dict(r) for r in rows])
@@ -2517,6 +2594,8 @@ class H(BaseHTTPRequestHandler):
                     elif tbl == "projects":
                         files = c.execute("SELECT stored FROM attachments WHERE project_id=? OR task_id IN "
                                           "(SELECT id FROM tasks WHERE project_id=?)", (rid, rid)).fetchall()
+                    elif tbl == "clients":
+                        files = c.execute("SELECT stored FROM attachments WHERE client_id=?", (rid,)).fetchall()
                     if tbl == "projects":  # khoản thu hợp đồng chưa thu thì bỏ; khoản đã thu giữ lại trong sổ
                         c.execute("DELETE FROM finance WHERE project_id=? AND source='contract' AND status='planned'", (rid,))
                     c.execute(f"DELETE FROM {tbl} WHERE id=?", (rid,))
@@ -2889,9 +2968,13 @@ class H(BaseHTTPRequestHandler):
         return self.send_json({"ok": True})
 
     def list_files(self, me):
-        tid, pid = self.qs("task_id"), self.qs("project_id")
+        tid, pid, cid = self.qs("task_id"), self.qs("project_id"), self.qs("client_id")
         with db() as c:
-            if tid.isdigit():
+            if cid.isdigit():
+                if me["role"] not in ("admin", "pm"):
+                    raise Err(403, "Bạn không có quyền thực hiện")
+                rows = c.execute("SELECT * FROM attachments WHERE client_id=? ORDER BY id DESC", (int(cid),)).fetchall()
+            elif tid.isdigit():
                 self.task_visible(c, me, int(tid))
                 rows = c.execute("SELECT * FROM attachments WHERE task_id=? ORDER BY id DESC", (int(tid),)).fetchall()
             elif pid.isdigit():
@@ -2902,7 +2985,7 @@ class H(BaseHTTPRequestHandler):
         return self.send_json([{k: r[k] for k in FILE_FIELDS} for r in rows])
 
     def upload(self, me):
-        tid, pid = self.qs("task_id"), self.qs("project_id")
+        tid, pid, cid = self.qs("task_id"), self.qs("project_id"), self.qs("client_id")
         kind = self.qs("kind") or "file"
         if kind not in ("file", "contract"):
             raise Err(400, "kind không hợp lệ")
@@ -2916,8 +2999,10 @@ class H(BaseHTTPRequestHandler):
             raise Err(413, f"File quá lớn (tối đa {MAX_FILE // 1048576} MB)")
         name = "".join(ch for ch in os.path.basename(self.qs("name").replace("\\", "/")) if ch.isprintable()).strip()[:150]
         ext = Path(name).suffix.lower().lstrip(".")
-        if bool(tid) == bool(pid) or not (tid or pid).isdigit():
-            raise Err(400, "Chỉ định đúng một: task_id hoặc project_id")
+        if sum(map(bool, (tid, pid, cid))) != 1 or not (tid or pid or cid).isdigit():
+            raise Err(400, "Chỉ định đúng một: task_id, project_id hoặc client_id")
+        if cid and (kind != "file" or me["role"] not in ("admin", "pm")):
+            raise Err(403, "Chỉ Admin hoặc PM được đính file cho khách hàng")
         if not name or ext not in ALLOWED_EXT:
             raise Err(400, f"Loại file không được phép (.{ext or '?'}). Cho phép: {', '.join(sorted(ALLOWED_EXT))}")
         if n <= 0:
@@ -2929,6 +3014,11 @@ class H(BaseHTTPRequestHandler):
             if tid:
                 t = self.task_visible(c, me, int(tid))
                 label, project_id, entity, eid = t["title"], t["project_id"], "task", int(tid)
+            elif cid:
+                cl = c.execute("SELECT name FROM clients WHERE id=?", (int(cid),)).fetchone()
+                if not cl:
+                    raise Err(404, "Không tìm thấy khách hàng")
+                label, project_id, entity, eid = cl["name"], None, "client", int(cid)
             else:
                 pr = c.execute("SELECT name FROM projects WHERE id=?", (int(pid),)).fetchone()
                 if not pr:
@@ -2948,12 +3038,14 @@ class H(BaseHTTPRequestHandler):
             except BaseException:
                 (UPLOADS / stored).unlink(missing_ok=True)
                 raise
+            if cid:
+                c.execute("UPDATE attachments SET client_id=? WHERE id=?", (int(cid), cur.lastrowid))
             r = c.execute("SELECT * FROM attachments WHERE id=?", (cur.lastrowid,)).fetchone()
         return self.send_json({k: r[k] for k in FILE_FIELDS}, 201)
 
     def file_row(self, c, me, fid):
         r = c.execute("SELECT * FROM attachments WHERE id=?", (fid,)).fetchone()
-        if not r or (r["kind"] == "contract" and me["role"] not in ("admin", "pm")):
+        if not r or ((r["kind"] == "contract" or r["client_id"]) and me["role"] not in ("admin", "pm")):
             raise Err(404, "Không tìm thấy file")
         if r["task_id"]:
             self.task_visible(c, me, r["task_id"])
@@ -2999,6 +3091,9 @@ class H(BaseHTTPRequestHandler):
             if r["task_id"]:
                 t = c.execute("SELECT title,project_id FROM tasks WHERE id=?", (r["task_id"],)).fetchone()
                 ent, eid, label, pid = "task", r["task_id"], t["title"], t["project_id"]
+            elif r["client_id"]:
+                cl = c.execute("SELECT name FROM clients WHERE id=?", (r["client_id"],)).fetchone()
+                ent, eid, label, pid = "client", r["client_id"], cl["name"], None
             else:
                 pr = c.execute("SELECT name FROM projects WHERE id=?", (r["project_id"],)).fetchone()
                 ent, eid, label, pid = "project", r["project_id"], pr["name"], r["project_id"]

@@ -305,8 +305,29 @@ def run(B, env, tmp):
     check("dời hạn thu: chưa xác nhận thì không ghi", er(mv)[1]["saved"] is False and fdue() == before)
     check("dời hạn thu: chỉ đổi hạn", er({**mv, "confirm": True})[0] == 200 and fdue() == [("2027-01-10", "planned", 4_000_000)], str(fdue()))
     check("dời hạn thu: thiếu hạn hoặc sai ngày bị từ chối", er({**mv, "fields": {}})[0] == 400 and er({**mv, "fields": {"due_date": "10/01"}})[0] == 400)
+    lt = er({"project": "Dự án Qua Bot"}, path="ext/tasks")
+    check("liệt kê task theo dự án", lt[0] == 200 and "Task đã đổi tên" in [x["title"] for x in lt[1]["tasks"]], str(lt))
+    check("liệt kê task: dự án không có thì báo lỗi, sai khoá bị từ chối", er({"project": "khong-co"}, path="ext/tasks")[0] == 400 and er({"project": "Dự án Qua Bot"}, path="ext/tasks", key="sai")[0] == 401)
+    ev = lambda: [e for e in adm("GET", "events")[1] if e["src"] == "fin:income:2027-01-10"]
+    check("khoản thu dự kiến tự có lịch đúng hạn", len(ev()) == 1 and ev()[0]["start_at"] == "2027-01-10T09:00" and not ev()[0]["done"] and "Dự án Qua Bot" in ev()[0]["note"], str(ev()))
+    check("đồng bộ lại không nhân đôi lịch", len(ev()) == 1)
+    def raw(path, data, key="khoa-ghi-thu-chi-thu-nghiem-0123456789"):
+        rq = urllib.request.Request(B + path, method="POST", data=data, headers={"Content-Type": "application/octet-stream", "Authorization": "Bearer " + key})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+    adm("POST", "clients", {"name": "Khách Đính File"})
+    cid = next(x["id"] for x in adm("GET", "clients")[1] if x["name"] == "Khách Đính File")
+    q = "ext/client-file?client=" + urllib.parse.quote("Khách Đính File") + "&name=bao-gia.pdf"
+    up = raw(q, b"%PDF-1.4 bg")
+    check("đính file vào khách hàng", up[0] == 201 and [f["filename"] for f in adm("GET", f"files?client_id={cid}")[1]] == ["bao-gia.pdf"], str(up))
+    check("đính file: đuôi nguy hiểm và sai khoá bị từ chối", raw(q.replace(".pdf", ".exe"), b"MZ")[0] == 400 and raw(q, b"x", key="sai")[0] == 401)
+    check("nhân viên không xem được file khách hàng", st("GET", f"files?client_id={cid}")[0] in (401, 403) and st("GET", f"files/{up[1]['id']}")[0] in (401, 404))
+    check("xoá khách thì file đi theo", adm("DELETE", f"clients/{cid}")[0] == 200 and adm("GET", f"files/{up[1]['id']}")[0] == 404)
     paid = er({"type": "paid", "name": "Dự án Qua Bot", "fields": {}, "confirm": True})
     check("đánh dấu đã thu khoản đang chờ", paid[0] == 200 and paid[1]["status"] == "paid" and paid[1]["amount"] == 4_000_000, str(paid))
+    check("thu xong thì lịch tự đóng", [e["done"] for e in ev()] == [1], str(ev()))
     check("trường ngoài danh sách bị từ chối (lương, phân quyền)", er({"type": "task", "name": "Task đã đổi tên", "fields": {"approval": "approved"}})[0] == 400
           and er({"type": "users", "fields": {}})[0] == 400)
     check("không có đường xoá", er({}, method="DELETE")[0] >= 400 and er({}, path=f"tasks/{t1[1]['id']}", method="DELETE")[0] == 401 and "Task đã đổi tên" in names("tasks", "title"))
