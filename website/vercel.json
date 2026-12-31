@@ -1,0 +1,11 @@
+{
+  "buildCommand": "node src/build.js",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": true,
+  "headers": [
+    {"source": "/assets/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=31536000, immutable"}]},
+    {"source": "/css/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=3600"}]},
+    {"source": "/js/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=3600"}]}
+  ]
+}

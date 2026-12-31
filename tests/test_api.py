@@ -844,6 +844,23 @@ def run(B, env, tmp):
     check("thêm khoản thu mới, khoản cũ giữ nguyên hạn", [(r["amount"], r["due_date"]) for r in orows()] == [(5_000_000, "2026-01-31"), (3_000_000, "2026-02-28")], orows())
     check("bấm lại với dữ liệu cũ bị từ chối", renew(adm, "2026-03-31", item(od, 3_000_000)) == 409)
 
+    print("Form liên hệ từ website giới thiệu")
+    def lead(body, origin="https://theinnervn.com"):
+        rq = urllib.request.Request(B + "public/contact", method="POST", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **({"Origin": origin} if origin else {})})
+        try:
+            r = urllib.request.urlopen(rq); return r.status, dict(r.headers), json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), json.loads(e.read() or b"{}")
+    ok = {"name": "Chị Lan", "email": "lan@abc.vn", "budget": "50 – 120 triệu", "message": "Cần làm nhận diện cho quán cà phê"}
+    n0 = len(adm("GET", "clients")[1])
+    r1 = lead(ok)
+    check("form liên hệ: gửi từ trang web hợp lệ được nhận kèm CORS", r1[0] == 200 and r1[1].get("Access-Control-Allow-Origin") == "https://theinnervn.com")
+    cl = adm("GET", "clients")[1]
+    check("form liên hệ: tạo khách tiềm năng nguồn Website", len(cl) == n0 + 1 and any(x["name"] == "Chị Lan" and x["stage"] == "prospect" and x["source"] == "Website" for x in cl))
+    check("form liên hệ: từ trang lạ hoặc không có Origin bị từ chối", lead(ok, "https://trang-la.com")[0] == 403 and lead(ok, None)[0] == 403)
+    check("form liên hệ: thiếu thông tin hoặc email sai bị từ chối", lead({**ok, "email": "abc"})[0] == 400 and lead({**ok, "message": ""})[0] == 400)
+    check("form liên hệ: ô bẫy bot được điền thì không tạo khách", lead({**ok, "name": "Bot", "website": "http://spam"})[0] == 200 and len(adm("GET", "clients")[1]) == n0 + 1)
+
     print("Sao lưu")
     adm("POST", f"files?project_id={pj['id']}&name=brief.pdf", raw=b"%PDF backup")
     out = subprocess.run([sys.executable, "server.py", "--backup", tmp + "/bk"], cwd=ROOT, env=env, capture_output=True, text=True)

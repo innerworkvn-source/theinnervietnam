@@ -2281,11 +2281,67 @@ async function loadDocs() {
   let co = {}; try { co = cr ? JSON.parse(cr.data || "{}") : {}; } catch (_) {}
   return {docs: list.filter(x => x.kind !== "company"), co};
 }
+/* xuất PDF trực tiếp trong trình duyệt: vẽ văn bản A4 thành ảnh rồi ghép vào file PDF (không cần thư viện, không qua hộp thoại in) */
+async function docPdf(doc, co) {
+  const S = 2, PW = 794, PH = 1123, M = 64, CW = PW - 2 * M, CH = PH - 2 * M;
+  const fr = el("iframe", {srcdoc: docHtml(doc, co), style: `position:fixed;left:-9999px;top:0;width:${CW}px;height:100px;border:0`});
+  document.body.append(fr);
+  try {
+    await new Promise(r => { fr.onload = r; });
+    const d = fr.contentDocument; d.body.style.margin = "0";
+    const h = Math.max(d.documentElement.scrollHeight, 100);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CW}" height="${h}"><foreignObject x="0" y="0" width="100%" height="100%">${new XMLSerializer().serializeToString(d.documentElement)}</foreignObject></svg>`;
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("Không dựng được ảnh văn bản")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+    const src = document.createElement("canvas"); src.width = CW * S; src.height = h * S;
+    const sc = src.getContext("2d", {willReadFrequently: true}); sc.fillStyle = "#fff"; sc.fillRect(0, 0, src.width, src.height); sc.drawImage(img, 0, 0, src.width, src.height);
+    const blank = y => { const px = sc.getImageData(0, y, src.width, 1).data; for (let i = 0; i < px.length; i += 4) if (px[i] < 250 || px[i + 1] < 250 || px[i + 2] < 250) return false; return true; };
+    // chia trang: ngắt ở dòng trống gần nhất phía trên để không cắt ngang chữ
+    const cuts = [0]; let y = 0;
+    while (src.height - y > CH * S) {
+      let c = y + CH * S; const lo = Math.max(y + CH * S * 0.6, 0);
+      for (let t = c; t > lo; t--) if (blank(t)) { c = t; break; }
+      cuts.push(c); y = c;
+    }
+    cuts.push(src.height);
+    const jpgs = [];
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const pc = document.createElement("canvas"); pc.width = PW * S; pc.height = PH * S; const g = pc.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, pc.width, pc.height); g.drawImage(src, 0, cuts[i], src.width, cuts[i + 1] - cuts[i], M * S, M * S, src.width, cuts[i + 1] - cuts[i]);
+      const b64 = pc.toDataURL("image/jpeg", 0.92).split(",")[1], bin = atob(b64), u = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+      jpgs.push(u);
+    }
+    // ghép file PDF
+    const enc = new TextEncoder(), chunks = []; let len = 0; const offs = [];
+    const put = x => { const u = typeof x === "string" ? enc.encode(x) : x; chunks.push(u); len += u.length; };
+    const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body.forEach(put); put("\nendobj\n"); };
+    const np = jpgs.length, W = 595.28, H = 841.89;
+    put("%PDF-1.4\n");
+    obj(1, ["<< /Type /Catalog /Pages 2 0 R >>"]);
+    obj(2, [`<< /Type /Pages /Count ${np} /Kids [${jpgs.map((_, i) => `${3 + i * 3} 0 R`).join(" ")}] >>`]);
+    jpgs.forEach((u, i) => {
+      const p = 3 + i * 3, content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+      obj(p, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`]);
+      obj(p + 1, [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`]);
+      obj(p + 2, [`<< /Type /XObject /Subtype /Image /Width ${PW * S} /Height ${PH * S} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${u.length} >>\nstream\n`, u, "\nendstream"]);
+    });
+    const total = 3 + np * 3, xref = len;
+    put(`xref\n0 ${total}\n0000000000 65535 f \n`); for (let n = 1; n < total; n++) put(String(offs[n]).padStart(10, "0") + " 00000 n \n");
+    put(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    const a = el("a", {href: URL.createObjectURL(new Blob(chunks, {type: "application/pdf"})), download: (doc.number || "van-ban").replace(/[^\w.-]+/g, "_") + ".pdf"});
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  } finally { fr.remove(); }
+}
 function previewDoc(doc, co) {
   const dlg = $("dlg"), fr = el("iframe", {srcdoc: docHtml(doc, co), style: "width:100%;height:68vh;border:1px solid var(--line,#ddd);background:#fff", title: "Xem trước văn bản"});
-  dlg.replaceChildren(el("h3", {textContent: `${DOC_KINDS[doc.kind].label} · ${doc.number}`}), el("div", {class: "caption", textContent: "Bấm “In / Lưu PDF”, trong hộp thoại in chọn đích là “Lưu dưới dạng PDF”."}), fr,
+  dlg.replaceChildren(el("h3", {textContent: `${DOC_KINDS[doc.kind].label} · ${doc.number}`}), el("div", {class: "caption", textContent: "Bấm “Tải PDF” để lưu file về máy."}), fr,
     el("div", {class: "row end", style: "margin-top:10px"}, el("button", {type: "button", textContent: "Đóng", onclick: () => dlg.close()}),
-      el("button", {type: "button", class: "primary", textContent: "In / Lưu PDF", onclick: () => { fr.contentWindow.focus(); fr.contentWindow.print(); }})));
+      el("button", {type: "button", textContent: "In", onclick: () => { fr.contentWindow.focus(); fr.contentWindow.print(); }}),
+      el("button", {type: "button", class: "primary", textContent: "Tải PDF", onclick: async e => {
+        const b = e.currentTarget; b.disabled = true; b.textContent = "Đang tạo PDF…";
+        try { await docPdf(doc, co); } catch (x) { alert("Không tạo được PDF trực tiếp (" + x.message + "). Dùng nút In rồi chọn Lưu dưới dạng PDF."); }
+        b.disabled = false; b.textContent = "Tải PDF"; }})));
   dlg.style.width = "min(900px,95vw)"; dlg.addEventListener("close", () => { dlg.style.width = ""; }, {once: true}); if (dlg.open) dlg.close(); dlg.showModal();
 }
 const COMPANY_FIELDS = [{k: "name", label: "Tên công ty", req: true}, {k: "address", label: "Địa chỉ"}, {k: "city", label: "Nơi lập văn bản (thành phố)"}, {k: "tax_code", label: "Mã số thuế"}, {k: "phone", label: "Điện thoại"},
@@ -2331,7 +2387,7 @@ async function docsView() {
     const s = q.value.trim().toLowerCase();
     const list = docs.filter(x => (!docKind || x.kind === docKind) && (!s || [x.number, x.title, cname(x.client_id)].join(" ").toLowerCase().includes(s)));
     box.replaceChildren(tbl(["Số", "Loại", "Tiêu đề", "Khách hàng", "Ngày lập", "Trạng thái", ""], list.map(x => ({click: () => previewDoc(x, co), cells: [el("b", {textContent: x.number}), DOC_KINDS[x.kind].label, x.title, x.client_id ? cname(x.client_id) : "—", fdate(x.doc_date), tag(DOC_ST[x.status], DOC_ST_COLOR[x.status]),
-      el("span", {}, el("button", {type: "button", class: "link", textContent: "In / PDF", onclick: e => { e.stopPropagation(); previewDoc(x, co); }}), " ", el("button", {type: "button", class: "link", textContent: "Sửa", onclick: e => { e.stopPropagation(); openDocForm(x.kind, x, {docs, project_id: x.project_id, client_id: x.client_id, project: projects.find(p => p.id === x.project_id) || null}, co, redraw); }}))]}))));
+      el("span", {}, el("button", {type: "button", class: "link", textContent: "PDF", onclick: e => { e.stopPropagation(); previewDoc(x, co); }}), " ", el("button", {type: "button", class: "link", textContent: "Sửa", onclick: e => { e.stopPropagation(); openDocForm(x.kind, x, {docs, project_id: x.project_id, client_id: x.client_id, project: projects.find(p => p.id === x.project_id) || null}, co, redraw); }}))]}))));
   }
   const v = el("div", {}, head("Tài liệu", el("button", {textContent: "Thông tin công ty", onclick: () => openCompany(rec, co, redraw)}), el("button", {class: "primary", textContent: "+ Tạo văn bản", onclick: () => newDoc(docs, co, redraw)})),
     !co.name ? el("div", {class: "banner", style: "background:var(--amberbg);color:var(--amber);border-color:var(--amber);cursor:pointer", textContent: "Chưa có thông tin công ty (Bên A). Bấm vào đây để nhập một lần, văn bản sẽ tự điền.", onclick: () => openCompany(rec, co, redraw)}) : "",

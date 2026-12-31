@@ -31,6 +31,9 @@ REPORT_KEY = os.environ.get("REPORT_API_KEY", "")  # khoá chỉ ĐỌC số li�
 COOKIE_SECURE = bool(os.environ.get("COOKIE_SECURE"))  # đặt khi chạy sau HTTPS
 TRUST_PROXY = bool(os.environ.get("TRUST_PROXY"))      # tin X-Forwarded-For khi đứng sau reverse proxy
 FAILS = {}  # giới hạn đăng nhập sai: khoá -> danh sách thời điểm
+# các trang web công khai được phép gửi form liên hệ về app (CORS); thêm bằng biến môi trường SITE_ORIGINS, cách nhau dấu phẩy
+SITE_ORIGINS = {o.strip().rstrip("/") for o in os.environ.get(
+    "SITE_ORIGINS", "https://theinnervn.com,https://www.theinnervn.com,https://the-inner.vercel.app").split(",") if o.strip()}
 UPLOADS = Path(os.environ.get("UPLOAD_DIR", ROOT / "uploads"))
 MAX_FILE = int(os.environ.get("MAX_FILE_MB", "20")) * 1024 * 1024
 ALLOWED_EXT = {"pdf", "png", "jpg", "jpeg", "gif", "webp", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md",
@@ -1124,6 +1127,49 @@ class H(BaseHTTPRequestHandler):
         return [("Set-Cookie",
                  f"sid={t}; HttpOnly; SameSite=Lax; Path=/; Max-Age={SESSION_DAYS*86400}" + ("; Secure" if COOKIE_SECURE else ""))]
 
+    def do_OPTIONS(self):
+        # chỉ form liên hệ công khai cần preflight CORS
+        o = (self.headers.get("Origin") or "").rstrip("/")
+        if urlparse(self.path).path == "/api/public/contact" and o in SITE_ORIGINS:
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", o)
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Vary", "Origin")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def public_contact(self, method):
+        """Form liên hệ từ website giới thiệu: tạo khách tiềm năng + báo cho Giám đốc. Công khai nên có giới hạn tần suất, bẫy bot và chỉ nhận từ trang web đã khai báo."""
+        o = (self.headers.get("Origin") or "").rstrip("/")
+        if method != "POST" or o not in SITE_ORIGINS:
+            raise Err(403, "Không được phép")
+        cors = [("Access-Control-Allow-Origin", o), ("Vary", "Origin")]
+        tk = ("contact-ip", self.client_ip())
+        self.throttle_check(tk, limit=5, window=3600)
+        d = self.body(20_000)
+        if str(d.get("website", "")).strip():  # ô ẩn chỉ bot mới điền: giả vờ thành công
+            return self.send_json({"ok": True}, headers=cors)
+        name = " ".join(str(d.get("name", "")).split())[:120]
+        email = str(d.get("email", "")).strip()[:120]
+        msg = str(d.get("message", "")).strip()[:3000]
+        budget = " ".join(str(d.get("budget", "")).split())[:60]
+        if not name or not msg or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise Err(400, "Cần họ tên, email hợp lệ và nội dung")
+        self.throttle_fail(tk)
+        note = f"Từ form website.\nNgân sách dự kiến: {budget or '—'}\n\n{msg}"
+        with db() as c:
+            now = time.time()
+            c.execute("INSERT INTO clients(name,email,stage,source,need,note,next_contact,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                      (name, email, "prospect", "Website", msg[:1000], note[:2000], datetime.now(VN).date().isoformat(), now, now))
+            for r in c.execute("SELECT id FROM users WHERE role='admin' AND active=1").fetchall():
+                self.notify(c, r["id"], "lead", f"Khách mới từ website: {name} ({email})", "#/clients", push=True)
+        return self.send_json({"ok": True}, headers=cors)
+
     def do_GET(self): self.route("GET")
     def do_POST(self): self.route("POST")
     def do_PATCH(self): self.route("PATCH")
@@ -1134,6 +1180,10 @@ class H(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         self._pending = None
         try:
+            if path == "/api/public/contact":
+                self.public_contact(method)
+                self.flush_json()
+                return
             if method != "GET":
                 self.check_origin()
             if not path.startswith("/api/"):
