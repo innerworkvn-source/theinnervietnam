@@ -184,6 +184,17 @@ a.brand:hover .gear,a.brand:focus-visible .gear{opacity:1}
 .meBox{display:flex;align-items:center;gap:10px}.meBox small{display:block;color:var(--mute);line-height:1.1}
 .av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#1a1a1a;flex:none}
 main{padding:6px 28px 48px;max-width:1440px;margin:0 auto;min-width:0}
+/* máy tính: menu dọc bên trái; màn hình nhỏ hơn 1000px giữ thanh menu ngang phía trên */
+@media(min-width:1000px){
+#app{padding-left:220px}
+.topbar{position:fixed;inset:0 auto 0 0;width:220px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:18px;padding:20px 12px 14px;background:var(--ink);color:#fff}
+.topbar .brand{padding:6px 8px;border-radius:12px;white-space:normal;line-height:1.25;color:#fff}.topbar a.brand:hover,.topbar a.brand:focus-visible{background:rgba(255,255,255,.1)}.topbar .dot{background:#fff}.topbar .gear{color:#dcefeb;margin-left:auto}
+.pillnav{flex:1 1 auto;min-height:0;flex-direction:column;gap:2px;margin:0;padding:0;border-radius:0;background:none;overflow:hidden auto}
+.pillnav a{padding:10px 14px;border-radius:12px;font-size:14px;flex:none}.pillnav a:not(.on):hover{background:rgba(255,255,255,.1)}
+.meBox{flex:none;flex-wrap:wrap;gap:10px 8px;padding:14px 4px 0;border-top:1px solid rgba(255,255,255,.18)}.meBox>div:not(.bellw){flex:1;min-width:0}.meBox #meName{overflow-wrap:anywhere;line-height:1.25}
+.meBox small,.meBox #pwBtn{color:#dcefeb}.meBox #logout{flex:1 1 100%;background:rgba(255,255,255,.1);border-color:transparent;color:#fff}.meBox #logout:hover{background:rgba(255,255,255,.18)}
+.bell-panel{top:auto;bottom:0;right:auto;left:calc(100% + 24px);color:var(--text)}
+main{padding-top:20px}}
 .top{display:flex;align-items:center;gap:10px;margin:8px 0 18px;flex-wrap:wrap}
 .top h1{font-size:38px;font-weight:500;letter-spacing:-.03em;margin:0;flex:1;line-height:1.1}
 .top select,.top input{width:auto;border-radius:999px;padding:8px 16px}
@@ -375,8 +386,8 @@ if (location.protocol === "file:") {
   throw new Error("Mở bằng file://");
 }
 const $ = id => document.getElementById(id);
-// thanh menu luôn dính trên cùng: ghi lại chiều cao để thanh phụ và cuộn tới mục không bị che
-if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--th", document.querySelector(".topbar").offsetHeight + "px")).observe(document.querySelector(".topbar"));
+// thanh menu ngang (màn hình nhỏ) dính trên cùng: ghi lại chiều cao để thanh phụ và cuộn tới mục không bị che; menu dọc thì không che gì
+if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--th", getComputedStyle(document.querySelector(".topbar")).position === "fixed" ? "0px" : document.querySelector(".topbar").offsetHeight + "px")).observe(document.querySelector(".topbar"));
 const el = (t, p = {}, ...k) => {
   const e = document.createElement(t);
   for (const [a, v] of Object.entries(p)) { if (a === "class") e.className = v; else if (a === "style") e.style.cssText = v; else if (a.startsWith("aria-") || a.startsWith("data-")) e.setAttribute(a, v); else e[a] = v; }
