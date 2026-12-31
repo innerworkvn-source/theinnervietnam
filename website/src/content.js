@@ -3,7 +3,7 @@ window.CONTENT = {
   en: {
     nav: {services: "Services", showcase: "Showcase", contact: "Contact", pickleball: "Pickleball"},
     hero: {eyebrow: "The Inner Vietnam — Creative Agency in Da Nang", l1: "The innovations", l2: "based on", l3: "Inner.",
-      sub: "A creative agency in Da Nang for brand & digital marketing, built around the businesses we know best — Hospitality, F&B and Pickleball.", cta: "Start a project", reel: "Showreel", scroll: "Scroll"},
+      sub: "A creative agency in Da Nang for brand & digital marketing, built around the businesses we know best — Hospitality, F&B and Pickleball.", cta: "Start a project", reel: "Showreel", soundOn: "Turn sound on", soundOff: "Turn sound off", scroll: "Scroll"},
     intro: {eyebrow: "About us", title: "A group of creativity *& innovation.*",
       body: "We're a team driven by a passion for creating effective solutions on digital platforms. Specializing in digital marketing and brand communications, we're committed to helping businesses achieve sustainable growth through innovative strategies and distinctive, creative approaches.",
       label: "Industries we focus on",
@@ -48,7 +48,7 @@ window.CONTENT = {
   vi: {
     nav: {services: "Dịch vụ", showcase: "Showcase", contact: "Liên hệ", pickleball: "Pickleball"},
     hero: {eyebrow: "The Inner Vietnam — Creative Agency tại Đà Nẵng", l1: "Những đổi mới", l2: "bắt nguồn từ", l3: "Inner.",
-      sub: "Creative agency tại Đà Nẵng về thương hiệu & digital marketing, được xây dựng quanh những ngành chúng tôi hiểu rõ nhất — Hospitality, F&B và Pickleball.", cta: "Bắt đầu dự án", reel: "Showreel", scroll: "Cuộn"},
+      sub: "Creative agency tại Đà Nẵng về thương hiệu & digital marketing, được xây dựng quanh những ngành chúng tôi hiểu rõ nhất — Hospitality, F&B và Pickleball.", cta: "Bắt đầu dự án", reel: "Showreel", soundOn: "Bật tiếng", soundOff: "Tắt tiếng", scroll: "Cuộn"},
     intro: {eyebrow: "Về chúng tôi", title: "Một nhóm sáng tạo *& đổi mới.*",
       body: "Chúng tôi là một đội ngũ đầy nhiệt huyết trong việc tạo ra những giải pháp hiệu quả trên nền tảng số. Chuyên sâu về digital marketing và truyền thông thương hiệu, chúng tôi cam kết giúp doanh nghiệp đạt tăng trưởng bền vững thông qua những chiến lược đổi mới và cách tiếp cận sáng tạo, khác biệt.",
       label: "Ngành chúng tôi tập trung",

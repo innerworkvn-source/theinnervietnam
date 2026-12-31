@@ -25,13 +25,23 @@
   const vid = document.querySelector("#reelFrame video");
   if (vid) { const go = () => { if (!vid.src) { vid.src = vid.dataset.src; vid.play().catch(() => {}); } }; if (document.readyState === "complete") setTimeout(go, 300); else addEventListener("load", () => setTimeout(go, 300)); }
 
+  // trình duyệt chặn tự phát có tiếng nên video luôn bắt đầu ở chế độ tắt tiếng; khách bấm nút loa để nghe
+  const snd = $("reelSound");
+  if (vid && snd) {
+    const show = () => { const on = !vid.muted, t = on ? snd.dataset.off : snd.dataset.on; snd.classList.toggle("on", on); snd.setAttribute("aria-label", t); snd.title = t; };
+    snd.addEventListener("click", () => { vid.muted = !vid.muted; if (!vid.muted) { vid.volume = 1; if (!vid.src) vid.src = vid.dataset.src; vid.play().catch(() => {}); } });
+    vid.addEventListener("volumechange", show); show();
+    // cuộn qua khỏi video thì tự tắt tiếng
+    new IntersectionObserver(es => { if (!es[es.length - 1].isIntersecting) vid.muted = true; }).observe(vid);
+  }
+
   // khung video bay từ góc phải vào khung 16:9 khi cuộn
   const lerp = (a, b, p) => a + (b - a) * p, ease = p => 1 - Math.pow(1 - p, 3);
   let raf = 0;
   function reel() {
     const frame = $("reelFrame"), target = $("reelTarget"); if (!frame || !target) return;
     cancelAnimationFrame(raf);
-    if (innerWidth <= 900) { target.appendChild(frame); frame.removeAttribute("style"); return; }
+    if (innerWidth <= 900) { target.appendChild(frame); frame.removeAttribute("style"); $("reelSound")?.removeAttribute("style"); return; }
     if (frame.parentNode === target) document.body.appendChild(frame);
     const place = () => {
       const vw = innerWidth, vh = innerHeight, w0 = Math.min(240, Math.max(160, vw * .16)), h0 = w0 * 4 / 3, l0 = vw - vw * .06 - w0, t0 = vh * .30, tr = target.getBoundingClientRect();
@@ -40,6 +50,9 @@
       frame.style.width = lerp(w0, tr.width, e) + "px"; frame.style.height = lerp(h0, tr.height, e) + "px";
       frame.style.transform = `rotate(${lerp(-3, 0, e)}deg)`; frame.style.boxShadow = e > .98 ? "none" : "";
       frame.style.borderColor = e > .98 ? "transparent" : ""; frame.querySelector(".reelTag").style.opacity = e > .6 ? 0 : 1; frame.style.zIndex = e > .98 ? 1 : 40;
+      // video phóng to cao hơn màn hình: giữ nút loa trong phần đang nhìn thấy
+      const sb = $("reelSound"), ft = lerp(t0, tr.top, e), fh = lerp(h0, tr.height, e);
+      if (sb) sb.style.bottom = Math.min(Math.max(12, ft + fh - vh + 20), Math.max(12, fh - 56)) + "px";
       raf = requestAnimationFrame(place);
     };
     place();
