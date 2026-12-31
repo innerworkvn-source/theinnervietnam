@@ -18,11 +18,22 @@
     };
     addEventListener("scroll", tick, {passive: true}); tick();
   }
+  // menu trên điện thoại
+  const mb = $("menuBtn");
+  if (hd && mb) {
+    const set = o => { hd.classList.toggle("open", o); mb.setAttribute("aria-expanded", o); };
+    mb.addEventListener("click", () => set(!hd.classList.contains("open")));
+    $("nav").addEventListener("click", e => { if (e.target.closest("a")) set(false); });
+    document.addEventListener("click", e => { if (!e.target.closest(".navRight")) set(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && hd.classList.contains("open")) { set(false); mb.focus(); } });
+  }
   const top = $("toTop"); if (top) top.addEventListener("click", () => scrollTo({top: 0, behavior: "smooth"}));
   document.querySelectorAll(".lang a[href='#']").forEach(a => a.addEventListener("click", e => e.preventDefault()));
 
   // video Showreel nặng ~17 MB: chỉ tải sau khi trang đã sẵn sàng để không làm chậm lần hiển thị đầu
   const vid = document.querySelector("#reelFrame video");
+  // giây 1–2 của video là đoạn chuyển cảnh đen: lần phát đầu vào thẳng giây thứ 3 (trùng ảnh bìa)
+  if (vid) vid.addEventListener("loadedmetadata", () => { vid.currentTime = 3; }, {once: true});
   if (vid) { const go = () => { if (!vid.src) { vid.src = vid.dataset.src; vid.play().catch(() => {}); } }; if (document.readyState === "complete") setTimeout(go, 300); else addEventListener("load", () => setTimeout(go, 300)); }
 
   // trình duyệt chặn tự phát có tiếng nên video luôn bắt đầu ở chế độ tắt tiếng; khách bấm nút loa để nghe

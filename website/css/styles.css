@@ -44,7 +44,6 @@ em,.serif{font-family:var(--font-serif);letter-spacing:0;font-style:italic;font-
 .lang{align-items:center;gap:6px;display:inline-flex}.lang button{letter-spacing:.03em;color:var(--nav-fg,var(--color-ink));opacity:.45;background:0 0;border:none;font-size:13px;transition:opacity .3s}
 .lang button:hover,.lang button.on{opacity:1}.lang span{color:var(--nav-fg,var(--color-ink));opacity:.35;font-size:12px}
 @media(max-width:720px){.hd .navLink{padding:7px 10px;font-size:13px}.logoFree .logoMark{width:40px;height:40px}.logoDock .logoMark{width:30px;height:30px}}
-@media(max-width:520px){.hd .navRight{gap:8px;padding:8px 12px}.hd .navLink{padding:6px 8px;font-size:12px}}
 /* buttons */
 .btn{align-items:center;gap:var(--space-3);white-space:nowrap;border:1px solid transparent;padding:14px 24px;font-size:15px;line-height:1;transition:background-color .3s,color .3s,border-color .3s;display:inline-flex;position:relative;background:none;color:inherit}
 .btn.lg{padding:20px 32px;font-size:17px}
@@ -158,10 +157,20 @@ em,.serif{font-family:var(--font-serif);letter-spacing:0;font-style:italic;font-
 .ft .rights{margin-top:var(--space-6);color:var(--color-mute);max-width:28ch;font-size:13px;line-height:1.45}
 @media(max-width:900px){.ft .columns{grid-template-columns:repeat(2,1fr)}.ft .quote{max-width:none}}@media(max-width:640px){.ft .columns{grid-template-columns:1fr}}
 .page404{padding:200px 0;text-align:center}
-@media(max-width:520px){.hd .bar{gap:8px}.hd .navRight{min-width:0;gap:6px;padding:7px 10px}.hd .nav{gap:0}.hd .navLink{padding:6px 5px;font-size:11px}.lang{gap:3px}.lang button{font-size:11px}.logoFree .logoMark{width:34px;height:34px}.hd.docked .navRight{padding-left:44px}}
 .lang a{letter-spacing:.03em;color:var(--nav-fg,var(--color-ink));opacity:.45;font-size:13px;transition:opacity .3s}.lang a:hover,.lang a.on{opacity:1}
 .crumbs{font-size:13px;color:var(--color-mute)}.crumbs a:hover{color:var(--color-green)}
 .fullTitle a{transition:color .3s}.fullTitle a:hover{color:var(--color-green)}
 .indLine{margin-top:var(--space-14);padding-top:var(--space-6);border-top:1px solid var(--color-line);gap:var(--space-3);flex-direction:column;display:flex}.indLine p{color:var(--color-mute);font-size:15px}.indLine strong{color:var(--color-ink);font-weight:400}
 .relList{display:grid;grid-template-columns:repeat(3,1fr);gap:0 var(--space-8)}.relList a{align-items:center;gap:var(--space-4);padding:var(--space-5) 0;border-top:1px solid var(--color-line);display:flex;font-size:clamp(17px,1.4vw,20px);transition:color .3s}.relList a:hover{color:var(--color-orange)}
 @media(max-width:900px){.relList{grid-template-columns:1fr}}
+/* menu điện thoại: nút mở bảng chọn */
+.menuBtn{display:none}
+@media(max-width:720px){.hd .navDivider{display:none}.hd .navRight{gap:4px;padding:2px 4px 2px 8px}.hd.docked .navRight{padding-left:52px}
+.lang{gap:0}.lang a{padding:12px 8px;font-size:14px}
+.menuBtn{display:grid;place-content:center;gap:7px;width:44px;height:44px;background:0 0;border:0;color:var(--nav-fg)}.menuBtn span{display:block;width:20px;height:1.5px;background:currentColor;transition:transform .3s}
+.hd.open .menuBtn span:first-child{transform:translateY(4.25px) rotate(45deg)}.hd.open .menuBtn span:last-child{transform:translateY(-4.25px) rotate(-45deg)}
+.hd .nav{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:230px;padding:8px;background:#fff;border:1px solid var(--color-line);border-radius:20px;box-shadow:0 12px 32px #0b0c101f}.hd.open .nav{display:grid}
+.hd .navLink{color:var(--color-ink);opacity:1;padding:14px 16px;font-size:18px;border-radius:12px}.hd .navLink.active{color:var(--color-green)}.hd .navLink:hover{background:var(--color-green-tint)}}
+/* quy trình ở trang dịch vụ */
+.procTile{align-self:start;color:#fff;padding:var(--space-8)}.procLabel{font-size:13px;letter-spacing:.08em;line-height:1.4;text-transform:uppercase;color:#ffffffbf}.procTile ol{list-style:none;margin-top:var(--space-5)}
+.procTile li{display:flex;align-items:baseline;gap:var(--space-5);padding:var(--space-4) 0;border-top:1px solid #ffffff2e;font-size:clamp(18px,1.5vw,22px);line-height:1.3}.procTile li .serif{min-width:32px;font-size:20px;color:#ffffffbf}

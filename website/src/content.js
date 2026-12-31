@@ -1,7 +1,7 @@
 /* Nội dung song ngữ (EN/VI). Dấu *...* = chữ nghiêng serif. */
 window.CONTENT = {
   en: {
-    nav: {services: "Services", showcase: "Showcase", contact: "Contact", pickleball: "Pickleball"},
+    nav: {services: "Services", showcase: "Showcase", contact: "Contact", pickleball: "Pickleball", menu: "Menu"},
     hero: {eyebrow: "The Inner Vietnam — Creative Agency in Da Nang", l1: "The innovations", l2: "based on", l3: "Inner.",
       sub: "A creative agency in Da Nang for brand & digital marketing, built around the businesses we know best — Hospitality, F&B and Pickleball.", cta: "Start a project", reel: "Showreel", soundOn: "Turn sound on", soundOff: "Turn sound off", scroll: "Scroll"},
     intro: {eyebrow: "About us", title: "A group of creativity *& innovation.*",
@@ -46,7 +46,7 @@ window.CONTENT = {
     notFound: "This page could not be found."
   },
   vi: {
-    nav: {services: "Dịch vụ", showcase: "Showcase", contact: "Liên hệ", pickleball: "Pickleball"},
+    nav: {services: "Dịch vụ", showcase: "Showcase", contact: "Liên hệ", pickleball: "Pickleball", menu: "Mở menu"},
     hero: {eyebrow: "The Inner Vietnam — Creative Agency tại Đà Nẵng", l1: "Những đổi mới", l2: "bắt nguồn từ", l3: "Inner.",
       sub: "Creative agency tại Đà Nẵng về thương hiệu & digital marketing, được xây dựng quanh những ngành chúng tôi hiểu rõ nhất — Hospitality, F&B và Pickleball.", cta: "Bắt đầu dự án", reel: "Showreel", soundOn: "Bật tiếng", soundOff: "Tắt tiếng", scroll: "Cuộn"},
     intro: {eyebrow: "Về chúng tôi", title: "Một nhóm sáng tạo *& đổi mới.*",

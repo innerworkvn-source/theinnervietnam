@@ -4,6 +4,7 @@ global.window = {};
 const {CONTENT: C, SITE: S, SLUGS, ROUTES} = require("./content.js");
 const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "dist"), LANGS = ["vi", "en"];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const ver = f => require("crypto").createHash("md5").update(fs.readFileSync(path.join(ROOT, f))).digest("hex").slice(0, 8);
 const plain = s => s.replace(/\*/g, "");
 const abs = p => S.url + p;
 const TILES = ["t-green", "t-ink", "t-orange", "t-gd"];
@@ -34,8 +35,8 @@ function header(lang, page) {
   const mark = '<span class="logoMark"><img class="c" src="/assets/logo.svg" alt="" width="44" height="44"><img class="wh" src="/assets/logo-mono.svg" alt="" width="44" height="44"></span>';
   const alt = pathFor(page, other(lang));
   return `<header class="hd" id="hd"><div class="container bar"><a class="logoFree" href="${R.home}" aria-label="The Inner Vietnam">${mark}</a>
-<div class="navRight"><a class="logoDock" href="${R.home}" aria-label="The Inner Vietnam">${mark}</a><nav class="nav" aria-label="Primary">${links.map(([h, l, k]) => `<a class="navLink${cur === k ? " active" : ""}" href="${h}">${esc(l)}</a>`).join("")}</nav>
-<span class="navDivider"></span><div class="lang"><a href="${lang === "en" ? "#" : alt}" hreflang="en" lang="en" class="${lang === "en" ? "on" : ""}">EN</a><span>/</span><a href="${lang === "vi" ? "#" : alt}" hreflang="vi" lang="vi" class="${lang === "vi" ? "on" : ""}">VI</a></div></div></div></header>`;
+<div class="navRight"><a class="logoDock" href="${R.home}" aria-label="The Inner Vietnam">${mark}</a><nav class="nav" id="nav" aria-label="Primary">${links.map(([h, l, k]) => `<a class="navLink${cur === k ? " active" : ""}" href="${h}">${esc(l)}</a>`).join("")}</nav>
+<span class="navDivider"></span><div class="lang"><a href="${lang === "en" ? "#" : alt}" hreflang="en" lang="en" class="${lang === "en" ? "on" : ""}">EN</a><span>/</span><a href="${lang === "vi" ? "#" : alt}" hreflang="vi" lang="vi" class="${lang === "vi" ? "on" : ""}">VI</a></div><button class="menuBtn" id="menuBtn" type="button" aria-controls="nav" aria-expanded="false" aria-label="${esc(t.menu)}"><span></span><span></span></button></div></div></header>`;
 }
 
 function footer(lang) {
@@ -44,11 +45,10 @@ function footer(lang) {
 <div class="statement"><p class="quote">${esc(f.tag)}</p><div class="author"><span class="authorName">${esc(f.brand)}</span><span class="authorRole">${esc(f.sub)}</span></div></div>
 <div class="cta2"><a class="ctaLink" href="${R.contact}">${esc(f.cta)}</a></div>
 <div class="columns">
-<div class="column"><span class="columnLabel">${esc(f.general)}</span><a href="mailto:${S.email}">${S.email}</a><span class="columnLabel">${esc(f.newBiz)}</span><a href="${R.contact}">${esc(f.newBizLink)}</a>
-<div class="socials">${S.socials.map(([l, h]) => `<a href="${h}"${h !== "#" ? ' rel="noopener" target="_blank"' : ""}>${l}</a>`).join("")}</div></div>
+<div class="column"><span class="columnLabel">${esc(f.general)}</span><a href="mailto:${S.email}">${S.email}</a><span class="columnLabel">${esc(f.newBiz)}</span><a href="${R.contact}">${esc(f.newBizLink)}</a></div>
 <div class="column"><span class="columnLabel">${esc(f.sitemap)}</span><a href="${R.home}">${esc(f.home)}</a><a href="${R.showcase}">${esc(n.showcase)}</a><a href="${R.services}">${esc(n.services)}</a><a href="${R.contact}">${esc(n.contact)}</a></div>
 <div class="column"><span class="columnLabel">${esc(f.studio)}</span><span>${esc(f.city)}</span><a href="tel:${S.tel}">${S.phone}</a></div>
-<div class="column"><span class="columnLabel">${esc(f.social)}</span><button class="back" type="button" id="toTop">${esc(f.top)}</button><p class="rights">© ${new Date().getFullYear()} The Inner Vietnam. ${esc(f.rights)}</p></div>
+<div class="column">${realSocials().length ? `<span class="columnLabel">${esc(f.social)}</span>${realSocials().map(([l, h]) => `<a href="${esc(h)}" rel="noopener" target="_blank">${esc(l)}</a>`).join("")}` : ""}<button class="back" type="button" id="toTop">${esc(f.top)}</button><p class="rights">© ${new Date().getFullYear()} The Inner Vietnam. ${esc(f.rights)}</p></div>
 </div></div></footer>`;
 }
 
@@ -70,7 +70,7 @@ const pages = {
 <div class="bottom"><p class="sub">${esc(h.sub)}</p><div class="ctaRow">${btn(R.contact, h.cta, "lg")}</div></div></div>
 <div class="reelProxy" id="reelProxy"></div><div class="scrollCue"><span class="scrollLine"></span>${esc(h.scroll)}</div></section>
 <section class="reelSection" data-dark="0"><div class="container reelStage"><div class="reelTarget" id="reelTarget"></div></div></section>
-<div class="reelFrame" id="reelFrame"><video data-src="/assets/hero-video.mp4" autoplay muted loop playsinline preload="none" aria-label="${esc(h.reel)}"></video><span class="reelTag">${esc(h.reel)}</span><button type="button" class="reelSound" id="reelSound" data-on="${esc(h.soundOn)}" data-off="${esc(h.soundOff)}" aria-label="${esc(h.soundOn)}" title="${esc(h.soundOn)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sOn" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sOff" d="m16 9.5 5 5m0-5-5 5"/></svg></button></div>
+<div class="reelFrame" id="reelFrame"><video data-src="/assets/hero-video.mp4" poster="/assets/hero-poster.jpg" autoplay muted loop playsinline preload="none" aria-label="${esc(h.reel)}"></video><span class="reelTag">${esc(h.reel)}</span><button type="button" class="reelSound" id="reelSound" data-on="${esc(h.soundOn)}" data-off="${esc(h.soundOff)}" aria-label="${esc(h.soundOn)}" title="${esc(h.soundOn)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sOn" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sOff" d="m16 9.5 5 5m0-5-5 5"/></svg></button></div>
 <section class="section intro"><div class="container"><div class="top"><div class="headingCol"><span class="eyebrow">${esc(i.eyebrow)}</span><h2>${rv(i.title)}</h2></div><p class="body fade">${esc(i.body)}</p></div>
 <div class="stats"><span class="industriesLabel">${esc(i.label)}</span><div class="industriesRow">${i.inds.map(([a, b]) => `<div class="stat fade"><span class="statValue serif">${esc(a)}</span><span class="statLabel">${esc(b)}</span></div>`).join("")}</div></div></div></section>
 <section class="section work"><div class="container"><div class="header"><div><span class="eyebrow">${esc(t.work.eyebrow)}</span><h2 class="headerTitle">${rv(t.work.title)}</h2></div><a class="viewAll" href="${R.showcase}">${esc(t.work.all)}</a></div>
@@ -98,7 +98,7 @@ const pages = {
 <section class="section" style="padding-top:0"><div class="container"><div class="fullItem" style="border-top:0;padding-top:0"><span class="fullIndex"></span>
 <div class="fullContent"><p class="fullDescription" style="color:var(--color-ink)">${esc(s[2])}</p><div class="deliverables"><span class="deliverablesLabel">${esc(sp.incl)}</span><ul>${s[3].map(y => `<li>${esc(y)}</li>`).join("")}</ul></div>
 <div style="margin-top:24px">${btn(R.contact, t.cta.btn, "lg")}</div></div>
-<div class="fullTile ${TILES[k % 4]}">${k === 8 ? '<span class="ball" style="width:64px;height:64px;top:20%;right:18%"></span>' : ""}</div></div>
+<aside class="procTile ${["t-green", "t-ink", "t-gd"][k % 3]}"><h2 class="procLabel">${esc(t.process.eyebrow)}</h2><ol>${t.process.steps.map(([a], j) => `<li><span class="serif">${String(j + 1).padStart(2, "0")}</span>${esc(a)}</li>`).join("")}</ol></aside></div>
 <div class="indLine"><span class="deliverablesLabel">${esc(x.industries)}</span><p>${i.inds.map(([a, b]) => `<strong>${esc(a)}</strong> — ${esc(b)}`).join(" · ")}</p></div></div></section>
 <section class="section principles" style="padding-top:0"><div class="container"><div class="sectionHeader"><h2>${esc(x.related)}</h2></div><ul class="relList">${t.services.map((y, j) => j === k ? "" : `<li><a href="${R.service(j)}"><span class="listIndex">${String(j + 1).padStart(2, "0")}</span><span>${esc(y[0])}</span></a></li>`).join("")}</ul>
 <p style="margin-top:24px"><a class="viewAll" href="${R.services}">${esc(x.back)}</a></p></div></section>${ctaBanner(lang)}`;
@@ -110,13 +110,13 @@ const pages = {
 <div class="wgrid full" id="wgrid">${t.projects.map((_, k) => card(lang, k, "")).join("")}</div></div></section>${ctaBanner(lang)}`;
   },
   contact(lang) {
-    const t = C[lang], c = t.contact, soc = S.socials;
+    const t = C[lang], c = t.contact, soc = realSocials();
     return `<section class="pageHero"><div class="container"><div class="content"><span class="eyebrow">${esc(c.eyebrow)}</span><h1>${rv(c.title)}</h1><p class="pbody fade">${esc(c.body)}</p></div></div></section>
 <section class="section" style="padding-top:var(--space-16)"><div class="container"><div class="cgrid"><div class="infoCol">
 <div class="infoBlock"><span class="infoLabel">${esc(c.email)}</span><span class="infoValue"><a href="mailto:${S.email}">${S.email}</a></span></div>
 <div class="infoBlock"><span class="infoLabel">${esc(c.phone)}</span><span class="infoValue"><a href="tel:${S.tel}">${S.phone}</a></span></div>
 <div class="infoBlock"><span class="infoLabel">${esc(c.studio)}</span><span class="infoValue">${esc(t.footer.city)}</span></div>
-<div class="infoBlock"><span class="infoLabel">${esc(c.follow)}</span><div class="socialRow">${soc.map(([l, h]) => `<a href="${h}">${l}</a>`).join("")}</div></div></div>
+${soc.length ? `<div class="infoBlock"><span class="infoLabel">${esc(c.follow)}</span><div class="socialRow">${soc.map(([l, h]) => `<a href="${esc(h)}" rel="noopener" target="_blank">${esc(l)}</a>`).join("")}</div></div>` : ""}</div>
 <div id="formWrap"><form class="form" id="cform" novalidate data-endpoint="${esc(S.contactEndpoint)}" data-lang="${lang}" data-sending="${esc(c.sending)}" data-send="${esc(c.send)}" data-ok-title="${esc(c.okTitle)}" data-ok-body="${esc(c.okBody)}" data-err="${esc(c.err)}"><div class="frow"><div class="field"><label for="name">${esc(c.name)}</label><input id="name" name="name" type="text" required maxlength="120" autocomplete="name"></div>
 <div class="field"><label for="email">${esc(c.mail)}</label><input id="email" name="email" type="email" required maxlength="160" autocomplete="email"></div></div>
 <div class="field"><label for="budget">${esc(c.budget)}</label><select id="budget" name="budget"><option value="" disabled selected>—</option>${c.budgets.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("")}</select></div>
@@ -169,15 +169,15 @@ ${alts}
 ${og}
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/VoldaSans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/styles.css?v=${ver("css/styles.css")}">
 ${noindex ? "" : `<script type="application/ld+json">${jsonld(lang, page, m, url)}</script>`}
-<noscript><style>.rv .w,.fade{transform:none!important;opacity:1!important}.hero .ln{transform:none!important}</style></noscript>
+<noscript><style>.rv .w,.fade{transform:none!important;opacity:1!important}.hero .ln{transform:none!important}.menuBtn{display:none!important}.hd .nav{display:flex!important}</style></noscript>
 </head>
 <body data-page="${page.startsWith("service-") ? "service" : page}">
 ${header(lang, page)}
 <main>${body}</main>
 ${footer(lang)}
-<script src="/js/site.js" defer></script>
+<script src="/js/site.js?v=${ver("js/site.js")}" defer></script>
 </body>
 </html>
 `;
